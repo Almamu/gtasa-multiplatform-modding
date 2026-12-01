@@ -216,6 +216,16 @@ pointer-width mismatch between wasm32 mods and 64-bit hosts (e.g. arm64 Android)
 
 ## Development Workflow & Quality Gates
 
+- **Branching**: All work MUST be done on a separate branch created from an up-to-date `main`
+  and merged back into `main` only once the quality gates below pass. This includes features,
+  fixes, documentation, and constitution amendments.
+  - Commits MUST NOT be made directly on `main`.
+  - Feature branches MUST be named after their spec directory (e.g. `001-pc-bootstrap`). Other
+    work uses a short descriptive name with a type prefix (e.g. `fix/…`, `docs/…`, `chore/…`).
+  - Each branch MUST cover one feature or concern. It SHOULD be kept short-lived and up to date
+    with `main` to keep merges simple.
+  - History on `main` MUST NOT be rewritten once pushed, except by an explicit maintainer
+    decision.
 - Every feature spec and plan MUST state which components it touches (entrypoint, core, host
   interface, guest bindings) and which platforms it affects. It MUST also state its capability
   status per platform.
@@ -236,7 +246,8 @@ pointer-width mismatch between wasm32 mods and 64-bit hosts (e.g. arm64 Android)
 
 - This constitution supersedes other project practices. Where guidance conflicts, the
   constitution wins.
-- **Amendments**: Proposed as a change to this file with a written rationale, reviewed and
+- **Amendments**: Proposed as a change to this file on its own branch (per the branching rule),
+  with a written rationale, reviewed and
   approved by the project maintainer(s), and accompanied by any needed migration plan for
   existing code or mods.
 - **Versioning policy**: The constitution follows Semantic Versioning. MAJOR is for removing or
@@ -245,4 +256,4 @@ pointer-width mismatch between wasm32 mods and 64-bit hosts (e.g. arm64 Android)
 - **Compliance review**: Every spec, plan, and pull request MUST be checked against these
   principles. Non-compliance MUST be fixed or explicitly justified before merge.
 
-**Version**: 2.1.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-01
+**Version**: 2.2.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-01
