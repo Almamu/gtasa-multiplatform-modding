@@ -208,8 +208,10 @@ pointer-width mismatch between wasm32 mods and 64-bit hosts (e.g. arm64 Android)
   - Per-frame code paths MUST NOT perform unbounded allocation or blocking I/O.
   - Each mod MUST run under a configurable linear-memory cap.
   - Host↔mod call overhead on per-frame paths MUST be measured on the most constrained target.
-- **Toolchains**: Each platform's build MUST be reproducible from documented toolchain versions.
-  Shared code MUST compile on every supported platform's toolchain. Official guest bindings MUST
+- **Toolchains**: Each platform's toolchain MUST be documented: the compiler and SDK families,
+  plus the minimum or exact versions where they matter (e.g. VS.NET 2002 cl 13.00.9466 for the
+  PC loader). Exact version pinning for bit-for-bit reproducible builds is NOT required. Shared
+  code MUST compile on every supported platform's toolchain. Official guest bindings MUST
   document the WASM toolchain they support.
 - **Support matrix**: The project MUST maintain a platform/build support matrix listing every
   supported game build and the capability status of each host function and event on it.
@@ -256,4 +258,4 @@ pointer-width mismatch between wasm32 mods and 64-bit hosts (e.g. arm64 Android)
 - **Compliance review**: Every spec, plan, and pull request MUST be checked against these
   principles. Non-compliance MUST be fixed or explicitly justified before merge.
 
-**Version**: 2.2.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-01
+**Version**: 2.2.1 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-01
