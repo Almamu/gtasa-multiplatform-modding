@@ -7,15 +7,18 @@
 The project exists to give mod authors a single, common API for Grand Theft Auto: San Andreas on
 every platform the game ships on (PC, Android, PS2, and any other supported build).
 
-- A mod written only against the standard library MUST build and behave the same on every
-  supported platform without platform-specific source changes.
-- Public API surface MUST NOT expose raw addresses, platform-specific calling conventions,
+- Mods are distributed as WebAssembly (WASM) modules. A mod compiled once against the host API
+  MUST run **unmodified, as the same .wasm binary**, on every supported platform.
+- Mods MAY be written in any language that can target WASM and the host ABI (e.g. C, C++,
+  JavaScript, Rust). The project MUST NOT make any one source language a requirement for mod
+  authors.
+- The host API MUST NOT expose raw addresses, platform-specific calling conventions,
   platform-specific struct layouts, or platform-specific types.
-- A feature MUST NOT enter the public API if its semantics cannot be defined independently of a
+- A feature MUST NOT enter the host API if its semantics cannot be defined independently of a
   single platform. If a feature only exists on some platforms, it follows Principle III.
 
-**Rationale**: Portability is the product. Each leak of platform detail into the API costs
-every mod author portability.
+**Rationale**: Portability is the product. WASM goes beyond source portability: a mod author
+ships one artifact, in the language they prefer, and it runs on PC, Android and PS2 alike.
 
 ### II. Strict Layering (Entrypoint → Core → Standard Library)
 
@@ -24,19 +27,27 @@ The project has three components, each with one fixed responsibility:
 1. **Entrypoint / Loader**: on PC, a simple ASI that loads the core DLL. On platforms without a
    usable plugin mechanism (e.g. Android, PS2), a custom loader embedded into the game's
    distribution. Every entrypoint/loader MUST only bootstrap the core: locate it (or contain it),
-   load it, and start it. It MUST NOT contain hooks, game logic, or mod-facing API. It MUST stay
-   small enough to audit in one sitting.
+   load it, and start it. It MUST NOT contain hooks, game logic, mod loading, or mod-facing API.
+   It MUST stay small enough to audit in one sitting. It talks to the core only through the C ABI
+   boundary defined under Platform & Technical Constraints.
 2. **Core** (built as a DLL on PC, and as whatever form each platform's loader needs elsewhere,
    such as a shared library or a statically linked module): owns all hook installation,
-   game-state access, lifecycle management, mod discovery/loading, and event dispatch. It is the
-   only component allowed to touch game memory directly.
-3. **Standard Library**: the only surface mods consume. It calls into the core through a defined
-   internal interface and exposes game calls and event subscriptions to mods.
+   game-state access, lifecycle management, the embedded WASM runtime, mod discovery/loading,
+   and event dispatch. It is the only component allowed to touch game memory directly.
+3. **Standard Library**: the only surface mods consume. It has two parts:
+   - **Host interface**: the set of WASM imports (game calls) and exports/callbacks (events) the
+     core provides to mods. This is the ABI contract.
+   - **Guest bindings**: per-language libraries that mods compile in (at minimum C/C++; others
+     such as JavaScript as supported). They wrap the host interface idiomatically and MUST NOT
+     add semantics the host interface does not define.
 
-- Dependencies MUST flow in one direction only: entrypoint → core ← standard library ← mods.
-- Mods MUST NOT depend on core internals. Anything a mod needs MUST be added to the standard
-  library.
-- The interface between core and standard library MUST be explicitly declared and versioned.
+- Dependencies MUST flow in one direction only: entrypoint → core ← host interface ← guest
+  bindings ← mods.
+- Mods MUST NOT depend on core internals. Anything a mod needs MUST be added to the host
+  interface.
+- The host interface SHOULD be defined once, in a single machine-readable definition, and the
+  guest bindings for every language SHOULD be generated from it. Hand-written bindings MUST be
+  kept in sync with that definition.
 - **Single core codebase**: There MUST be exactly one core source tree. The PC DLL is the
   reference build, and every other platform's loader MUST build on that same core source. A
   platform MUST NOT fork, copy, or reimplement core logic. Platform differences enter only through
@@ -45,7 +56,8 @@ The project has three components, each with one fixed responsibility:
 
 **Rationale**: Clear boundaries keep the bootstrap trivially portable, keep risky memory
 manipulation in one place, and keep a stable contract for mods. One shared core means an update
-made once ships everywhere, and stops the per-platform drift that would break Principle I.
+made once ships everywhere. A single host-interface definition keeps every language's bindings
+equivalent.
 
 ### III. Platform Isolation & Explicit Capability
 
@@ -54,8 +66,8 @@ made once ships everywhere, and stops the per-platform drift that would break Pr
   never in shared code paths.
 - Adding or changing one platform's backend MUST NOT require edits to another platform's
   backend.
-- When a capability is not implemented or not possible on a platform, the library MUST report
-  that explicitly (a compile-time capability flag or a queryable runtime result). It MUST NOT
+- When a capability is not implemented or not possible on a platform, the host interface MUST
+  report that explicitly, as a queryable result available to mods at runtime. It MUST NOT
   silently no-op or return fabricated data.
 - The core MUST detect the running platform and game build at startup. On an unknown or
   unsupported build it MUST refuse to install hooks and report the reason.
@@ -70,7 +82,7 @@ made once ships everywhere, and stops the per-platform drift that would break Pr
   - Generated files MUST NOT be hand-edited. Any manual address that is genuinely needed MUST go
     in a separate, documented override file, with its justification. It SHOULD be contributed back
     to the upstream decomp project.
-  - If a symbol the core or standard library needs is missing from a platform's address file, the
+  - If a symbol the core or host interface needs is missing from a platform's address file, the
     affected capability MUST be reported as unavailable on that platform, following the
     capability rule above. The core MUST NOT guess or hardcode a fallback address.
 
@@ -84,81 +96,139 @@ platform coverage grow as those projects progress.
 
 - Every hook and memory patch MUST go through a central registry in the core. The registry
   records the original bytes or trampoline, the owner, and how to remove it.
+- Mods MUST NOT install hooks or patch memory themselves. They subscribe to events and call
+  host functions; the core installs and owns every hook on their behalf.
 - The core MUST define documented lifecycle phases (e.g. load, game-init, per-frame, shutdown).
-  Every event and API call MUST declare which phases it is valid in.
+  Every event and host function MUST declare which phases it is valid in.
 - Mod callbacks MUST be invoked from a defined thread/context. The thread-safety guarantees of
-  each API MUST be documented.
-- Failures inside a single mod (load errors, faults where the platform allows containment) MUST
-  be isolated and reported. They MUST NOT abort loading of other mods or the core where avoidable.
+  each host function MUST be documented.
+- A failure inside a single mod (a load or validation error, a WASM trap, or exceeding a resource
+  limit) MUST be caught by the core, attributed to that mod, and reported. It MUST NOT crash the
+  game, abort other mods, or leave the core in an inconsistent state. The core MUST support
+  disabling or unloading the faulting mod.
 - Hooks MUST be removable. Shutdown MUST restore patched code to a consistent state.
 
-**Rationale**: Hooking a live game is the main source of crashes and heisenbugs. Central control
-and a deterministic lifecycle make problems reproducible and attributable.
+**Rationale**: Hooking a live game is the main source of crashes and heisenbugs. Keeping every
+hook in the core, and running mods behind a trap boundary, makes failures contained,
+reproducible and attributable.
 
 ### V. Public API Stability
 
-- The standard library MUST follow Semantic Versioning. Any source- or binary-incompatible
-  change to the mod-facing API requires a MAJOR bump.
-- Mods MUST declare the standard library API version they target. The core MUST reject or warn
-  about mods that target an incompatible version.
+- The host interface (the WASM ABI) and each guest binding MUST follow Semantic Versioning. Any
+  change that breaks existing compiled .wasm mods (removed or re-signatured imports, changed
+  memory/data layout contracts, changed callback semantics) requires a MAJOR bump of the host
+  interface.
+- Every mod MUST declare the host interface version it targets in its module metadata. The core
+  MUST validate it at load time and reject mods that target an incompatible version, with a
+  clear diagnostic.
 - Public APIs MUST be marked deprecated for at least one MINOR release before removal, with a
   documented replacement.
-- Every public API element MUST be documented: its purpose, the lifecycle phases it is valid in,
-  its threading rules, and its per-platform capability status.
+- Every host function and event MUST be documented: its purpose, the lifecycle phases it is valid
+  in, its threading rules, and its per-platform capability status. Guest bindings MUST carry or
+  link to that documentation.
 
-**Rationale**: A modding API is only valuable if mods keep working. Churn pushes authors back to
-platform-specific hacks.
+**Rationale**: A modding API is only valuable if mods keep working. With binary WASM mods, ABI
+stability is what lets an old .wasm file keep loading after core updates.
 
 ### VI. Verifiable on Every Supported Target
 
-- Platform-independent logic (event dispatch, registries, version handling, data conversion)
-  MUST have automated tests that run on a development host without the game.
+- Platform-independent logic (event dispatch, registries, version handling, data conversion, the
+  host interface running against a mock game backend) MUST have automated tests that run on a
+  development host without the game.
+- The host interface MUST have a suite of conformance reference mods, at least one per officially
+  supported guest language. They MUST be loadable on the host test harness and on every
+  supported platform.
 - Each platform backend MUST have a documented verification procedure (automated where feasible,
   e.g. via emulator, otherwise a manual checklist). The procedure MUST be run before a change to
   that backend is merged.
 - A platform MUST NOT be listed as supported for a feature until that feature has passed
   verification on it.
 - Diagnostics MUST be available on every platform: the core MUST provide a logging facility
-  that records platform/build detection, hook installation results, and mod load outcomes.
+  that records platform/build detection, hook installation results, mod load and validation
+  outcomes, and mod traps.
 
-**Rationale**: Hooked game code can't be fully unit-tested, but portable logic can. Explicit
-per-platform verification keeps "multiplatform" honest.
+**Rationale**: Hooked game code can't be fully unit-tested, but portable logic and the host ABI
+can. Reference mods prove the "same .wasm everywhere" promise on every target.
+
+### VII. WebAssembly Mod Sandbox
+
+- Mods execute only inside the core's embedded WASM runtime. The core MUST NOT load native mod
+  code.
+- A mod's only access to the game is the host interface. Mods MUST NOT receive raw host pointers
+  or game addresses. Game entities MUST be exposed as opaque handles (or values copied into the
+  mod's linear memory) that the core validates on every use.
+- The core MUST validate every argument it receives from a mod: handles, pointers or offsets
+  into the mod's linear memory, and lengths. Invalid input MUST produce a defined error result or
+  a contained trap, never undefined behavior in the core.
+- The host MUST define and document a supported WASM feature set: wasm32, a baseline of
+  proposals, and any WASI subset offered. Every supported platform's runtime MUST support it.
+  Mods that require features outside it MUST be rejected at load time with a clear diagnostic.
+- Mods MUST NOT get ambient access to the host system (file system, network, processes) by
+  default. Any such access MUST go through explicit, documented host functions.
+
+**Rationale**: WASM gives language freedom and binary portability, and its sandbox turns mod
+bugs into catchable traps instead of game crashes. Opaque handles also avoid the
+pointer-width mismatch between wasm32 mods and 64-bit hosts (e.g. arm64 Android).
 
 ## Platform & Technical Constraints
 
-- **Language**: The project is written in C++, the language of the original game, so it can
-  interoperate directly with game classes, vtables, and calling conventions.
-  - **Baseline (current)**: Shared code (core and standard library) MUST be limited to the C++
-    dialect that MSVC 7.0 (Visual Studio .NET 2002) accepts. That is C++98 without that compiler's
-    known gaps. It means no C++11 or later features, and no reliance on library facilities that
-    compiler lacks (e.g. `<stdint.h>`). Partial template specialization MUST NOT be used.
-    Fixed-width integer types MUST come from a project-provided header.
-  - The baseline MUST also compile on every supported platform's toolchain, including PS2 and
-    Android.
-  - Code that needs features beyond the baseline MUST stay inside a platform backend.
-  - Raising the baseline is a constitution amendment ("for now" scope: revisit once the
+- **Language**: The project's host-side code (entrypoint/loaders, core, platform backends, and
+  host interface implementation) is written in C++, the language of the original game, so it can
+  interoperate directly with game classes, vtables, and calling conventions. Mod authors are not
+  bound by this rule (see Principle I).
+  - **Loader baseline (current)**: Only the entrypoint/loader code MUST be limited to the C++
+    dialect that MSVC 7.0 (Visual Studio .NET 2002) accepts. That is C++98 without that
+    compiler's known gaps. It means no C++11 or later features, and no reliance on library
+    facilities that compiler lacks (e.g. `<stdint.h>`). Partial template specialization MUST NOT
+    be used. Fixed-width integer types MUST come from a project-provided header. Loader code MUST
+    also compile on each platform's legacy or game-era toolchain where one is used.
+  - **Core**: The core (including platform backends, the host interface implementation and the
+    embedded WASM runtime) MAY use a modern C++ standard and any modern compiler that can target
+    the platform's game process (e.g. 32-bit x86 Windows on PC, ARM/ARM64 on Android, the PS2's
+    MIPS R5900 processor). The core is built separately and linked into, or loaded by, the loader
+    later. The minimum C++ standard and the toolchain for each platform MUST be documented, and
+    shared core code MUST compile on every platform's chosen toolchain.
+  - **Loader↔core boundary**: Because loader and core may come from different compilers, the
+    interface between them MUST be a plain C ABI (`extern "C"`, C-compatible types only). C++
+    classes, STL types, exceptions, and RTTI MUST NOT cross it, and memory allocated on one side
+    MUST NOT be freed on the other. The boundary MUST stay minimal and versioned.
+  - Raising the loader baseline is a constitution amendment ("for now" scope: revisit once the
     supported toolchain set is settled).
+  - Guest bindings are written in their target language and are exempt from these rules.
+- **WASM runtime**: The embedded runtime MUST build and run on every supported platform,
+  including PS2 (MIPS, very limited RAM, and no JIT assumed), so an interpreter-capable runtime is
+  required. A JIT/AOT mode MAY be used on platforms that allow it, provided mod behavior stays
+  identical. The runtime is part of the core, so the loader baseline does not apply to it. It MUST
+  be vendored at a pinned version.
 - **Legal**: The repository MUST NOT contain or distribute copyrighted game executables,
   assets, or decompiled game source. The project operates only on a user-supplied, legally
   obtained copy of the game.
 - **Resource limits**: Shared code MUST respect the most constrained supported target (e.g. PS2
-  memory and CPU). Per-frame code paths MUST NOT perform unbounded allocation or blocking I/O.
+  memory and CPU).
+  - Per-frame code paths MUST NOT perform unbounded allocation or blocking I/O.
+  - Each mod MUST run under a configurable linear-memory cap.
+  - Host↔mod call overhead on per-frame paths MUST be measured on the most constrained target.
 - **Toolchains**: Each platform's build MUST be reproducible from documented toolchain versions.
-  Shared code MUST compile on every supported platform's toolchain.
+  Shared code MUST compile on every supported platform's toolchain. Official guest bindings MUST
+  document the WASM toolchain they support.
 - **Support matrix**: The project MUST maintain a platform/build support matrix listing every
-  supported game build and the capability status of each public API on it.
+  supported game build and the capability status of each host function and event on it.
 
 ## Development Workflow & Quality Gates
 
-- Every feature spec and plan MUST state which components it touches (entrypoint, core, standard
-  library) and which platforms it affects. It MUST also state its capability status per platform.
+- Every feature spec and plan MUST state which components it touches (entrypoint, core, host
+  interface, guest bindings) and which platforms it affects. It MUST also state its capability
+  status per platform.
 - Code review MUST verify compliance with these principles, in particular: no platform leakage
-  into shared/public code (I, III), layering respected (II), hooks registered centrally (IV), and
-  API version and docs updated (V).
-- A change to the public API MUST include documentation updates and, if breaking, a version bump
-  and migration notes.
-- Merges MUST pass the host-side automated tests. Changes to a platform backend MUST record that
-  the backend's verification procedure was run (VI).
+  into shared code or the host interface (I, III), layering respected (II), hooks registered
+  centrally (IV), host interface version and docs updated (V), and mod input validated (VII).
+- A change to the host interface MUST include:
+  - its definition update;
+  - regenerated or updated guest bindings for every officially supported language;
+  - documentation updates and reference-mod coverage;
+  - if breaking, a MAJOR version bump and migration notes.
+- Merges MUST pass the host-side automated tests and reference mods. Changes to a platform
+  backend MUST record that the backend's verification procedure was run (VI).
 - Complexity that violates a principle MUST be justified in the plan's complexity tracking,
   including the simpler alternative that was rejected.
 
@@ -175,4 +245,4 @@ per-platform verification keeps "multiplatform" honest.
 - **Compliance review**: Every spec, plan, and pull request MUST be checked against these
   principles. Non-compliance MUST be fixed or explicitly justified before merge.
 
-**Version**: 1.2.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-01
+**Version**: 2.1.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-01
