@@ -18,7 +18,19 @@ No hooks, mods or WASM runtime in this feature."
 
 **Components touched**: Entrypoint/Loader (PC), Core. Host interface and guest bindings are not
 touched.
-**Platforms affected**: PC only (1.0 US executable). Android and PS2 are out of scope.
+**Platforms affected**: PC only (1.0 US compact executable). Android, PS2 and the native Linux
+port are out of scope.
+
+## Clarifications
+
+### Session 2026-12-01
+
+- Q: Should gtasa-pc-matching's normal exe be supported alongside the compact exe? → A: No. It
+  is SecuROM-encrypted, so for now only the compact exe is supported.
+- Q: What short name should files, C symbols and folders use? → A: `gtasamf`.
+- Q: Does the VS.NET 2002 loader requirement apply to every platform's loader? → A: No. A loader
+  for the native Linux port of the game can be built with the same modern compiler as the core.
+  Only the PC (Windows) loader needs the 2002 toolchain.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -129,9 +141,10 @@ and that the log names the specific failure.
 - **Log location not writable** (read-only folder, permissions): startup proceeds or fails
   exactly as it would otherwise. Logging failures never crash the game or change the startup
   outcome. A best-effort fallback location is attempted.
-- **Modified executables that report themselves as 1.0 US** (e.g. community "compact" or
-  no-CD variants): these are identified by fingerprint, not by version string. Unless one is
-  explicitly listed as supported, it is treated as unknown/unsupported.
+- **Modified executables that report themselves as 1.0 US** (e.g. no-CD variants, or a compact
+  exe that differs from the one gtasa-pc-matching pins): these are identified by fingerprint, not
+  by version string. Unless one is explicitly listed as supported, it is treated as
+  unknown/unsupported.
 - **Game exits abnormally** (crash unrelated to the framework, task kill): log entries written
   so far stay readable. No orderly shutdown entry is expected.
 - **Very early failure, before the core exists**: the loader records its own failures
@@ -176,8 +189,10 @@ and that the log names the specific failure.
 - **FR-011**: The core MUST classify the detected build as one of: *supported*, *known but
   unsupported* (identified by name), or *unknown*. The catalog of known builds MUST be maintained
   as documented data, separate from detection logic.
-- **FR-012**: For this feature, the only *supported* build MUST be PC 1.0 US, specifically the
-  executable that the PC address-file source (`gtasa-pc-matching`) targets.
+- **FR-012**: For this feature, the only *supported* build MUST be the PC 1.0 US **compact exe**
+  that the PC address-file source (`gtasa-pc-matching`) byte-matches, identified by the sha256
+  that project pins (`config/gta_sa.sha256`). The SecuROM-encrypted normal exe is not supported
+  yet.
 - **FR-013**: When the build is not *supported*, the core MUST enter a "refused" state, make no
   modification to the game's code or memory, and record the reason.
 - **FR-014**: Even on a supported build, the core MUST NOT modify game code or memory in this
@@ -250,8 +265,14 @@ and that the log names the specific failure.
   planning and documented.
 - Failures are reported only through the log. No dialogs or on-screen messages are shown in this
   feature, so the game's startup is never blocked or interrupted.
-- "PC 1.0 US" means exactly the executable that `gtasa-pc-matching` targets. Other 1.0 variants
-  (compact, no-CD, other regions) are unknown or known-unsupported until listed in the catalog.
+- "PC 1.0 US" means exactly the compact exe that `gtasa-pc-matching` pins by sha256
+  (`config/gta_sa.sha256`). Other 1.0 variants (the SecuROM-encrypted normal exe, retail, no-CD,
+  other regions) are unknown or known-unsupported until listed in the catalog.
+- The VS.NET 2002 toolchain requirement applies to the **PC (Windows) loader** only. A future
+  loader for gtasa-pc-matching's native Linux port can be built with the same modern compiler as
+  the core. That port is out of scope for this feature.
+- The project's short name is `gtasamf`. It is used for file names (`gtasamf.asi`,
+  `gtasamf-core.dll`), C symbols (`gtasamf_`), and the data folder (`gtasamf\`).
 - Log retention is the current session plus one previous session. Longer retention can be added
   later.
 - Toolchain choices (the 2002 compiler setup for the loader, the modern compiler for the core) and
