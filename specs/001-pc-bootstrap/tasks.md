@@ -370,7 +370,7 @@ ready`, and `SHUTDOWN`. A second launch leaves the first log in `session.prev.lo
     `api->stop()`, then `FreeLibrary(core)`, then `loader_log_close()`.
   - With `reserved != NULL` (process exit), do **not** call into the core; only
     `loader_log_close()` (research R5).
-- [ ] T041 [US1] Build with `cmake --build --preset pc-release`, run `ctest --preset host` (all
+- [X] T041 [US1] Build with `cmake --build --preset pc-release`, run `ctest --preset host` (all
   US1 tests pass), then run [quickstart.md](./quickstart.md) V1 (10 consecutive launches, all
   `ready`, per SC-001) and V2 on the compact exe.
   Record the results in `docs/verification/pc-bootstrap.md` (created in T053).
@@ -414,7 +414,7 @@ refused`. The game's code section is byte-identical with and without the framewo
   `WriteProcessMemory`, or `FlushInstructionCache`. It checks nothing else (no address-literal or
   `memcpy` heuristics). This supports SC-003 until hooks are introduced by a later feature, which
   will replace the guard with the central hook registry's own checks.
-- [ ] T046 [US2] Run [quickstart.md](./quickstart.md) V3 (an unknown exe and, if available, any
+- [X] T046 [US2] Run [quickstart.md](./quickstart.md) V3 (an unknown exe and, if available, any
   other 1.0 exe) and V10 (compare a code-section dump of the compact exe, with and without the
   framework). Record the results in `docs/verification/pc-bootstrap.md`.
 
@@ -477,7 +477,7 @@ menu, and the log names its specific event.
   - Invalid `info` (NULL or too small) → return `FAILED` without logging, since no log path is
     known.
   - A second `start` returns the current outcome code and does nothing else (data-model).
-- [ ] T052 [US3] Make the `pc-abi-skew` preset produce `build/pc-abi-skew/gtasamf-core.dll`
+- [X] T052 [US3] Make the `pc-abi-skew` preset produce `build/pc-abi-skew/gtasamf-core.dll`
   reporting ABI `2.0` (via `GTASAMF_CORE_ABI_MAJOR_OVERRIDE` in `core/CMakeLists.txt`). Then run
   [quickstart.md](./quickstart.md) V4–V8 and record the results in
   `docs/verification/pc-bootstrap.md`.
@@ -524,7 +524,7 @@ menu, and the log names its specific event.
   - installation (copy `gtasamf.asi` and `gtasamf-core.dll` next to an ASI loader);
   - where logs are written;
   - the legal note that no game files are included.
-- [ ] T059 Run [quickstart.md](./quickstart.md) V9 (startup time with and without the framework,
+- [X] T059 Run [quickstart.md](./quickstart.md) V9 (startup time with and without the framework,
   3 runs each, ≤ 1 s difference, `hash_ms` from the log) and a final full V1–V10 pass. Record the
   results in `docs/verification/pc-bootstrap.md` and paste the summary into PR #1.
 

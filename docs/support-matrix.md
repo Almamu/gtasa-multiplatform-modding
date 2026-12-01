@@ -6,7 +6,7 @@ is **unknown** and the framework refuses to activate on it.
 
 | Platform | Build | sha256 | bootstrap |
 |----------|-------|--------|-----------|
-| PC (Win32 x86) | 1.0 US compact | `23343eaa…62419` | supported |
+| PC (Win32 x86) | 1.0 US compact | `23343eaa…62419` | supported (verified 2026-12-01, V1–V10 under wine) |
 
 ## Not supported yet
 

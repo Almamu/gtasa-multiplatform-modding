@@ -13,7 +13,34 @@ Check each session log (`<game dir>\gtasamf\logs\session.log`) against
 
 | Date | Commit | Exe sha256 | V1 | V2 | V3 | V4 | V5 | V6 | V7 | V8 | V9 | V10 | Notes |
 |------|--------|------------|----|----|----|----|----|----|----|----|----|-----|-------|
-| | | | | | | | | | | | | | |
+| 2026-12-01 | e4fd643 | `23343eaa…62419` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Under wine (see below) |
+
+### 2026-12-01 run details
+
+Environment: Linux, wine 11.0 (WoW64, gtasa-pc-matching's playtest prefix), Xvfb + openbox,
+Ultimate ASI Loader v10.0.3 (`dinput8.dll`), the compact exe with the game data of a 1.0 install,
+intro movies left out. Not yet repeated on native Windows.
+
+- **V1**: 10/10 consecutive launches reached the main menu with `STARTUP_OUTCOME: ready`, 0
+  faults. Quitting through the game's menu logged `SHUTDOWN: state=ready` (7 runs; in 3 runs the
+  scripted menu keys missed and the game was killed, which never notifies DLLs).
+- **V2**: from the second launch on, `session.prev.log` always held the previous session.
+- **V3**: another 1.0 exe (`1de2cd98…`) → `class=unknown`, `refused`, game playable, `SHUTDOWN:
+  state=refused`.
+- **V4–V6**: `CORE_NOT_FOUND`; `CORE_LOAD_FAILED` (garbage file and 64-bit DLL);
+  `HANDSHAKE … result=loader-outdated` with the `pc-abi-skew` core. Game reached the menu each time.
+- **V7**: two loaders → one session, one `DUPLICATE`, `ready`.
+- **V8**: read-only `gtasamf\logs` → whole session logged in `%LOCALAPPDATA%\gtasamf\logs`.
+- **V9**: framework startup (`SESSION_START` → `STARTUP_RESULT`) took 22–27 ms per launch, of
+  which hashing the exe took 20–26 ms (`hash_ms`). Measured from the log instead of time-to-menu,
+  as it isolates exactly what the framework adds.
+- **V10**: executable sections (`.text`, `_rwcseg`) dumped from the running game at the main menu
+  with the ASI loader alone and with the ASI loader + gtasamf: byte-identical
+  (sha256 `ff414c16…a67ae`).
+
+Notes for repeating it under wine: the game folder path must be short (GTA SA keeps paths in
+fixed 256-character buffers and crashes during startup with a long one); Alt+F4 under wine kills
+the process without DLL notifications, so quit through the game's menu to see `SHUTDOWN`.
 
 ## Smoke test under wine (no game)
 
