@@ -1,0 +1,3 @@
+# Build catalog for PC (contracts/build-catalog-format.md). TAB-separated, one row per executable.
+sha256	platform	name	classification	source	notes
+23343eaae1b8ec1091477333cd21c0f59ffcb25fc0e617403c89406379362419	pc-win32-x86	PC 1.0 US (compact)	supported	gtasa-pc-matching@bf1148f72304:config/gta_sa.sha256	byte-matched base of gtasa-pc-matching
