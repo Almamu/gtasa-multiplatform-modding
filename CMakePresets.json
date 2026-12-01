@@ -1,0 +1,90 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": { "CMAKE_EXPORT_COMPILE_COMMANDS": "ON" }
+    },
+    {
+      "name": "host",
+      "displayName": "Host unit tests",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "GTASAMF_BUILD_HOST_TESTS": "ON",
+        "GTASAMF_BUILD_PC": "OFF"
+      }
+    },
+    {
+      "name": "pc-base",
+      "hidden": true,
+      "inherits": "base",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/clang-cl-i686-windows.cmake",
+      "cacheVariables": {
+        "GTASAMF_BUILD_PC": "ON",
+        "GTASAMF_BUILD_HOST_TESTS": "OFF"
+      }
+    },
+    {
+      "name": "pc-release",
+      "displayName": "PC loader (VC7) + core (clang-cl), release",
+      "inherits": "pc-base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    },
+    {
+      "name": "pc-debug",
+      "displayName": "PC loader (VC7) + core (clang-cl), debug",
+      "inherits": "pc-base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    },
+    {
+      "name": "pc-abi-skew",
+      "displayName": "PC core reporting ABI 2.x (quickstart V6)",
+      "inherits": "pc-release",
+      "cacheVariables": { "GTASAMF_CORE_ABI_MAJOR_OVERRIDE": "2" }
+    },
+    {
+      "name": "loader-vc7",
+      "displayName": "PC loader only (VC7), no core, no clang-cl needed",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "GTASAMF_BUILD_PC": "ON",
+        "GTASAMF_BUILD_CORE": "OFF",
+        "GTASAMF_BUILD_HOST_TESTS": "OFF"
+      }
+    },
+    {
+      "name": "loader-check",
+      "displayName": "Loader C++98/C89 dialect check only (GNU-style clang + mingw-w64 headers)",
+      "inherits": "base",
+      "cacheVariables": {
+        "GTASAMF_BUILD_PC": "ON",
+        "GTASAMF_BUILD_CORE": "OFF",
+        "GTASAMF_BUILD_HOST_TESTS": "OFF",
+        "GTASAMF_BUILD_LOADER_VC7": "OFF",
+        "GTASAMF_CXX98_COMPILER": "clang++",
+        "GTASAMF_WIN32_HEADERS": "/usr/share/mingw-w64/include"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "host", "configurePreset": "host" },
+    { "name": "pc-release", "configurePreset": "pc-release" },
+    { "name": "pc-debug", "configurePreset": "pc-debug" },
+    { "name": "pc-abi-skew", "configurePreset": "pc-abi-skew" },
+    { "name": "loader-vc7", "configurePreset": "loader-vc7" },
+    { "name": "loader-check", "configurePreset": "loader-check" }
+  ],
+  "testPresets": [
+    {
+      "name": "host",
+      "configurePreset": "host",
+      "output": { "outputOnFailure": true }
+    }
+  ]
+}
