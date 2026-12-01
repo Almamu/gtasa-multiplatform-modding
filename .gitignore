@@ -1,0 +1,17 @@
+# Build output
+build/
+compile_commands.json
+
+# Third-party toolchains and SDKs (VC7, xwin): never committed
+deps/
+
+# Dev shell state
+.devenv/
+.devenv.flake.nix
+.direnv/
+
+# Game executables and built binaries must never be committed
+*.exe
+*.asi
+*.dll
+*.pdb

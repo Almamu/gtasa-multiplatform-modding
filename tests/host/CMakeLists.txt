@@ -1,0 +1,48 @@
+# Host unit tests (FR-021, constitution Principle VI): pure logic from core/common (C++20) and
+# loader/common (compiled as strict C++98, its real dialect), plus repository guards.
+
+add_library(gtasamf_loader_common OBJECT
+  "${CMAKE_SOURCE_DIR}/loader/common/abi_compat.cpp"
+  "${CMAKE_SOURCE_DIR}/loader/common/log_line.cpp"
+  "${CMAKE_SOURCE_DIR}/loader/common/log_rotation.cpp")
+target_include_directories(gtasamf_loader_common PUBLIC
+  "${CMAKE_SOURCE_DIR}/include" "${CMAKE_SOURCE_DIR}/loader/common")
+set_target_properties(gtasamf_loader_common PROPERTIES CXX_STANDARD 98 CXX_STANDARD_REQUIRED ON
+                                                       CXX_EXTENSIONS OFF)
+target_compile_options(gtasamf_loader_common PRIVATE -Wall -Wextra -pedantic -Werror)
+
+add_executable(gtasamf_host_tests
+  main.cpp
+  test_abi_compat.cpp
+  test_build_catalog.cpp
+  test_core_state.cpp
+  test_log_line.cpp
+  test_log_rotation.cpp
+  test_sha256.cpp
+  test_startup_decision.cpp)
+target_link_libraries(gtasamf_host_tests PRIVATE gtasamf_core_common gtasamf_loader_common)
+target_include_directories(gtasamf_host_tests PRIVATE "${CMAKE_SOURCE_DIR}/third_party/doctest")
+target_compile_definitions(gtasamf_host_tests PRIVATE
+  "GTASAMF_TEST_DATA_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/data\"")
+
+add_test(NAME host COMMAND gtasamf_host_tests)
+
+# The catalog generator must reject malformed catalogs (T028).
+set(_gen "${CMAKE_SOURCE_DIR}/cmake/GenerateBuildCatalog.cmake")
+foreach(_bad bad_hash bad_dup bad_class bad_platform bad_columns)
+  add_test(NAME catalog_rejects_${_bad}
+           COMMAND "${CMAKE_COMMAND}" "-DIN=${CMAKE_CURRENT_SOURCE_DIR}/data/${_bad}.tsv"
+                   "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/${_bad}.inc" -P "${_gen}")
+  set_tests_properties(catalog_rejects_${_bad} PROPERTIES WILL_FAIL TRUE)
+endforeach()
+add_test(NAME catalog_accepts_pc
+         COMMAND "${CMAKE_COMMAND}" "-DIN=${CMAKE_SOURCE_DIR}/data/builds/pc.tsv"
+                 "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/pc.inc" -P "${_gen}")
+
+# Repository guards.
+add_test(NAME no_game_memory_writes
+         COMMAND "${CMAKE_COMMAND}" "-DROOT=${CMAKE_SOURCE_DIR}"
+                 -P "${CMAKE_SOURCE_DIR}/cmake/CheckNoGameWrites.cmake")
+add_test(NAME loader_size
+         COMMAND "${CMAKE_COMMAND}" "-DROOT=${CMAKE_SOURCE_DIR}" -DLIMIT=500
+                 -P "${CMAKE_SOURCE_DIR}/cmake/CheckLoaderSize.cmake")
