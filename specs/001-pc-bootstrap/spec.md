@@ -28,9 +28,10 @@ port are out of scope.
 - Q: Should gtasa-pc-matching's normal exe be supported alongside the compact exe? → A: No. It
   is SecuROM-encrypted, so for now only the compact exe is supported.
 - Q: What short name should files, C symbols and folders use? → A: `gtasamf`.
-- Q: Does the VS.NET 2002 loader requirement apply to every platform's loader? → A: No. A loader
-  for the native Linux port of the game can be built with the same modern compiler as the core.
-  Only the PC (Windows) loader needs the 2002 toolchain.
+- Q: Does the VS.NET 2002 loader requirement apply to every platform's loader? → A: Loader
+  *code* must always compile under VC2002 (cl 13.00), on every platform. The *compiler a platform
+  actually builds its loader with* can differ: the PC loader is built with VC2002, while a native
+  Linux-port loader may be built with the core's modern compiler.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -167,6 +168,9 @@ and that the log names the specific failure.
   depending on the core.
 - **FR-005**: The loader MUST ensure the core is started at most once per game process, even if
   several loader instances are present.
+- **FR-023**: All loader source code (including the shared boundary header) MUST compile without
+  errors under VS.NET 2002 (cl 13.00.9466), whichever compiler a platform uses to build its
+  loader. For this feature, the shipped PC loader MUST be built with that compiler.
 
 **Loader↔core boundary**
 
@@ -268,9 +272,10 @@ and that the log names the specific failure.
 - "PC 1.0 US" means exactly the compact exe that `gtasa-pc-matching` pins by sha256
   (`config/gta_sa.sha256`). Other 1.0 variants (the SecuROM-encrypted normal exe, retail, no-CD,
   other regions) are unknown or known-unsupported until listed in the catalog.
-- The VS.NET 2002 toolchain requirement applies to the **PC (Windows) loader** only. A future
-  loader for gtasa-pc-matching's native Linux port can be built with the same modern compiler as
-  the core. That port is out of scope for this feature.
+- All loader code stays VC2002-compatible (FR-023). Which compiler builds a loader is decided per
+  platform: VC2002 for PC in this feature. A future loader for gtasa-pc-matching's native Linux
+  port may be built with the core's modern compiler, from the same VC2002-compatible code. That
+  port is out of scope for this feature.
 - The project's short name is `gtasamf`. It is used for file names (`gtasamf.asi`,
   `gtasamf-core.dll`), C symbols (`gtasamf_`), and the data folder (`gtasamf\`).
 - Log retention is the current session plus one previous session. Longer retention can be added
