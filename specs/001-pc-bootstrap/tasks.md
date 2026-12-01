@@ -114,8 +114,14 @@ loader and core binaries. **No user story can start until this phase is done.**
   13.00.
   - Define `gtasamf_u8/u16/u32/i32/u64` using `unsigned __int64` under `_MSC_VER` and
     `unsigned long long` otherwise.
+  - Define `gtasamf_size` as an unsigned integer the width of a pointer (`gtasamf_u32` on the
+    32-bit targets of this feature; `unsigned __int64`/`unsigned long long` under `_WIN64`/LP64
+    for host builds).
+  - Define `typedef struct gtasamf_time { gtasamf_u16 year, month, day, hour, minute, second,
+    millisecond; } gtasamf_time;` (local time; mirrors Win32 `SYSTEMTIME` without the weekday).
   - Check sizes at compile time with the negative-array-size trick
-    (`typedef char gtasamf_check_u32[(sizeof(gtasamf_u32)==4)?1:-1];`).
+    (`typedef char gtasamf_check_u32[(sizeof(gtasamf_u32)==4)?1:-1];`), including
+    `sizeof(gtasamf_size) == sizeof(void*)`.
   - Include guards, no `<stdint.h>`.
 - [ ] T010 Create `include/gtasamf/boundary.h` exactly as in
   [contracts/loader-core-abi.md](./contracts/loader-core-abi.md):
@@ -361,7 +367,8 @@ ready`, and `SHUTDOWN`. A second launch leaves the first log in `session.prev.lo
   - With `reserved != NULL` (process exit), do **not** call into the core; only
     `loader_log_close()` (research R5).
 - [ ] T041 [US1] Build with `cmake --build --preset pc-release`, run `ctest --preset host` (all
-  US1 tests pass), then run [quickstart.md](./quickstart.md) V1 and V2 on the compact exe.
+  US1 tests pass), then run [quickstart.md](./quickstart.md) V1 (10 consecutive launches, all
+  `ready`, per SC-001) and V2 on the compact exe.
   Record the results in `docs/verification/pc-bootstrap.md` (created in T053).
 
 **Checkpoint**: The MVP. US1 works on its own on a supported exe.
@@ -397,10 +404,12 @@ refused`. The game's code section is byte-identical with and without the framewo
     reason=<reason>`, `finish(Refused)`, and return `GTASAMF_START_REFUSED`.
   - The core stays loaded but inactive (contract), and **nothing** touches game memory (FR-013).
 - [ ] T045 [US2] Add the CTest guard `no_game_memory_writes` in `tests/host/CMakeLists.txt`. It
-  runs a `cmake -P` script `cmake/CheckNoGameWrites.cmake` (create it) that fails if any file
-  under `core/` or `loader/` contains `VirtualProtect`, `WriteProcessMemory`, `memcpy(` aimed at
-  absolute addresses, or `0x00[4-8][0-9a-fA-F]{5}` address literals. This supports SC-003 until
-  hooks are introduced by a later feature.
+  runs a `cmake -P` script `cmake/CheckNoGameWrites.cmake` (create it) that scans every `.cpp`
+  and `.h` file under `core/` and `loader/`. It fails, naming the file and line, if any of them
+  contains one of the whole-word identifiers `VirtualProtect`, `VirtualProtectEx`,
+  `WriteProcessMemory`, or `FlushInstructionCache`. It checks nothing else (no address-literal or
+  `memcpy` heuristics). This supports SC-003 until hooks are introduced by a later feature, which
+  will replace the guard with the central hook registry's own checks.
 - [ ] T046 [US2] Run [quickstart.md](./quickstart.md) V3 (an unknown exe and, if available, any
   other 1.0 exe) and V10 (compare a code-section dump of the compact exe, with and without the
   framework). Record the results in `docs/verification/pc-bootstrap.md`.
@@ -482,7 +491,8 @@ menu, and the log names its specific event.
 - [ ] T054 [P] Create `docs/support-matrix.md`. Its table has columns Platform | Build | sha256 |
   bootstrap, with one row: `PC (Win32 x86) | 1.0 US compact | 23343eaa…2419 | supported`. Note
   that the gtasa-pc-matching normal exe and other builds are unsupported or unknown for now.
-- [ ] T055 [P] Update `specs/001-pc-bootstrap/plan.md` "Source Code" tree:
+- [x] T055 [P] Update `specs/001-pc-bootstrap/plan.md` "Source Code" tree (done before
+  implementation, so the plan matches the tasks from the start):
   - move `abi_compat` and `log_rotation` from `core/common/` to `loader/common/`;
   - add `loader/common/log_line.*`, `core/common/startup_decision.*`,
     `cmake/CheckNoGameWrites.cmake`, and `tests/host/data/`.
@@ -493,9 +503,16 @@ menu, and the log names its specific event.
   `main`, running on ubuntu-latest.
   - Install clang, cmake and ninja. Run `cmake --preset host`, `cmake --build --preset host` and
     `ctest --preset host --output-on-failure`.
-  - Also run the `loader_cxx98_check` syntax pass with `-isystem` Win32 headers from mingw-w64
-    (`mingw-w64-i686-dev` package) in place of xwin. This needs `loader_cxx98_check` to accept a
-    `GTASAMF_WIN32_HEADERS` override.
+  - Also run the `loader_cxx98_check` syntax pass using mingw-w64's Win32 headers (the
+    `mingw-w64-i686-dev` package) instead of xwin, with the matching target
+    `--target=i686-w64-mingw32` (not the MSVC triple, which those headers don't support). This
+    needs `loader_cxx98_check` to accept `GTASAMF_WIN32_HEADERS` and `GTASAMF_CXX98_TARGET`
+    overrides.
+  - Add a second job, `loader-vc7`, that downloads `https://gtasa.alma.mu/gtasa-buildtools.zip`,
+    checks it against the sha256 in gtasa-pc-matching's `config/deps-zip.sha256` (fetched from
+    that repository's `main`), unzips `deps/vc7`, installs wine with 32-bit support, and builds
+    only the loader target with `GTASAMF_VC7_ROOT` set. This verifies FR-023 against the real
+    cl 13.00 on every PR. Cache the zip between runs.
 - [ ] T058 [P] Create `README.md` at repository root, covering:
   - the project's purpose (one paragraph, linking to the constitution);
   - the current status (PC bootstrap only);

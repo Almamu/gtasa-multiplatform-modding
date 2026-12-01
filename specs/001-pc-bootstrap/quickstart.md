@@ -45,7 +45,7 @@ Run each scenario and check `<game dir>\gtasamf\logs\session.log` against
 
 | # | Setup | Expected |
 |---|-------|----------|
-| V1 | Supported exe, normal install | Main menu reached. Log: `HANDSHAKE result=ok`, `BUILD_DETECTED class=supported`, `STARTUP_OUTCOME: ready`. After a normal exit: `SHUTDOWN` |
+| V1 | Supported exe, normal install. Launch 10 times in a row (SC-001) | Every launch reaches the main menu. Log: `HANDSHAKE result=ok`, `BUILD_DETECTED class=supported`, `STARTUP_OUTCOME: ready`. After a normal exit: `SHUTDOWN` |
 | V2 | Launch V1 a second time | `session.prev.log` holds V1's log, and `session.log` is new |
 | V3 | Unsupported or unknown exe | Main menu reached. `class=unknown` (or `unsupported` with a name), `STARTUP_OUTCOME: refused` |
 | V4 | Delete `gtasamf-core.dll` | Main menu reached. `CORE_NOT_FOUND` with the path |

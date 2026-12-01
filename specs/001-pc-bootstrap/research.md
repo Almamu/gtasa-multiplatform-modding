@@ -186,7 +186,8 @@ Each entry gives the decision, why it was chosen, and the alternatives considere
   SDK), wine (WoW64, for VC7), and a host C++ compiler for the tests. Windows developers use VS
   2022 or later plus an MSYS2/PowerShell equivalent.
 - **Rationale**: The maintainer already builds gtasa-pc-matching this way on NixOS, and one shell
-  gives reproducible toolchain versions (constitution: Toolchains).
+  documents the whole toolchain in one place (constitution: Toolchains). Versions are not pinned:
+  the constitution (v2.2.1) only requires the toolchain to be documented.
 
 ## R12. Future note: symbol source for address files (out of scope)
 

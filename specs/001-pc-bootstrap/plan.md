@@ -35,7 +35,8 @@ Bring the framework up inside the PC game for the first time:
 **Storage**: Log files (`<game>\gtasamf\logs\`). The build catalog is a TSV compiled in.
 
 **Testing**:
-- Host unit tests (doctest + CTest) for the pure core logic.
+- Host unit tests (doctest + CTest) for the pure logic in `core/common/` and `loader/common/`.
+  Loader logic is compiled with `-std=c++98 -pedantic`.
 - A clang `-std=c++98 -pedantic` compile of the loader.
 - The manual in-game procedure V1–V10 ([quickstart.md](./quickstart.md)).
 
@@ -108,19 +109,23 @@ include/gtasamf/
 ├── types.h                # project fixed-width integer types (C89/C++98, VC7-safe)
 └── boundary.h             # loader↔core ABI (contract)
 
+loader/common/              # C++98 (VC2002-compatible) pure logic, also built for host tests
+├── abi_compat.cpp/.h      # loader-side handshake compatibility rule
+├── log_line.cpp/.h        # log-line formatter (must match core's byte for byte)
+└── log_rotation.cpp/.h    # rotation decision (pure)
+
 loader/pc/
-├── loader.cpp             # DllMain: rotate log, duplicate check, load/handshake/start/stop
+├── loader.cpp             # DllMain: duplicate check, rotate log, load/handshake/start/stop
 ├── loader_log.cpp/.h      # minimal Win32 append-only logger (no CRT stdio)
 └── CMakeLists.txt         # VC7 custom commands (wine on non-Windows) + clang C++98 check
 
 core/
 ├── CMakeLists.txt
 ├── common/                # platform-neutral, also built for the host
-│   ├── abi_compat.cpp/.h
 │   ├── build_catalog.cpp/.h     # classify(); table generated from data/builds/*.tsv
 │   ├── sha256.cpp/.h
 │   ├── log_format.cpp/.h
-│   ├── log_rotation.cpp/.h      # decision logic over a small FS interface
+│   ├── startup_decision.cpp/.h  # BuildMatch → ready/refused outcome
 │   └── core_state.cpp/.h        # state machine
 └── platform/pc/           # Win32 backend
     ├── dllmain.cpp        # detach → SHUTDOWN
@@ -132,8 +137,11 @@ data/builds/pc.tsv         # build catalog (contract)
 cmake/
 ├── toolchains/clang-cl-i686-windows.cmake
 ├── Vc7.cmake              # locate GTASAMF_VC7_ROOT, wine wrapper
-└── GenerateBuildCatalog.cmake
-tests/host/                # doctest unit tests for core/common
+├── GenerateBuildCatalog.cmake
+├── CheckNoGameWrites.cmake      # CTest guard: banned memory-patching APIs
+└── CheckLoaderSize.cmake        # CTest guard: loader ≤ 500 lines (SC-006)
+tests/host/                # doctest unit tests for core/common and loader/common
+└── data/                  # catalog fixtures (valid and invalid)
 third_party/doctest/
 docs/
 ├── support-matrix.md
