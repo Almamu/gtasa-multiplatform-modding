@@ -1,0 +1,4 @@
+sha256	platform	name	classification	source	notes
+# test fixture
+1111111111111111111111111111111111111111111111111111111111111111	pc-win32-x86	Test Supported	supported	test:fixture	
+2222222222222222222222222222222222222222222222222222222222222222	pc-win32-x86	Test Unsupported	unsupported	test:fixture	note
