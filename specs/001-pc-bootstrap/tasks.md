@@ -43,15 +43,15 @@ an unsupported build, US3 = P3 broken or mismatched install).
 
 **Purpose**: Repository skeleton, toolchains and build entry points.
 
-- [ ] T001 Create the directory skeleton from plan.md (with the loader/common refinement):
+- [X] T001 Create the directory skeleton from plan.md (with the loader/common refinement):
   `include/gtasamf/`, `loader/common/`, `loader/pc/`, `core/common/`, `core/platform/pc/`,
   `data/builds/`, `cmake/toolchains/`, `tests/host/data/`, `third_party/doctest/`,
   `docs/verification/`. Add `.gitkeep` only where a directory would otherwise be empty, at
   repository root.
-- [ ] T002 Create `.gitignore` at repository root, ignoring `build/`, `deps/`, `.devenv/`,
+- [X] T002 Create `.gitignore` at repository root, ignoring `build/`, `deps/`, `.devenv/`,
   `.direnv/`, `*.exe` (game executables must never be committed), `*.asi`, `*.dll`, `*.pdb`, and
   `compile_commands.json`.
-- [ ] T003 [P] Create the dev shell (research R11): `devenv.nix`, `devenv.yaml` and `.envrc` at
+- [X] T003 [P] Create the dev shell (research R11): `devenv.nix`, `devenv.yaml` and `.envrc` at
   repository root.
   - Provide cmake (≥ 3.25), ninja, llvm/clang with `clang-cl` and `lld-link`, `xwin`, wine with
     32-bit support (`wineWowPackages.stable`), and a host clang for tests.
@@ -59,9 +59,9 @@ an unsupported build, US3 = P3 broken or mismatched install).
     (default `$DEVENV_ROOT/deps/vc7`).
   - Add a `devenv` script `fetch-xwin` that runs `xwin --accept-license --arch x86 splat --output
     deps/xwin`.
-- [ ] T004 [P] Vendor doctest 2.4.11's single header as `third_party/doctest/doctest.h`, with its
+- [X] T004 [P] Vendor doctest 2.4.11's single header as `third_party/doctest/doctest.h`, with its
   license as `third_party/doctest/LICENSE.txt`.
-- [ ] T005 Create the root `CMakeLists.txt` (`cmake_minimum_required(VERSION 3.25)`, project
+- [X] T005 Create the root `CMakeLists.txt` (`cmake_minimum_required(VERSION 3.25)`, project
   `gtasamf`).
   - Cache variables: `GTASAMF_LOADER_VERSION` (default `0.1.0`) and `GTASAMF_CORE_VERSION`
     (default `0.1.0`).
@@ -69,7 +69,7 @@ an unsupported build, US3 = P3 broken or mismatched install).
     `GTASAMF_BUILD_HOST_TESTS` (ON otherwise).
   - `add_subdirectory` `core`, `loader/pc` (if `GTASAMF_BUILD_PC`), and `tests/host` (if
     `GTASAMF_BUILD_HOST_TESTS`). Call `enable_testing()`.
-- [ ] T006 [P] Create `cmake/toolchains/clang-cl-i686-windows.cmake`.
+- [X] T006 [P] Create `cmake/toolchains/clang-cl-i686-windows.cmake`.
   - Set `CMAKE_SYSTEM_NAME Windows`, `CMAKE_SYSTEM_PROCESSOR x86`, `CMAKE_C_COMPILER clang-cl`,
     `CMAKE_CXX_COMPILER clang-cl`, `CMAKE_LINKER lld-link`, `CMAKE_RC_COMPILER llvm-rc`.
   - Add `--target=i686-pc-windows-msvc` and `/imsvc` include paths from `$ENV{GTASAMF_XWIN_ROOT}`
@@ -77,7 +77,7 @@ an unsupported build, US3 = P3 broken or mismatched install).
     `sdk/lib/um/x86` and `sdk/lib/ucrt/x86`.
   - Set `CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>"`.
   - Skip the xwin paths when the host is Windows and MSVC is found.
-- [ ] T007 [P] Create `cmake/Vc7.cmake` (research R1).
+- [X] T007 [P] Create `cmake/Vc7.cmake` (research R1).
   - Resolve `GTASAMF_VC7_ROOT` (cache or environment). It must contain `BIN/CL.EXE`,
     `BIN/LINK.EXE`, `INCLUDE`, `LIB`, `PLATFORMSDK/Include` and `PLATFORMSDK/lib`.
   - On non-Windows hosts, find `wine` and set `GTASAMF_VC7_LAUNCHER` to it, with
@@ -91,7 +91,7 @@ an unsupported build, US3 = P3 broken or mismatched install).
     `/DLL /NOLOGO /RELEASE /OUT:<out-name>` and the libraries. Set `INCLUDE`/`LIB` through
     `cmake -E env`.
   - Fail with a clear message naming the missing piece when the toolchain is absent.
-- [ ] T008 Create `CMakePresets.json` at repository root with these presets (Ninja generator,
+- [X] T008 Create `CMakePresets.json` at repository root with these presets (Ninja generator,
   `binaryDir` `build/<preset>`):
   - `host`: host compiler, tests on.
   - `pc-release` / `pc-debug`: toolchain file `cmake/toolchains/clang-cl-i686-windows.cmake`,
@@ -110,7 +110,7 @@ xwin and VC7 roots are present, and otherwise reports what's missing.
 **Purpose**: The shared boundary header, both log writers, the core state machine, and empty
 loader and core binaries. **No user story can start until this phase is done.**
 
-- [ ] T009 Create `include/gtasamf/types.h`, which must compile as C89 and as C++98 under cl
+- [X] T009 Create `include/gtasamf/types.h`, which must compile as C89 and as C++98 under cl
   13.00.
   - Define `gtasamf_u8/u16/u32/i32/u64` using `unsigned __int64` under `_MSC_VER` and
     `unsigned long long` otherwise.
@@ -123,7 +123,7 @@ loader and core binaries. **No user story can start until this phase is done.**
     (`typedef char gtasamf_check_u32[(sizeof(gtasamf_u32)==4)?1:-1];`), including
     `sizeof(gtasamf_size) == sizeof(void*)`.
   - Include guards, no `<stdint.h>`.
-- [ ] T010 Create `include/gtasamf/boundary.h` exactly as in
+- [X] T010 Create `include/gtasamf/boundary.h` exactly as in
   [contracts/loader-core-abi.md](./contracts/loader-core-abi.md):
   - `GTASAMF_ABI_MAJOR 1` / `GTASAMF_ABI_MINOR 0` (the major is wrapped in `#ifndef` so the core
     target can override it with `GTASAMF_CORE_ABI_MAJOR_OVERRIDE`);
@@ -136,34 +136,34 @@ loader and core binaries. **No user story can start until this phase is done.**
     `gtasamf_core_query_fn`;
   - `extern "C"` guards and a `GTASAMF_CORE_EXPORT` macro (`__declspec(dllexport)` when
     `GTASAMF_BUILDING_CORE`).
-- [ ] T011 [P] Write test `tests/host/test_log_line.cpp` (doctest) for the shared log-line
+- [X] T011 [P] Write test `tests/host/test_log_line.cpp` (doctest) for the shared log-line
   contract. Feed the same fixed inputs to the loader formatter (T012) and the core formatter
   (T013), and assert both produce identical bytes:
   - Inputs: timestamp 2026-12-01 19:25:03.120, each level, both components, the event
     `SESSION_START`, and a message containing `\r\n`.
   - Expected: `INFO ` and `WARN ` padded to 5 characters, CRLF ending, and embedded CR/LF escaped
     as `\r`/`\n` text.
-- [ ] T012 [P] Implement the loader log-line formatter in `loader/common/log_line.h` and
+- [X] T012 [P] Implement the loader log-line formatter in `loader/common/log_line.h` and
   `loader/common/log_line.cpp` (C++98, no CRT `stdio`, no allocation).
   - `gtasamf_size gtasamf_loader_format_line(char* out, gtasamf_size cap, const gtasamf_time* t,
     int level, const char* event, const char* message)` writes one complete line with component
     `loader`, truncates safely to `cap`, and returns the length.
   - Include a tiny portable integer-to-text helper.
-- [ ] T013 [P] Implement the core log-line formatter in `core/common/log_format.h` and
+- [X] T013 [P] Implement the core log-line formatter in `core/common/log_format.h` and
   `core/common/log_format.cpp` (C++20, returns `std::string`). It uses the same rules as T012
   with component `core`, and exposes `enum class LogLevel { Debug, Info, Warn, Error }`.
-- [ ] T014 [P] Write test `tests/host/test_core_state.cpp` for the state machine in
+- [X] T014 [P] Write test `tests/host/test_core_state.cpp` for the state machine in
   [data-model.md](./data-model.md):
   - `LOADED→DETECTING→READY|REFUSED|FAILED→STOPPED`;
   - a second `start` in any state other than `LOADED` returns the current outcome and does not
     transition;
   - `stop` from `READY`/`REFUSED`/`FAILED` → `STOPPED`;
   - invalid transitions are rejected.
-- [ ] T015 [P] Implement `core/common/core_state.h` and `core/common/core_state.cpp`:
+- [X] T015 [P] Implement `core/common/core_state.h` and `core/common/core_state.cpp`:
   `enum class CoreState { Loaded, Detecting, Ready, Refused, Failed, Stopped }` and a
   `CoreStateMachine` with `begin_start()`, `finish(Outcome)`, `stop()`, `state()`, and
   `to_string(CoreState)`. No I/O.
-- [ ] T016 Implement the core Win32 log sink in `core/platform/pc/log_sink_win32.h` and
+- [X] T016 Implement the core Win32 log sink in `core/platform/pc/log_sink_win32.h` and
   `core/platform/pc/log_sink_win32.cpp`.
   - `open(const wchar_t* path)` uses `CreateFileW(path, FILE_APPEND_DATA,
     FILE_SHARE_READ|FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS, …)`. A NULL path or a failure leaves
@@ -171,7 +171,7 @@ loader and core binaries. **No user story can start until this phase is done.**
   - `write(LogLevel, event, message)` takes the time from `GetLocalTime`, formats via T013, and
     does one `WriteFile` per line.
   - `close()` closes the file. Nothing in it throws, and every failure is silent (FR-019).
-- [ ] T017 Implement the loader Win32 log writer in `loader/pc/loader_log.h` and
+- [X] T017 Implement the loader Win32 log writer in `loader/pc/loader_log.h` and
   `loader/pc/loader_log.cpp` (C++98, `kernel32` only).
   - `loader_log_open(const wchar_t* path)` and `loader_log_write(level, event, message)` use
     `GetLocalTime`, the T012 formatter, a 1024-byte stack buffer, `CreateFileW` with
@@ -179,7 +179,7 @@ loader and core binaries. **No user story can start until this phase is done.**
   - `loader_log_close()`.
   - Also add a UTF-16→UTF-8 helper using `WideCharToMultiByte(CP_UTF8, …)`, so paths can go into
     messages.
-- [ ] T018 Create `core/CMakeLists.txt`.
+- [X] T018 Create `core/CMakeLists.txt`.
   - Static library `gtasamf_core_common` from `core/common/*.cpp` (C++20, no Windows headers),
     built for both host and PC.
   - When `GTASAMF_BUILD_PC`: shared library `gtasamf-core` (output name `gtasamf-core.dll`, no
@@ -188,7 +188,7 @@ loader and core binaries. **No user story can start until this phase is done.**
     `GTASAMF_CORE_VERSION="${GTASAMF_CORE_VERSION}"` and, if set,
     `GTASAMF_ABI_MAJOR=${GTASAMF_CORE_ABI_MAJOR_OVERRIDE}`.
   - Flags `/EHsc /W4 /permissive-`, include directory `include/`.
-- [ ] T019 Create the core entry skeleton in `core/platform/pc/core_entry.cpp`.
+- [X] T019 Create the core entry skeleton in `core/platform/pc/core_entry.cpp`.
   - `extern "C" GTASAMF_CORE_EXPORT const gtasamf_core_api* __cdecl gtasamf_core_query(gtasamf_u16,
     gtasamf_u16)` returns a pointer to a `static const gtasamf_core_api`, filled with
     `sizeof(gtasamf_core_api)`, `GTASAMF_ABI_MAJOR`/`MINOR`, `GTASAMF_CORE_VERSION`, and `start`
@@ -198,14 +198,14 @@ loader and core binaries. **No user story can start until this phase is done.**
     catches SEH with `__try/__except(EXCEPTION_EXECUTE_HANDLER)` in a separate non-C++-object
     frame. Either kind of fault returns `GTASAMF_START_FAILED`.
   - For now, `start` returns `GTASAMF_START_FAILED` until US1 fills it in.
-- [ ] T020 Create `core/platform/pc/dllmain.cpp`: `BOOL WINAPI DllMain(HINSTANCE, DWORD reason,
+- [X] T020 Create `core/platform/pc/dllmain.cpp`: `BOOL WINAPI DllMain(HINSTANCE, DWORD reason,
   LPVOID reserved)` calls `DisableThreadLibraryCalls` on attach and does nothing else (research
   R4). Leave a detach hook point calling `core_on_process_detach(reserved != nullptr)`, which is
   defined in core_entry.cpp as a no-op for now.
-- [ ] T021 Create the loader skeleton `loader/pc/loader.cpp`: `BOOL WINAPI DllMain(HINSTANCE,
+- [X] T021 Create the loader skeleton `loader/pc/loader.cpp`: `BOOL WINAPI DllMain(HINSTANCE,
   DWORD, LPVOID)` calls `DisableThreadLibraryCalls` on attach and always returns `TRUE`. Add the
   `GTASAMF_LOADER_VERSION` macro fallback `"0.0.0"`.
-- [ ] T022 Create `loader/pc/CMakeLists.txt`.
+- [X] T022 Create `loader/pc/CMakeLists.txt`.
   - `include(Vc7)` and `gtasamf_vc7_add_dll(NAME gtasamf.asi SOURCES loader/pc/loader.cpp
     loader/pc/loader_log.cpp loader/common/log_line.cpp loader/common/abi_compat.cpp
     loader/common/log_rotation.cpp DEFINES GTASAMF_LOADER_VERSION="${GTASAMF_LOADER_VERSION}"
@@ -215,7 +215,11 @@ loader and core binaries. **No user story can start until this phase is done.**
     --target=i686-pc-windows-msvc` on every `loader/**/*.cpp`, plus clang `-x c -std=c89
     -pedantic -Werror -fsyntax-only` on `include/gtasamf/*.h`, using the xwin headers (FR-023
     secondary check).
-- [ ] T023 Create `tests/host/CMakeLists.txt`.
+  - *Implemented differently:* the clang-cl + xwin variant of this check was dropped, because the
+    modern Windows SDK headers need C++11 themselves. The check runs with a GNU-style clang and
+    mingw-w64 headers (preset `loader-check`, CI), and the real cl 13.00 build is the authoritative
+    check wherever VC7 is available. `GTASAMF_BUILD_LOADER_VC7=OFF` allows the check without VC7.
+- [X] T023 Create `tests/host/CMakeLists.txt`.
   - Executable `gtasamf_host_tests` from `tests/host/test_*.cpp` plus `tests/host/main.cpp`
     (`#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN`), linking `gtasamf_core_common`.
   - Compile the `loader/common/*.cpp` sources into it as a separate object library with
@@ -241,29 +245,29 @@ ready`, and `SHUTDOWN`. A second launch leaves the first log in `session.prev.lo
 
 ### Tests for User Story 1 (write first, must fail)
 
-- [ ] T024 [P] [US1] Write `tests/host/test_abi_compat.cpp` for the compatible cases of
+- [X] T024 [P] [US1] Write `tests/host/test_abi_compat.cpp` for the compatible cases of
   `gtasamf_abi_check(loader_major, loader_minor, core_major, core_minor)`. Assert `OK` for
   `(1,0,1,0)`, `(1,0,1,3)`, and `(2,1,2,1)`. The rule is "majors equal and core minor ≥ loader
   minor".
-- [ ] T025 [P] [US1] Write `tests/host/test_sha256.cpp` with the FIPS 180-2 known-answer vectors:
+- [X] T025 [P] [US1] Write `tests/host/test_sha256.cpp` with the FIPS 180-2 known-answer vectors:
   `""`, `"abc"`, the 448-bit
   `"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"`, and one million `'a'`. Also
   assert that feeding the million-`a` input in irregular chunks (1, 63, 64, 65, 4096 bytes)
   gives the same digest, and that `to_hex` produces lowercase 64 characters.
-- [ ] T026 [P] [US1] Write `tests/host/test_build_catalog.cpp` against the fixture
+- [X] T026 [P] [US1] Write `tests/host/test_build_catalog.cpp` against the fixture
   `tests/host/data/test_catalog.tsv` (create it: header, a `#` comment, one `supported` row, one
   `unsupported` row, both `pc-win32-x86`). Assert:
   - matching hash and platform → `Supported` with its name;
   - unsupported row → `Unsupported` with its name;
   - unknown hash → `Unknown`;
   - matching hash but a different platform → `Unknown`.
-- [ ] T027 [P] [US1] Write `tests/host/test_log_rotation.cpp` for
+- [X] T027 [P] [US1] Write `tests/host/test_log_rotation.cpp` for
   `gtasamf_rotation_plan(bool current_exists, bool prev_exists)` (a pure decision) → the sequence
   of actions:
   - current exists → delete prev if it exists, then rename current → prev, then create a new
     current;
   - current missing → just create.
-- [ ] T028 [US1] Add CTest cases in `tests/host/CMakeLists.txt` that run `cmake -P
+- [X] T028 [US1] Add CTest cases in `tests/host/CMakeLists.txt` that run `cmake -P
   cmake/GenerateBuildCatalog.cmake` on the bad fixtures `tests/host/data/bad_hash.tsv`
   (63-character hash), `bad_dup.tsv` (duplicate hash), `bad_class.tsv` (classification `maybe`),
   `bad_platform.tsv` (platform `ps2`), and `bad_columns.tsv` (5 columns), each with
@@ -271,24 +275,24 @@ ready`, and `SHUTDOWN`. A second launch leaves the first log in `session.prev.lo
 
 ### Implementation for User Story 1
 
-- [ ] T029 [P] [US1] Implement `loader/common/abi_compat.h` and `loader/common/abi_compat.cpp`
+- [X] T029 [P] [US1] Implement `loader/common/abi_compat.h` and `loader/common/abi_compat.cpp`
   (C++98): `enum gtasamf_abi_result { GTASAMF_ABI_OK, GTASAMF_ABI_LOADER_OUTDATED,
   GTASAMF_ABI_CORE_OUTDATED }` and `gtasamf_abi_check(...)`. The rule is exactly: `C.major >
   L.major` → `LOADER_OUTDATED`; `C.major < L.major` → `CORE_OUTDATED`; equal majors with `C.minor
   < L.minor` → `CORE_OUTDATED`; otherwise `OK`.
-- [ ] T030 [P] [US1] Implement `core/common/sha256.h` and `core/common/sha256.cpp`: a portable
+- [X] T030 [P] [US1] Implement `core/common/sha256.h` and `core/common/sha256.cpp`: a portable
   streaming SHA-256 (`Sha256` with `update(const void*, size_t)` and `finish() → std::array<
   std::uint8_t,32>`) plus `to_hex(digest)`. No platform headers.
-- [ ] T031 [P] [US1] Implement `loader/common/log_rotation.h` and `loader/common/log_rotation.cpp`
+- [X] T031 [P] [US1] Implement `loader/common/log_rotation.h` and `loader/common/log_rotation.cpp`
   (C++98): the pure `gtasamf_rotation_plan()` returning a fixed array of up to 3 action codes
   (`DELETE_PREV`, `RENAME_CURRENT_TO_PREV`, `CREATE_CURRENT`).
-- [ ] T032 [US1] Create the build catalog data file `data/builds/pc.tsv` exactly as in
+- [X] T032 [US1] Create the build catalog data file `data/builds/pc.tsv` exactly as in
   [contracts/build-catalog-format.md](./contracts/build-catalog-format.md). It has a header row
   and a single data row:
   `23343eaae1b8ec1091477333cd21c0f59ffcb25fc0e617403c89406379362419`, `pc-win32-x86`,
   `PC 1.0 US (compact)`, `supported`, `gtasa-pc-matching@bf1148f72304:config/gta_sa.sha256`,
   `byte-matched base of gtasa-pc-matching`. Use TAB separators.
-- [ ] T033 [US1] Implement `cmake/GenerateBuildCatalog.cmake`, usable as `cmake -P` with
+- [X] T033 [US1] Implement `cmake/GenerateBuildCatalog.cmake`, usable as `cmake -P` with
   `-DIN=<tsv> -DOUT=<inc>` and as an included function.
   - Parse the TSV: skip the header and `#` lines, and require exactly 6 columns.
   - Validate the `sha256` value against `^[0-9a-f]{64}$`, that hashes are unique,
@@ -300,7 +304,7 @@ ready`, and `SHUTDOWN`. A second launch leaves the first log in `session.prev.lo
     `${CMAKE_CURRENT_BINARY_DIR}/generated/build_catalog_data.inc` from `data/builds/pc.tsv`, and
     add that directory to the include path of `gtasamf_core_common`. The host tests use the
     fixture instead (T026).
-- [ ] T034 [US1] Implement `core/common/build_catalog.h` and `core/common/build_catalog.cpp`:
+- [X] T034 [US1] Implement `core/common/build_catalog.h` and `core/common/build_catalog.cpp`:
   - `enum class Platform { PcWin32X86 }`;
   - `enum class Classification { Supported, Unsupported }`;
   - `struct CatalogEntry { std::array<uint8_t,32> sha256; Platform platform; const char* name;
@@ -312,7 +316,7 @@ ready`, and `SHUTDOWN`. A second launch leaves the first log in `session.prev.lo
     CatalogEntry>)`, a pure function;
   - a test-only `parse_catalog_tsv(std::string_view)` used by T026 that applies the same
     validation rules as T033.
-- [ ] T035 [US1] Implement the exe fingerprint in `core/platform/pc/exe_fingerprint.h` and
+- [X] T035 [US1] Implement the exe fingerprint in `core/platform/pc/exe_fingerprint.h` and
   `core/platform/pc/exe_fingerprint.cpp`.
   - `std::optional<Fingerprint> fingerprint_game_exe(std::wstring& error)`:
     - get the path with `GetModuleFileNameW(nullptr, …)`, growing the buffer up to 32768 chars;
@@ -324,7 +328,7 @@ ready`, and `SHUTDOWN`. A second launch leaves the first log in `session.prev.lo
       details.
   - Platform is `Platform::PcWin32X86`. Return `std::nullopt` with a filled `error` on any I/O
     failure.
-- [ ] T036 [US1] Implement the core `start` READY path and logging in
+- [X] T036 [US1] Implement the core `start` READY path and logging in
   `core/platform/pc/core_entry.cpp`.
   - Check `info != nullptr && info->struct_size >= GTASAMF_LOADER_INFO_V1_0_SIZE`, and copy
     `loader_version`, `loader_dir` and `log_path` into core-owned storage (`gtasamf_loader_info` is
@@ -337,13 +341,13 @@ ready`, and `SHUTDOWN`. A second launch leaves the first log in `session.prev.lo
     `STARTUP_OUTCOME: ready`. `finish(Ready)` and return `GTASAMF_START_READY`.
   - Make **no** writes to game memory, and no `VirtualProtect`/`WriteProcessMemory`/hooks
     (FR-014). Create no threads, load no DLLs (research R4).
-- [ ] T037 [US1] Implement core shutdown in `core/platform/pc/core_entry.cpp` and
+- [X] T037 [US1] Implement core shutdown in `core/platform/pc/core_entry.cpp` and
   `core/platform/pc/dllmain.cpp`:
   - `core_on_process_detach(true)` (process exit) logs `SHUTDOWN: state=<state>` and closes the
     sink, without calling the loader;
   - `stop()` (explicit unload) logs `SHUTDOWN`, transitions `stop()`, and closes the sink;
   - make both idempotent.
-- [ ] T038 [US1] Implement log setup and rotation in `loader/pc/loader.cpp`.
+- [X] T038 [US1] Implement log setup and rotation in `loader/pc/loader.cpp`.
   - Find the game directory from `GetModuleFileNameW(nullptr)`, then create `<game
     dir>\gtasamf\` and `<game dir>\gtasamf\logs\` with `CreateDirectoryW` (ignoring
     `ERROR_ALREADY_EXISTS`).
@@ -351,7 +355,7 @@ ready`, and `SHUTDOWN`. A second launch leaves the first log in `session.prev.lo
     `GetFileAttributesW`, `DeleteFileW` and `MoveFileW`.
   - `loader_log_open` the new `session.log` and log `SESSION_START: loader=<ver> abi=<M.m>
     loader=<path> exe=<path> pid=<GetCurrentProcessId>`.
-- [ ] T039 [US1] Implement the loader happy path in `loader/pc/loader.cpp` (DllMain
+- [X] T039 [US1] Implement the loader happy path in `loader/pc/loader.cpp` (DllMain
   `DLL_PROCESS_ATTACH`, after T038).
   - Build `<loader dir>\gtasamf-core.dll` from `GetModuleFileNameW(hinstDLL)`, then
     `LoadLibraryW` it and `GetProcAddress(GTASAMF_CORE_QUERY_NAME)`.
@@ -361,7 +365,7 @@ ready`, and `SHUTDOWN`. A second launch leaves the first log in `session.prev.lo
   - Fill a stack `gtasamf_loader_info` (`struct_size`, ABI, version, `loader_dir`, `log_path`),
     call `rc = api->start(&info)`, and log `STARTUP_RESULT: code=<rc> (<ready|refused|failed>)`.
   - Keep the `HMODULE` and `api` in statics. Always return `TRUE`.
-- [ ] T040 [US1] Implement loader detach in `loader/pc/loader.cpp`.
+- [X] T040 [US1] Implement loader detach in `loader/pc/loader.cpp`.
   - `DLL_PROCESS_DETACH` with `reserved == NULL` (explicit unload) and a loaded core:
     `api->stop()`, then `FreeLibrary(core)`, then `loader_log_close()`.
   - With `reserved != NULL` (process exit), do **not** call into the core; only
@@ -386,7 +390,7 @@ refused`. The game's code section is byte-identical with and without the framewo
 
 ### Tests for User Story 2 (write first, must fail)
 
-- [ ] T042 [P] [US2] Write `tests/host/test_startup_decision.cpp` for the pure
+- [X] T042 [P] [US2] Write `tests/host/test_startup_decision.cpp` for the pure
   `decide_startup(const BuildMatch&)` → `{CoreOutcome, LogLevel, reason}`:
   - `Supported` → `Ready`/Info/`"supported build"`;
   - `Unsupported` → `Refused`/Warn/`"build '<name>' is not supported"`;
@@ -394,16 +398,16 @@ refused`. The game's code section is byte-identical with and without the framewo
 
 ### Implementation for User Story 2
 
-- [ ] T043 [US2] Implement `core/common/startup_decision.h` and
+- [X] T043 [US2] Implement `core/common/startup_decision.h` and
   `core/common/startup_decision.cpp`: `decide_startup()` as specified in T042, with
   `enum class CoreOutcome { Ready, Refused, Failed }` mapping to `GTASAMF_START_*`.
-- [ ] T044 [US2] Refactor `start` in `core/platform/pc/core_entry.cpp` to go through
+- [X] T044 [US2] Refactor `start` in `core/platform/pc/core_entry.cpp` to go through
   `decide_startup()` (T043).
   - On `Refused`: log `BUILD_DETECTED` at WARN with `class=unknown sha256=<hex>` (or
     `class=unsupported name="<name>"`) plus the PE details. Log `STARTUP_OUTCOME: refused
     reason=<reason>`, `finish(Refused)`, and return `GTASAMF_START_REFUSED`.
   - The core stays loaded but inactive (contract), and **nothing** touches game memory (FR-013).
-- [ ] T045 [US2] Add the CTest guard `no_game_memory_writes` in `tests/host/CMakeLists.txt`. It
+- [X] T045 [US2] Add the CTest guard `no_game_memory_writes` in `tests/host/CMakeLists.txt`. It
   runs a `cmake -P` script `cmake/CheckNoGameWrites.cmake` (create it) that scans every `.cpp`
   and `.h` file under `core/` and `loader/`. It fails, naming the file and line, if any of them
   contains one of the whole-word identifiers `VirtualProtect`, `VirtualProtectEx`,
@@ -429,7 +433,7 @@ menu, and the log names its specific event.
 
 ### Tests for User Story 3 (write first, must fail)
 
-- [ ] T047 [P] [US3] Extend `tests/host/test_abi_compat.cpp` with the mismatch cases:
+- [X] T047 [P] [US3] Extend `tests/host/test_abi_compat.cpp` with the mismatch cases:
   - `(1,0, 2,0)` → `LOADER_OUTDATED`
   - `(2,0, 1,5)` → `CORE_OUTDATED`
   - `(1,3, 1,2)` → `CORE_OUTDATED`
@@ -437,7 +441,7 @@ menu, and the log names its specific event.
 
 ### Implementation for User Story 3
 
-- [ ] T048 [US3] Implement the loader failure paths in `loader/pc/loader.cpp`. Each logs its event
+- [X] T048 [US3] Implement the loader failure paths in `loader/pc/loader.cpp`. Each logs its event
   per [contracts/log-format.md](./contracts/log-format.md) and returns `TRUE`.
   - Core file missing (checked with `GetFileAttributesW == INVALID_FILE_ATTRIBUTES` before
     `LoadLibraryW`) → `CORE_NOT_FOUND: path=<path>` (ERROR).
@@ -450,20 +454,20 @@ menu, and the log names its specific event.
     result=<loader-outdated|core-outdated> action="update the <loader|core>"`, then `FreeLibrary`,
     and `start` is never called.
   - A `start` return code outside 0–2 → `STARTUP_RESULT: code=<n> (failed, unknown code)`.
-- [ ] T049 [US3] Implement duplicate-loader detection in `loader/pc/loader.cpp` (research R9).
+- [X] T049 [US3] Implement duplicate-loader detection in `loader/pc/loader.cpp` (research R9).
   - Right after log setup, `CreateMutexW(nullptr, FALSE, L"Local\\gtasamf.loader.<pid>")`. If
     `GetLastError() == ERROR_ALREADY_EXISTS`, log `DUPLICATE: another gtasamf loader is already
     active in this process` (WARN), close the handle, and return `TRUE` without loading the core.
   - Keep the first instance's handle open for the life of the process.
   - The duplicate MUST NOT rotate the log: do the mutex check **before** T038's rotation, and have
     the duplicate open the existing `session.log` for append only.
-- [ ] T050 [US3] Implement the log location fallback in `loader/pc/loader.cpp`.
+- [X] T050 [US3] Implement the log location fallback in `loader/pc/loader.cpp`.
   - If creating or opening `<game dir>\gtasamf\logs\session.log` fails, retry under
     `%LOCALAPPDATA%\gtasamf\logs\` (read with `GetEnvironmentVariableW(L"LOCALAPPDATA")`), with the
     same rotation.
   - If that fails too, disable logging and pass `log_path = NULL` to the core. Startup continues
     unchanged (FR-019).
-- [ ] T051 [US3] Harden core failure handling in `core/platform/pc/core_entry.cpp`.
+- [X] T051 [US3] Harden core failure handling in `core/platform/pc/core_entry.cpp`.
   - An exe fingerprint error (T035 returns `nullopt`) → log `BUILD_DETECTED` at ERROR with
     `error="<msg>"`, then `STARTUP_OUTCOME: failed reason=<msg>`. `finish(Failed)` and return
     `GTASAMF_START_FAILED`.
@@ -484,11 +488,11 @@ menu, and the log names its specific event.
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 
-- [ ] T053 [P] Create `docs/verification/pc-bootstrap.md`: the PC bootstrap manual verification
+- [X] T053 [P] Create `docs/verification/pc-bootstrap.md`: the PC bootstrap manual verification
   procedure (FR-022). Link to [quickstart.md](./quickstart.md) V1–V10 and add a results table
   template (date, commit, exe sha256, V1–V10 pass/fail, notes) to be filled in for each PR that
   touches `loader/pc/` or `core/platform/pc/`.
-- [ ] T054 [P] Create `docs/support-matrix.md`. Its table has columns Platform | Build | sha256 |
+- [X] T054 [P] Create `docs/support-matrix.md`. Its table has columns Platform | Build | sha256 |
   bootstrap, with one row: `PC (Win32 x86) | 1.0 US compact | 23343eaa…2419 | supported`. Note
   that the gtasa-pc-matching normal exe and other builds are unsupported or unknown for now.
 - [x] T055 [P] Update `specs/001-pc-bootstrap/plan.md` "Source Code" tree (done before
@@ -496,10 +500,10 @@ menu, and the log names its specific event.
   - move `abi_compat` and `log_rotation` from `core/common/` to `loader/common/`;
   - add `loader/common/log_line.*`, `core/common/startup_decision.*`,
     `cmake/CheckNoGameWrites.cmake`, and `tests/host/data/`.
-- [ ] T056 [P] Add the CTest guard `loader_size` in `tests/host/CMakeLists.txt` via
+- [X] T056 [P] Add the CTest guard `loader_size` in `tests/host/CMakeLists.txt` via
   `cmake/CheckLoaderSize.cmake` (create it). It counts non-blank, non-comment-only lines in
   `loader/**/*.cpp` and `loader/**/*.h`, and fails above 500 (SC-006).
-- [ ] T057 [P] Create `.github/workflows/ci.yml`, triggered on pull requests and pushes to
+- [X] T057 [P] Create `.github/workflows/ci.yml`, triggered on pull requests and pushes to
   `main`, running on ubuntu-latest.
   - Install clang, cmake and ninja. Run `cmake --preset host`, `cmake --build --preset host` and
     `ctest --preset host --output-on-failure`.
@@ -513,7 +517,7 @@ menu, and the log names its specific event.
     that repository's `main`), unzips `deps/vc7`, installs wine with 32-bit support, and builds
     only the loader target with `GTASAMF_VC7_ROOT` set. This verifies FR-023 against the real
     cl 13.00 on every PR. Cache the zip between runs.
-- [ ] T058 [P] Create `README.md` at repository root, covering:
+- [X] T058 [P] Create `README.md` at repository root, covering:
   - the project's purpose (one paragraph, linking to the constitution);
   - the current status (PC bootstrap only);
   - build steps (the quickstart's Build section, condensed);

@@ -10,7 +10,13 @@ is the documented manual procedure for the PC bootstrap required by the constitu
 - The VS.NET 2002 toolchain in gtasa-pc-matching's `deps/vc7` layout, for example from
   `gtasa-buildtools.zip` (check it against that project's `config/deps-zip.sha256`), with
   `GTASAMF_VC7_ROOT=<path>/deps/vc7` set.
-- The Windows SDK/CRT for clang-cl via `xwin` (Linux), or VS 2022+ (Windows).
+- The Windows SDK/CRT for clang-cl via `xwin` (Linux), or VS 2022+ (Windows). With xwin 0.9,
+  use `--sdk-version 10.0.22621` (`fetch-xwin` in the dev shell does): the newest SDK in its
+  manifest ships no x86 libraries. Set `GTASAMF_XWIN_ROOT=<path>/deps/xwin`.
+
+Toolchain used for the first verified build (2026-12-01): VS.NET 2002 cl 13.00.9466 / LINK 7.00
+under wine 11.0 (loader); clang-cl/lld-link 21.1.8 with Windows SDK 10.0.22621 via xwin 0.9.0
+(core); host tests with clang 21 and libstdc++.
 - For in-game checks: your own PC game install, plus a standard ASI loader, plus one of the
   supported executables ([contracts/build-catalog-format.md](./contracts/build-catalog-format.md)).
   For the refusal test, also any other executable.
@@ -31,7 +37,11 @@ cmake --preset host && cmake --build --preset host && ctest --preset host
 ```
 
 Expected: all pass. They cover ABI compatibility, build classification, SHA-256 known-answer
-vectors, log formatting, the rotation decision, and the C++98 dialect check of the loader.
+vectors, log formatting, the rotation decision, the catalog generator's rejections, the
+no-memory-patching guard and the loader size limit.
+
+Other presets: `loader-vc7` builds only the loader (no Windows SDK needed); `loader-check` runs
+the C++98/C89 dialect check with a GNU-style clang and mingw-w64 headers (as CI does).
 
 ## Install
 
