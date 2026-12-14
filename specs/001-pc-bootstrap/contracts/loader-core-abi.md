@@ -1,5 +1,8 @@
 # Contract: Loader ↔ Core Boundary ABI (v1.0)
 
+> Extended to 1.1 by feature 002 (append-only: entrypoint kind, a host's declared identity, a UTF-8
+> log path): [002-sa-modern-embed/contracts/loader-core-abi-1.1.md](../../002-sa-modern-embed/contracts/loader-core-abi-1.1.md).
+
 **Header**: `include/gtasamf/boundary.h`. One header shared by the loader (VC7, C++98 dialect) and
 the core (clang-cl/MSVC, C++20). It MUST compile as C89 and as C++98 under cl 13.00. Types come
 from `include/gtasamf/types.h` (project-provided fixed-width integers, per the constitution).
