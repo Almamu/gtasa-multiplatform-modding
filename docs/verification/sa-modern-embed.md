@@ -17,7 +17,8 @@ Check each session log against
 |------|---------|-----------|--------|----|----|----|----|----|----|----|-------|
 | 2026-12-14 | `002-sa-modern-embed` (uncommitted) | `4c4424661` + integration | linux-x86_64 | ✅ | ✅ | ✅ | ✅ | n/a | ✅ | ✅ | Xvfb, llvmpipe |
 | 2026-12-14 | `002-sa-modern-embed` (uncommitted) | `4c4424661` + integration | linux-i386 | ✅ | ✅ | ✅ | ✅ | n/a | ✅ | ✅ | Xvfb, llvmpipe |
-| — | | | windows-x86, windows-x64 | | | | | | | | waits for sa_modern's CI build of the integration branch |
+| 2026-12-14 | `73313ac` | `a1fbe478d` (gtasamf-embed, sa_modern CI exe) | windows-x86 | ✅ | ✅ | harness | harness | ✅ | ✅ | ✅ | wine 11.0 (see below) |
+| 2026-12-14 | `73313ac` | `a1fbe478d` (gtasamf-embed, sa_modern CI exe) | windows-x64 | ✅ | ✅ | harness | harness | n/a | ✅ | ✅ | wine 11.0; no 64-bit ASI exists, so E5 can't arise |
 | — | | | linux-aarch64, macos-arm64, macos-x86_64 | | | | | | | | no hardware: built and harness-tested in CI only |
 
 E5 (a duplicate entrypoint) only applies to Windows, because ASI loaders exist only there. E8 (the
@@ -63,6 +64,37 @@ retail regression, 001's V1–V9 with this branch's DLL and ASI) passed on 2026-
     precisely: the scripted runs only sample the screen every 3 s.
   - What the framework adds before the menu is the span above, plus loading a 9 MB executable
     that is slightly larger.
+
+### 2026-12-14 run details (Windows, under wine)
+
+**Environment**:
+- The x86 and x64 `gta_sa.exe` built by MSVC in sa_modern's CI (`verify` run 49209437307) on the
+  `gtasamf-embed` branch, with the DLLs it ships beside it.
+- wine 11.0 (gtasa-pc-matching's playtest prefix), Xvfb with openbox, and software GL.
+- The game data of a 1.0 install, without the movies.
+- Each launch accepted the device dialog with Return, then pressed one Shift (the game pauses until
+  it gets input), and quit through the menu: Return, Down ×3, Return, Down, Return.
+
+**Results**:
+- **E1**: 10 out of 10 launches on each target reached `ready`, with `BUILD_DETECTED: source=declared
+  product=sa_modern version=a1fbe47 revision=a1fbe478d1dc target=windows-x86|windows-x64
+  class=supported`. All 10 logged `SHUTDOWN: state=ready`, and there were 0 faults.
+- **E2**: rotation was correct in 9 of 9 launches on each target (by pid).
+- **E5** (x86):
+  - With Ultimate ASI Loader as `dinput8.dll` (delay-loaded, so it loads after `WinMain` starts the
+    framework), `DUPLICATE: entrypoint=asi … action="ignored: the game embeds gtasamf"` was logged
+    after `STARTUP_RESULT`.
+  - As `winmm.dll` (loaded before `WinMain`), the note was held and logged right after
+    `SESSION_START`.
+  - In both, there was one session and `ready`.
+  - On x64 no ASI loads: the ASI loader and `gtasamf.asi` are 32-bit only.
+- **E6**: with a read-only `gtasamf\logs` next to the exe, the whole session was logged under
+  `%LOCALAPPDATA%\gtasamf\logs`.
+- **E7**: `SESSION_START` → `STARTUP_RESULT` took 6 ms at most on x86, and 3 ms on x64.
+- **E3 and E4** weren't run in game on Windows. sa_modern's Windows build has no switch to pass
+  gtasamf's test options. The same paths are covered on both Windows targets by the harness, in CI
+  with MSVC and locally under wine: `refused_identity`, `fault`, and `fault_seh` (a real access
+  violation, contained).
 
 ## Embed harness (no game)
 

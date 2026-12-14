@@ -22,8 +22,8 @@ Verification: [verification/pc-bootstrap.md](verification/pc-bootstrap.md).
 
 | Target | bootstrap | How it was verified |
 |--------|-----------|---------------------|
-| windows-x86 | built, not verified in game | embed harness in CI (MSVC) and under wine (clang-cl) |
-| windows-x64 | built, not verified in game | embed harness in CI (MSVC) and under wine (clang-cl) |
+| windows-x86 | supported (verified 2026-12-14, under wine) | E1, E2, E5–E7 in game; E3/E4 by the embed harness (MSVC CI, wine) |
+| windows-x64 | supported (verified 2026-12-14, under wine) | E1, E2, E6, E7 in game (E5 can't arise: no 64-bit ASI); E3/E4 by the embed harness |
 | linux-i386 | supported (verified 2026-12-14) | E1–E4, E6, E7 in game (Xvfb), embed harness in CI |
 | linux-x86_64 | supported (verified 2026-12-14) | E1–E4, E6, E7 in game (Xvfb), embed harness in CI |
 | linux-aarch64 | built, not verified | embed harness in CI (ubuntu-24.04-arm) |

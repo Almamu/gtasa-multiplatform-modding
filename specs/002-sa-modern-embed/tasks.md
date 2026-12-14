@@ -359,7 +359,7 @@ state=ready` (quickstart E1, E2).
     vcvarsall before `ClCompile` and adds the include, the library and `osw.cpp`'s definitions.
     `tools/project.py` doesn't read imports, so `windows.py` is unaffected. It needs a Windows machine with
     Visual Studio to check, so the box stays open.
-- [ ] T051 [US1] Run quickstart E1, E2 and E7 on sa_modern Windows x86 and x64, using the exes from
+- [X] T051 [US1] Run quickstart E1, E2 and E7 on sa_modern Windows x86 and x64, using the exes from
   sa_modern's CI run of the pushed branch (T053), under wine as in 001 (the short game path,
   quitting through the menu). Record them as in T033.
 - [X] T054 [P] [US1] Add a host test (`tests/host/test_core_start.cpp`) and a guard for FR-009:
@@ -423,6 +423,9 @@ E3, E4 and E6 pass on sa_modern.
 - [ ] T052 [US2] Repeat E3, E4 (with both `=throw` and `=seh`) and E6 (the `%LOCALAPPDATA%`
   fallback) on sa_modern Windows x86 and x64 under wine, using test builds from sa_modern's CI
   run of the branch with the gtasamf options set (T053). Record the results.
+  - *Not done in game:* sa_modern's Windows build has no switch to pass gtasamf's test options to its
+    CMake step. The same paths run on both Windows targets in the harness (MSVC CI and wine):
+    `refused_identity`, `fault`, `fault_seh`. E6 was run (see T051's record).
 
 **Checkpoint**: US1 and US2 both work. No refusal or failure of the framework stops sa_modern.
 
@@ -471,7 +474,7 @@ and `DUPLICATE` is logged, whichever loads first.
   `CheckLoaderSize` (≤ 500) and `loader-check`.
 - [X] T041 [US3] Run the T038 cases on the `embed-windows-x86`/`x64` presets under wine, and fix
   them until they pass.
-- [ ] T042 [US3] Run quickstart E5 on sa_modern Windows x86, using the exe built by sa_modern's
+- [X] T042 [US3] Run quickstart E5 on sa_modern Windows x86, using the exe built by sa_modern's
   CI run of the pushed `gtasamf-embed` branch (T053), under wine with Ultimate ASI Loader v10.0.3 plus the 1.1 `gtasamf.asi` and
   `gtasamf-core.dll`. Run once with the dinput8 proxy (the ASI loads after `WinMain`'s start)
   and once with a `winmm.dll` proxy (it loads before). Record both.
