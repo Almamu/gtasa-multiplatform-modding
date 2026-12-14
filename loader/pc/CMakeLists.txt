@@ -7,18 +7,26 @@ configure_file(gtasamf_loader_version.h.in
 
 set(_loader_sources
   "${CMAKE_CURRENT_SOURCE_DIR}/loader.cpp"
-  "${CMAKE_CURRENT_SOURCE_DIR}/loader_log.cpp"
-  "${CMAKE_SOURCE_DIR}/loader/common/abi_compat.cpp"
-  "${CMAKE_SOURCE_DIR}/loader/common/log_line.cpp"
-  "${CMAKE_SOURCE_DIR}/loader/common/log_rotation.cpp")
+  "${gtasamf_SOURCE_DIR}/loader/win32/win32_log.cpp"
+  "${gtasamf_SOURCE_DIR}/loader/win32/win32_paths.cpp"
+  "${gtasamf_SOURCE_DIR}/loader/common/abi_compat.cpp"
+  "${gtasamf_SOURCE_DIR}/loader/common/log_line.cpp"
+  "${gtasamf_SOURCE_DIR}/loader/common/log_rotation.cpp")
+set(_embed_glue_sources
+  "${gtasamf_SOURCE_DIR}/loader/embed/embed.cpp"
+  "${gtasamf_SOURCE_DIR}/loader/embed/embed_win32.cpp")
 set(_loader_includes
-  "${CMAKE_SOURCE_DIR}/include"
-  "${CMAKE_SOURCE_DIR}/loader/common"
+  "${gtasamf_SOURCE_DIR}/include"
+  "${gtasamf_SOURCE_DIR}/loader/common"
+  "${gtasamf_SOURCE_DIR}/loader/win32"
+  "${gtasamf_SOURCE_DIR}/loader/embed"
   "${CMAKE_CURRENT_SOURCE_DIR}"
   "${CMAKE_CURRENT_BINARY_DIR}/generated")
 file(GLOB _loader_headers CONFIGURE_DEPENDS
-  "${CMAKE_SOURCE_DIR}/include/gtasamf/*.h"
-  "${CMAKE_SOURCE_DIR}/loader/common/*.h"
+  "${gtasamf_SOURCE_DIR}/include/gtasamf/*.h"
+  "${gtasamf_SOURCE_DIR}/loader/common/*.h"
+  "${gtasamf_SOURCE_DIR}/loader/win32/*.h"
+  "${gtasamf_SOURCE_DIR}/loader/embed/*.h"
   "${CMAKE_CURRENT_SOURCE_DIR}/*.h")
 
 if(GTASAMF_BUILD_LOADER_VC7)
@@ -30,6 +38,13 @@ if(GTASAMF_BUILD_LOADER_VC7)
     INCLUDES ${_loader_includes}
     DEPENDS ${_loader_headers} "${CMAKE_CURRENT_BINARY_DIR}/generated/gtasamf_loader_version.h"
     LIBS kernel32.lib)
+  # The Windows embed glue is entrypoint code too (002 research R7): compiled (not linked: its core is
+  # the host's) with cl 13.00.
+  gtasamf_vc7_compile_check(
+    TARGET gtasamf_embed_glue_vc7_check
+    SOURCES ${_embed_glue_sources}
+    INCLUDES ${_loader_includes}
+    DEPENDS ${_loader_headers})
 endif()
 
 # Secondary dialect check (FR-023) for machines without VC7 (CI): loader sources as strict
@@ -49,12 +64,12 @@ if(GTASAMF_CXX98_COMPILER AND GTASAMF_WIN32_HEADERS)
   endforeach()
   set(_gnu_check "${GTASAMF_CXX98_COMPILER}" "--target=${GTASAMF_CXX98_TARGET}" -fsyntax-only
       -pedantic -Werror -nostdlibinc -isystem "${GTASAMF_WIN32_HEADERS}" ${_inc_flags})
-  foreach(_src IN LISTS _loader_sources)
+  foreach(_src IN LISTS _loader_sources _embed_glue_sources)
     list(APPEND _check_cmds COMMAND ${_gnu_check} -x c++ -std=c++98 "${_src}")
   endforeach()
-  foreach(_h boundary.h types.h)
+  foreach(_h boundary.h embed.h types.h)
     list(APPEND _check_cmds COMMAND ${_gnu_check} -x c -std=c89
-         "${CMAKE_SOURCE_DIR}/include/gtasamf/${_h}")
+         "${gtasamf_SOURCE_DIR}/include/gtasamf/${_h}")
   endforeach()
 endif()
 
@@ -63,7 +78,7 @@ if(_check_cmds)
     OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/loader_cxx98_check.stamp"
     ${_check_cmds}
     COMMAND "${CMAKE_COMMAND}" -E touch "${CMAKE_CURRENT_BINARY_DIR}/loader_cxx98_check.stamp"
-    DEPENDS ${_loader_sources} ${_loader_headers}
+    DEPENDS ${_loader_sources} ${_embed_glue_sources} ${_loader_headers}
     COMMENT "Checking loader sources as C++98 and boundary headers as C89"
     VERBATIM)
   add_custom_target(loader_cxx98_check ALL

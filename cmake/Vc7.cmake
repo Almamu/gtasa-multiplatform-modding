@@ -39,10 +39,10 @@ if(CMAKE_HOST_WIN32)
 else()
   find_program(GTASAMF_WINE wine REQUIRED)
   list(APPEND GTASAMF_VC7_ENV
-    "WINEPREFIX=${CMAKE_BINARY_DIR}/wine"
+    "WINEPREFIX=${gtasamf_BINARY_DIR}/wine"
     "WINEDEBUG=-all"
     "WINEDLLOVERRIDES=mscoree,mshtml=")
-  set(GTASAMF_VC7_LAUNCHER sh "${CMAKE_SOURCE_DIR}/cmake/vc7-run.sh")
+  set(GTASAMF_VC7_LAUNCHER sh "${gtasamf_SOURCE_DIR}/cmake/vc7-run.sh")
 endif()
 
 # Configure-time check: the compiler must be exactly cl 13.00.9466.
@@ -58,7 +58,7 @@ message(STATUS "VS.NET 2002 cl 13.00.9466 found in ${GTASAMF_VC7_ROOT}")
 # gtasamf_vc7_add_dll(NAME <file> TARGET <target> SOURCES <...> INCLUDES <...> DEPENDS <...>
 #                     LIBS <...>)
 # Compiles each source with cl (/MT static CRT) and links them into a DLL named <file> in
-# CMAKE_BINARY_DIR. The target is part of ALL.
+# gtasamf_BINARY_DIR. The target is part of ALL.
 function(gtasamf_vc7_add_dll)
   cmake_parse_arguments(A "" "NAME;TARGET" "SOURCES;INCLUDES;DEPENDS;LIBS" ${ARGN})
   set(_objdir "${CMAKE_CURRENT_BINARY_DIR}/vc7-obj")
@@ -90,7 +90,7 @@ function(gtasamf_vc7_add_dll)
     list(APPEND _winobjs "${_wobj}")
   endforeach()
 
-  set(_out "${CMAKE_BINARY_DIR}/${A_NAME}")
+  set(_out "${gtasamf_BINARY_DIR}/${A_NAME}")
   gtasamf_vc7_winpath(_wout "${_out}")
   add_custom_command(
     OUTPUT "${_out}"
@@ -102,4 +102,36 @@ function(gtasamf_vc7_add_dll)
     COMMENT "LINK 7.00 ${A_NAME}"
     VERBATIM)
   add_custom_target(${A_TARGET} ALL DEPENDS "${_out}")
+endfunction()
+
+# gtasamf_vc7_compile_check(TARGET <target> SOURCES <...> INCLUDES <...> DEPENDS <...>)
+# Compiles each source with cl 13.00 and links nothing: the dialect check for entrypoint code that
+# is linked by someone else (the embed glue, linked into its host). The target is part of ALL.
+function(gtasamf_vc7_compile_check)
+  cmake_parse_arguments(A "" "TARGET" "SOURCES;INCLUDES;DEPENDS" ${ARGN})
+  set(_objdir "${CMAKE_CURRENT_BINARY_DIR}/vc7-check-obj")
+  file(MAKE_DIRECTORY "${_objdir}")
+  set(_incflags "")
+  foreach(_i IN LISTS A_INCLUDES)
+    gtasamf_vc7_winpath(_w "${_i}")
+    list(APPEND _incflags "/I${_w}")
+  endforeach()
+  set(_objs "")
+  foreach(_src IN LISTS A_SOURCES)
+    get_filename_component(_name "${_src}" NAME_WE)
+    set(_obj "${_objdir}/${_name}.obj")
+    gtasamf_vc7_winpath(_wsrc "${_src}")
+    gtasamf_vc7_winpath(_wobj "${_obj}")
+    add_custom_command(
+      OUTPUT "${_obj}"
+      COMMAND ${CMAKE_COMMAND} -E env ${GTASAMF_VC7_ENV}
+              ${GTASAMF_VC7_LAUNCHER} "${GTASAMF_VC7_ROOT}/BIN/CL.EXE"
+              /nologo /c /W3 /O2 /MT /DWIN32 /D_WINDOWS /DNDEBUG /DUNICODE /D_UNICODE
+              ${_incflags} "/Fo${_wobj}" "${_wsrc}"
+      DEPENDS "${_src}" ${A_DEPENDS}
+      COMMENT "cl 13.00 (check) ${_name}.cpp"
+      VERBATIM)
+    list(APPEND _objs "${_obj}")
+  endforeach()
+  add_custom_target(${A_TARGET} ALL DEPENDS ${_objs})
 endfunction()

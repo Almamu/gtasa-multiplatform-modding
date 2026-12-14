@@ -7,78 +7,16 @@
 
 #include "abi_compat.h"
 #include "gtasamf/boundary.h"
+#include "gtasamf/embed.h"
 #include "gtasamf_loader_version.h"
 #include "log_line.h"
-#include "log_rotation.h"
-#include "loader_log.h"
+#include "win32_log.h"
+#include "win32_paths.h"
 
-#define PATH_CAP 1024
+#define PATH_CAP GTASAMF_PATH_CAP
 
 static HMODULE g_core = NULL;
 static const gtasamf_core_api* g_api = NULL;
-static HANDLE g_mutex = NULL;
-
-static void wcopy(WCHAR* dst, const WCHAR* src)
-{
-    int i = 0;
-    while (src[i] && i < PATH_CAP - 1) {
-        dst[i] = src[i];
-        ++i;
-    }
-    dst[i] = 0;
-}
-
-static void wcat(WCHAR* dst, const WCHAR* src)
-{
-    int i = 0;
-    while (dst[i]) ++i;
-    wcopy(dst + i, src);
-}
-
-// Directory part of a module's path, without the trailing backslash.
-static bool module_dir(HMODULE m, WCHAR* out)
-{
-    DWORD n = GetModuleFileNameW(m, out, PATH_CAP);
-    if (n == 0 || n >= PATH_CAP) return false;
-    while (n > 0 && out[n - 1] != L'\\' && out[n - 1] != L'/') --n;
-    if (n == 0) return false;
-    out[n - 1] = 0;
-    return true;
-}
-
-static bool exists(const WCHAR* path) { return GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES; }
-
-// Opens <base>\gtasamf\logs\session.log, rotating the previous session first when asked.
-static bool open_log_in(const WCHAR* base, WCHAR* log_path, bool rotate)
-{
-    WCHAR prev[PATH_CAP];
-    wcopy(log_path, base);
-    wcat(log_path, L"\\gtasamf");
-    CreateDirectoryW(log_path, NULL);
-    wcat(log_path, L"\\logs");
-    CreateDirectoryW(log_path, NULL);
-    wcopy(prev, log_path);
-    wcat(prev, L"\\session.prev.log");
-    wcat(log_path, L"\\session.log");
-    if (rotate) {
-        gtasamf_rotation_plan_t plan = gtasamf_rotation_plan(exists(log_path), exists(prev));
-        for (int i = 0; i < plan.count; ++i) {
-            if (plan.actions[i] == GTASAMF_ROT_DELETE_PREV) DeleteFileW(prev);
-            else if (plan.actions[i] == GTASAMF_ROT_RENAME_CURRENT_TO_PREV) MoveFileW(log_path, prev);
-        }
-    }
-    return loader_log_open(log_path);
-}
-
-// Game directory first, then %LOCALAPPDATA% (FR-019). Leaves log_path empty if both fail.
-static void open_log(const WCHAR* game_dir, WCHAR* log_path, bool rotate)
-{
-    WCHAR local[PATH_CAP];
-    if (open_log_in(game_dir, log_path, rotate)) return;
-    DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", local, PATH_CAP);
-    if (n > 0 && n < PATH_CAP && open_log_in(local, log_path, rotate)) return;
-    log_path[0] = 0;
-}
 
 static void log_text(int level, const char* event, const gtasamf_text* t)
 {
@@ -127,36 +65,39 @@ static void reject_core(const char* event, const char* reason)
 static void attach(HMODULE self)
 {
     WCHAR loader_dir[PATH_CAP], game_dir[PATH_CAP], log_path[PATH_CAP], core_path[PATH_CAP];
-    WCHAR mutex_name[64];
     gtasamf_text t;
-    if (!module_dir(self, loader_dir) || !module_dir(NULL, game_dir)) return;
+
+    // A game that embeds gtasamf (sa_modern) runs its own session: stand aside and let it record
+    // the DUPLICATE (002 research R8). Nothing else is done: no mutex, no log, no core.
+    gtasamf_embed_note_fn note =
+        (gtasamf_embed_note_fn)GetProcAddress(GetModuleHandleW(NULL), GTASAMF_EMBED_NOTE_NAME);
+    if (note) {
+        WCHAR self_w[PATH_CAP];
+        GetModuleFileNameW(self, self_w, PATH_CAP);
+        gtasamf_text_init(&t);
+        loader_text_wide(&t, self_w);
+        note("asi", t.buf);
+        return;
+    }
+    if (!win32_module_dir(self, loader_dir) || !win32_module_dir(NULL, game_dir)) return;
 
     // At most one loader per process starts the core (FR-005). Checked before rotating the log.
-    gtasamf_text_init(&t);
-    gtasamf_text_uint(&t, GetCurrentProcessId());
-    wcopy(mutex_name, L"Local\\gtasamf.loader.");
-    int len = 0;
-    while (mutex_name[len]) ++len;
-    for (gtasamf_size i = 0; i <= t.len; ++i) mutex_name[len + i] = (WCHAR)t.buf[i];
-    g_mutex = CreateMutexW(NULL, FALSE, mutex_name);
-    if (g_mutex && GetLastError() == ERROR_ALREADY_EXISTS) {
-        CloseHandle(g_mutex);
-        g_mutex = NULL;
-        open_log(game_dir, log_path, false);
+    if (!win32_take_session_mutex()) {
+        win32_open_session_log(game_dir, log_path, false);
         loader_log_write(GTASAMF_LOG_WARN, "DUPLICATE",
-                         "another gtasamf loader is already active in this process");
+                         "entrypoint=asi action=\"another gtasamf session runs in this process\"");
         loader_log_close();
         return;
     }
 
-    open_log(game_dir, log_path, true);
+    win32_open_session_log(game_dir, log_path, true);
     WCHAR self_path[PATH_CAP], exe_path[PATH_CAP];
     GetModuleFileNameW(self, self_path, PATH_CAP);
     GetModuleFileNameW(NULL, exe_path, PATH_CAP);
     gtasamf_text_init(&t);
     gtasamf_text_str(&t, "loader=" GTASAMF_LOADER_VERSION);
     append_abi(&t, " abi=", GTASAMF_ABI_MAJOR, GTASAMF_ABI_MINOR);
-    gtasamf_text_str(&t, " loader_path=");
+    gtasamf_text_str(&t, " entrypoint=asi target=pc-win32-x86 loader_path=");
     loader_text_wide(&t, self_path);
     gtasamf_text_str(&t, " exe=");
     loader_text_wide(&t, exe_path);
@@ -164,9 +105,9 @@ static void attach(HMODULE self)
     gtasamf_text_uint(&t, GetCurrentProcessId());
     log_text(GTASAMF_LOG_INFO, "SESSION_START", &t);
 
-    wcopy(core_path, loader_dir);
-    wcat(core_path, L"\\gtasamf-core.dll");
-    if (!exists(core_path)) {
+    win32_wcopy(core_path, loader_dir);
+    win32_wcat(core_path, L"\\gtasamf-core.dll");
+    if (!win32_exists(core_path)) {
         gtasamf_text_init(&t);
         gtasamf_text_str(&t, "path=");
         loader_text_wide(&t, core_path);
@@ -208,6 +149,9 @@ static void attach(HMODULE self)
     info.loader_version = GTASAMF_LOADER_VERSION;
     info.loader_dir = (const gtasamf_u16*)loader_dir;
     info.log_path = log_path[0] ? (const gtasamf_u16*)log_path : NULL;
+    info.entrypoint = GTASAMF_ENTRYPOINT_ASI;
+    info.host = NULL;
+    info.log_path_utf8 = NULL;
     gtasamf_i32 rc = api->start(&info);
     g_api = api;
 
@@ -234,7 +178,7 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved)
             g_core = NULL;
             g_api = NULL;
         }
-        if (!reserved && g_mutex) CloseHandle(g_mutex);
+        if (!reserved) win32_release_session_mutex();
         loader_log_close();
     }
     return TRUE;

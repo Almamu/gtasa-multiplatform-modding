@@ -1,4 +1,4 @@
-#include "loader_log.h"
+#include "win32_log.h"
 
 static HANDLE g_log = INVALID_HANDLE_VALUE;
 
