@@ -96,6 +96,20 @@ retail regression, 001's V1–V9 with this branch's DLL and ASI) passed on 2026-
   with MSVC and locally under wine: `refused_identity`, `fault`, and `fault_seh` (a real access
   violation, contained).
 
+## sa_modern change size (SC-006)
+
+sa_modern branch `gtasamf-embed` at `45c6b09f0` (on `main` `b87f1886e`, submodule at `af93ee4`, this
+repository's merged 002), measured with `git diff --stat origin/main`:
+
+- **12 files, 157 lines added, 2 removed** in total.
+- **Code and build: 6 files, +126/−2**:
+  - start-up and exit: `src/Game/win/osw.cpp` (+15), `port/linux/platform/osw_linux.cpp` (+16);
+  - build: `port/linux/CMakeLists.txt` (+17), `tools/windows.py` (+32/−2),
+    `ide/vs2025/gtasamf.targets` (+45, new), `ide/vs2025/gtasa.vcxproj` (+1).
+- **The rest**: `.gitmodules`, the submodule, and the CI workflows (+27, fetching the submodule).
+
+Nothing outside the build setup and the start-up and exit paths changes.
+
 ## Embed harness (no game)
 
 The harness (`tests/embed/`) runs the whole embedded path on every target in CI (`.github/workflows/ci.yml`:
