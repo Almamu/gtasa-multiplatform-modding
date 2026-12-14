@@ -7,9 +7,15 @@ project follows are in the [constitution](.specify/memory/constitution.md).
 
 ## Status
 
-**PC bootstrap only** ([spec 001](specs/001-pc-bootstrap/spec.md)): the loader starts the core,
-the core identifies the game executable and either becomes ready or refuses safely. No hooks,
-mods or WASM runtime yet. Supported builds: [docs/support-matrix.md](docs/support-matrix.md).
+**Bootstrap only**: the framework starts, identifies the game and either becomes ready or refuses
+safely. No hooks, mods or WASM runtime yet. Supported builds:
+[docs/support-matrix.md](docs/support-matrix.md).
+
+- **PC (retail 1.0)** ([spec 001](specs/001-pc-bootstrap/spec.md)): an ASI loader starts the core
+  DLL, which identifies the executable by its SHA-256.
+- **sa_modern** ([spec 002](specs/002-sa-modern-embed/spec.md)): the core is compiled into the
+  game (Windows, Linux, macOS), which starts it itself and declares what build it is. No ASI
+  loader. How a host embeds gtasamf: [docs/embedding.md](docs/embedding.md).
 
 ## Building
 
@@ -28,9 +34,26 @@ cmake --preset pc-release && cmake --build --preset pc-release
 
 # Loader only (no Windows SDK needed)
 cmake --preset loader-vc7 && cmake --build --preset loader-vc7
+
+# Embedded core + its harness (002), per target: embed-linux-x86_64, embed-linux-i386,
+# embed-windows-x86, embed-windows-x64 (the Windows harness runs under wine)
+cmake --preset embed-linux-x86_64 && cmake --build --preset embed-linux-x86_64 && ctest --preset embed-linux-x86_64
 ```
 
-Details: [specs/001-pc-bootstrap/quickstart.md](specs/001-pc-bootstrap/quickstart.md).
+Details: [specs/001-pc-bootstrap/quickstart.md](specs/001-pc-bootstrap/quickstart.md),
+[specs/002-sa-modern-embed/quickstart.md](specs/002-sa-modern-embed/quickstart.md).
+
+## Layout
+
+| Folder | What |
+|--------|------|
+| `include/gtasamf/` | `boundary.h` (the loader↔core C ABI, 1.1), `embed.h` (what a host calls), `types.h` |
+| `loader/pc/` | the PC ASI loader (`gtasamf.asi`, VS.NET 2002) |
+| `loader/embed/` | the embed glue a host links (C++98, loader baseline) |
+| `loader/common/`, `loader/win32/` | entrypoint code shared by both |
+| `core/common/` | platform-neutral core logic (start sequence, identification, logging) |
+| `core/platform/windows/`, `core/platform/posix/` | the core's backends |
+| `tests/host/`, `tests/embed/` | unit tests and the embed harness |
 
 ## Installing (PC)
 

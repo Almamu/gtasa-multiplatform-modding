@@ -20,7 +20,7 @@
   # Downloading the SDK means accepting Microsoft's license: run it yourself.
   # SDK 10.0.22621: xwin 0.9's newest manifest SDK has no x86 libraries.
   scripts.fetch-xwin.exec = ''
-    xwin --accept-license --cache-dir "$DEVENV_ROOT/deps/.xwin-cache" --arch x86 \
+    xwin --accept-license --cache-dir "$DEVENV_ROOT/deps/.xwin-cache" --arch x86,x86_64 \
       --sdk-version 10.0.22621 splat --output "$DEVENV_ROOT/deps/xwin"
   '';
 }

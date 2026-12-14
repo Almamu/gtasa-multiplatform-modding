@@ -1,5 +1,6 @@
-/* Loader <-> core boundary ABI, v1.0 (specs/001-pc-bootstrap/contracts/loader-core-abi.md).
- * Shared by the loader (cl 13.00, C++98) and the core (clang-cl/MSVC, C++20).
+/* Loader <-> core boundary ABI, v1.1 (specs/001-pc-bootstrap/contracts/loader-core-abi.md and
+ * specs/002-sa-modern-embed/contracts/loader-core-abi-1.1.md).
+ * Shared by the entrypoints (cl 13.00 / any C++98 compiler) and the core (C++20).
  * Must compile as C89 and C++98: plain C types only, no allocation crosses this boundary. */
 #ifndef GTASAMF_BOUNDARY_H
 #define GTASAMF_BOUNDARY_H
@@ -10,7 +11,7 @@
 #ifndef GTASAMF_ABI_MAJOR
 #define GTASAMF_ABI_MAJOR 1
 #endif
-#define GTASAMF_ABI_MINOR 0
+#define GTASAMF_ABI_MINOR 1
 
 #if defined(_WIN32)
 #define GTASAMF_CDECL __cdecl
@@ -18,7 +19,8 @@
 #define GTASAMF_CDECL
 #endif
 
-#if defined(GTASAMF_BUILDING_CORE) && defined(_WIN32)
+/* Only the PC core DLL exports its query; the embedded core is linked into its host. */
+#if defined(GTASAMF_BUILDING_CORE) && defined(_WIN32) && !defined(GTASAMF_EMBEDDED)
 #define GTASAMF_CORE_EXPORT __declspec(dllexport)
 #else
 #define GTASAMF_CORE_EXPORT
@@ -28,6 +30,19 @@
 extern "C" {
 #endif
 
+/* Which entrypoint started the core (1.1). */
+#define GTASAMF_ENTRYPOINT_ASI 0u
+#define GTASAMF_ENTRYPOINT_EMBEDDED 1u
+
+/* What an embedding host declares it is (1.1). Valid only during start(). */
+typedef struct gtasamf_host_identity {
+    gtasamf_u32 struct_size;         /* sizeof(gtasamf_host_identity) as built by the entrypoint */
+    const char* product;             /* UTF-8, e.g. "sa_modern" */
+    const char* version;             /* UTF-8, non-empty */
+    const char* revision;            /* UTF-8, non-empty, source commit */
+    const char* target;              /* UTF-8, the entrypoint's compile-time target */
+} gtasamf_host_identity;
+
 /* Filled by the loader; valid only during start(). The core copies what it needs. */
 typedef struct gtasamf_loader_info {
     gtasamf_u32 struct_size;         /* sizeof(gtasamf_loader_info) as built by the loader */
@@ -36,6 +51,10 @@ typedef struct gtasamf_loader_info {
     const char* loader_version;      /* semver, UTF-8 */
     const gtasamf_u16* loader_dir;   /* UTF-16, directory holding the loader, no trailing slash */
     const gtasamf_u16* log_path;     /* UTF-16 session log path, or NULL if logging is disabled */
+    /* 1.1 */
+    gtasamf_u32 entrypoint;          /* GTASAMF_ENTRYPOINT_* */
+    const gtasamf_host_identity* host; /* NULL unless entrypoint == GTASAMF_ENTRYPOINT_EMBEDDED */
+    const char* log_path_utf8;       /* UTF-8 session log path (Linux/macOS), or NULL */
 } gtasamf_loader_info;
 
 /* Static, read-only table returned by the core; valid until the core DLL is unloaded. */
@@ -51,6 +70,10 @@ typedef struct gtasamf_core_api {
 /* Sizes of the v1.0 layouts: readers never touch fields past these unless struct_size allows. */
 #define GTASAMF_LOADER_INFO_V1_0_SIZE \
     (offsetof(gtasamf_loader_info, log_path) + sizeof(const gtasamf_u16*))
+#define GTASAMF_LOADER_INFO_V1_1_SIZE \
+    (offsetof(gtasamf_loader_info, log_path_utf8) + sizeof(const char*))
+#define GTASAMF_HOST_IDENTITY_V1_1_SIZE \
+    (offsetof(gtasamf_host_identity, target) + sizeof(const char*))
 #define GTASAMF_CORE_API_V1_0_SIZE \
     (offsetof(gtasamf_core_api, stop) + sizeof(void (GTASAMF_CDECL *)(void)))
 

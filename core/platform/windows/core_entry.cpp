@@ -1,0 +1,152 @@
+// Windows backend of the loader <-> core boundary (contracts/loader-core-abi.md, 1.1 delta).
+// Two variants are built from this file:
+// - gtasamf-core.dll (ASI path, PC 1.0 x86): identifies the game by the SHA-256 of its exe and
+//   never reads a host declaration (research R3);
+// - gtasamf_embed (GTASAMF_EMBEDDED, linked into a host): identifies the game from the host's
+//   declaration and never hashes the exe.
+// start() never modifies the game, creates no threads and loads no DLLs (it may run under the
+// Windows loader lock). C++ exceptions and SEH faults are contained at the boundary.
+
+#include <cstdio>
+#include <string>
+#include <windows.h>
+
+#include "common/core_start.h"
+#include "gtasamf/boundary.h"
+#include "log_sink_win32.h"
+
+#if defined(GTASAMF_EMBEDDED)
+#include "common/declared_build.h"
+#else
+#include "common/build_catalog.h"
+#include "exe_fingerprint.h"
+#endif
+
+#ifndef GTASAMF_CORE_VERSION
+#define GTASAMF_CORE_VERSION "0.0.0"
+#endif
+
+namespace gtasamf::pc {
+namespace {
+
+std::string hex32(std::uint32_t v)
+{
+    char buf[11];
+    std::snprintf(buf, sizeof(buf), "0x%08x", v);
+    return buf;
+}
+
+#if !defined(GTASAMF_EMBEDDED)
+std::string utf8(const wchar_t* w)
+{
+    if (!w || !*w) return {};
+    int n = WideCharToMultiByte(CP_UTF8, 0, w, -1, nullptr, 0, nullptr, nullptr);
+    if (n <= 1) return {};
+    std::string s(static_cast<std::size_t>(n - 1), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w, -1, s.data(), n, nullptr, nullptr);
+    return s;
+}
+
+// The PC DLL: SHA-256 of the running exe against the build catalog (001).
+Identification identify_exe()
+{
+    std::string error;
+    std::optional<Fingerprint> fp = fingerprint_game_exe(error);
+    if (!fp)
+        return {{CoreOutcome::Failed, LogLevel::Error, error},
+                "source=exe-hash platform=pc-win32-x86 error=\"" + error + "\""};
+
+    BuildMatch match = classify(fp->sha256, fp->platform, builtin_catalog());
+    std::string detected = std::string("source=exe-hash platform=") + to_string(fp->platform) +
+                           " sha256=" + to_hex(fp->sha256) + " class=" + to_string(match.kind);
+    if (match.entry) detected += std::string(" name=\"") + match.entry->name + "\"";
+    detected += " pe_timestamp=" + hex32(fp->pe_timestamp) +
+                " image_size=" + std::to_string(fp->image_size) +
+                " hash_ms=" + std::to_string(fp->hash_ms) + " exe=" + utf8(fp->exe_path.c_str());
+    return {decide_startup(match), detected};
+}
+#endif
+
+class Win32Services final : public PlatformServices {
+public:
+    void open_log(const gtasamf_loader_info& info) override
+    {
+        sink_.open(reinterpret_cast<const wchar_t*>(info.log_path));
+    }
+    void write(LogLevel level, std::string_view event, std::string_view message) override
+    {
+        sink_.write(level, event, message);
+    }
+    void close_log() override { sink_.close(); }
+    Identification identify(const gtasamf_loader_info& info) override
+    {
+#if defined(GTASAMF_EMBEDDED)
+        return identify_declared(info);
+#else
+        (void)info; // the DLL never trusts a declaration (FR-009)
+        return identify_exe();
+#endif
+    }
+
+private:
+    Win32LogSink sink_;
+};
+
+Win32Services g_services;
+CoreSession g_session(g_services);
+
+// SEH faults are contained too. Kept in frames without C++ objects, as __try requires.
+gtasamf_i32 start_seh(const gtasamf_loader_info* info, unsigned long* fault)
+{
+    __try {
+        return g_session.start_guarded(info);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        *fault = GetExceptionCode();
+        return -1;
+    }
+}
+
+gtasamf_i32 GTASAMF_CDECL start_entry(const gtasamf_loader_info* info)
+{
+    unsigned long fault = 0;
+    gtasamf_i32 rc = start_seh(info, &fault);
+    if (rc == -1) {
+        g_session.on_internal_fault("(seh " + hex32(fault) + ")");
+        return GTASAMF_START_FAILED;
+    }
+    return rc;
+}
+
+void stop_seh()
+{
+    __try {
+        g_session.stop_guarded();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+}
+
+void GTASAMF_CDECL stop_entry(void) { stop_seh(); }
+
+const gtasamf_core_api g_api = {
+    sizeof(gtasamf_core_api),
+    GTASAMF_ABI_MAJOR,
+    GTASAMF_ABI_MINOR,
+    GTASAMF_CORE_VERSION,
+    &start_entry,
+    &stop_entry,
+};
+
+} // namespace
+} // namespace gtasamf::pc
+
+#if !defined(GTASAMF_EMBEDDED)
+// Called from DllMain on DLL_PROCESS_DETACH. At process exit the loader no longer calls into the
+// core (001 research R5), so the core records its own shutdown here.
+void gtasamf_core_on_process_detach(bool /*process_exit*/) { gtasamf::pc::stop_seh(); }
+#endif
+
+extern "C" GTASAMF_CORE_EXPORT const gtasamf_core_api* GTASAMF_CDECL
+gtasamf_core_query(gtasamf_u16 /*loader_abi_major*/, gtasamf_u16 /*loader_abi_minor*/)
+{
+    return &gtasamf::pc::g_api;
+}

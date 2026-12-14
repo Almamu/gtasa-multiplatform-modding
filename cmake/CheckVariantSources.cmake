@@ -1,0 +1,35 @@
+# CTest guard (002 tasks T029, T054): the embedded core never contains exe hashing or the build
+# catalog (research R5), and the PC DLL never contains the declared-identity code, so no ASI can
+# reach a path that trusts a declaration (research R3, FR-009). Also checks that
+# identify_declared is only called from code compiled for the embedded core.
+# Usage: cmake -DROOT=<repo> -DVARIANTS=<build>/gtasamf_variant_sources.cmake -P CheckVariantSources.cmake
+
+include("${VARIANTS}")
+set(_errors "")
+foreach(_src IN LISTS EMBED_SOURCES)
+  if(_src MATCHES "(exe_fingerprint|sha256|build_catalog|startup_decision_catalog|dllmain)")
+    list(APPEND _errors "gtasamf_embed contains ${_src}")
+  endif()
+endforeach()
+foreach(_src IN LISTS DLL_SOURCES)
+  if(_src MATCHES "declared_build")
+    list(APPEND _errors "gtasamf-core (DLL) contains ${_src}")
+  endif()
+endforeach()
+
+# identify_declared may only be used inside #if defined(GTASAMF_EMBEDDED) in the Windows backend
+# (the POSIX backend is embedded-only).
+file(READ "${ROOT}/core/platform/windows/core_entry.cpp" _text)
+string(REGEX MATCHALL "#if defined\\(GTASAMF_EMBEDDED\\)[^#]*identify_declared" _guarded "${_text}")
+string(REGEX MATCHALL "identify_declared\\(" _uses "${_text}")
+list(LENGTH _guarded _ng)
+list(LENGTH _uses _nu)
+if(NOT _ng EQUAL _nu)
+  list(APPEND _errors "core/platform/windows/core_entry.cpp uses identify_declared outside #if defined(GTASAMF_EMBEDDED)")
+endif()
+
+if(_errors)
+  string(REPLACE ";" "\n  " _msg "${_errors}")
+  message(FATAL_ERROR "Variant sources:\n  ${_msg}")
+endif()
+message(STATUS "variant_sources: ok")

@@ -38,10 +38,11 @@ jobs:
           sudo dpkg --add-architecture i386
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build unzip wine wine32:i386 wine64
-      - name: Expected toolchain hash (from gtasa-pc-matching)
+      - name: Expected toolchain hash (from gtasa-windows-matching, which keeps the toolchain zip)
         id: deps
         run: |
-          sha=$(curl -fsSL https://raw.githubusercontent.com/Almamu/gtasa-pc-matching/main/config/deps-zip.sha256 | tr -d '[:space:]')
+          sha=$(curl -fsSL https://raw.githubusercontent.com/Almamu/gtasa-windows-matching/main/tools/deps-zip.sha256 | tr -d '[:space:]')
+          test ${#sha} -eq 64
           echo "sha256=$sha" >> "$GITHUB_OUTPUT"
       - name: Cache toolchain zip
         uses: actions/cache@v4
@@ -62,3 +63,99 @@ jobs:
           cmake --preset loader-vc7
           cmake --build --preset loader-vc7
           test -f build/loader-vc7/gtasamf.asi
+          # The embed glue is entrypoint code too: compiled (not linked) with cl 13.00 (002 research R7)
+          test -f build/loader-vc7/loader/pc/vc7-check-obj/embed.obj
+          test -f build/loader-vc7/loader/pc/vc7-check-obj/embed_win32.obj
+
+  # The embedded core (specs/002-sa-modern-embed): every sa_modern target builds gtasamf_embed and runs the embed
+  # harness, which exercises the whole embedded path without game files (research R12, R13; SC-007).
+  embed-linux:
+    name: Embedded core, Linux ${{ matrix.arch }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, i386]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build
+          if [ "${{ matrix.arch }}" = i386 ]; then sudo apt-get install -y gcc-multilib g++-multilib; fi
+      - name: Build and test
+        run: |
+          cmake --preset embed-linux-${{ matrix.arch }}
+          cmake --build --preset embed-linux-${{ matrix.arch }}
+          ctest --preset embed-linux-${{ matrix.arch }}
+
+  embed-linux-arm:
+    name: Embedded core, Linux aarch64
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build
+      - name: Build and test
+        env:
+          CC: clang
+          CXX: clang++
+        run: |
+          cmake -S . -B build/embed-linux-aarch64 -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+            -DGTASAMF_BUILD_EMBED=ON -DGTASAMF_BUILD_PC=OFF -DGTASAMF_BUILD_HOST_TESTS=ON
+          cmake --build build/embed-linux-aarch64
+          ctest --test-dir build/embed-linux-aarch64 --output-on-failure
+
+  embed-macos:
+    name: Embedded core, macOS ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: arm64, runner: macos-15 }
+          - { arch: x86_64, runner: macos-15-intel }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: brew install ninja
+      - name: Build and test
+        run: |
+          cmake -S . -B build/embed-macos-${{ matrix.arch }} -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }} \
+            -DGTASAMF_BUILD_EMBED=ON -DGTASAMF_BUILD_PC=OFF -DGTASAMF_BUILD_HOST_TESTS=ON
+          cmake --build build/embed-macos-${{ matrix.arch }}
+          ctest --test-dir build/embed-macos-${{ matrix.arch }} --output-on-failure
+
+  embed-windows:
+    name: Embedded core + PC core, Windows ${{ matrix.arch }} (MSVC)
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86, x64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ matrix.arch }}
+      - name: Build and test (sa_modern's compiler)
+        shell: bash
+        run: |
+          pc=OFF; [ "${{ matrix.arch }}" = x86 ] && pc=ON
+          cmake -S . -B build/embed-windows -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl \
+            -DGTASAMF_BUILD_EMBED=ON -DGTASAMF_BUILD_PC=$pc -DGTASAMF_BUILD_LOADER_VC7=OFF \
+            -DGTASAMF_BUILD_HOST_TESTS=OFF
+          cmake --build build/embed-windows
+          ctest --test-dir build/embed-windows --output-on-failure
+          if [ $pc = ON ]; then test -f build/embed-windows/gtasamf-core.dll; fi
+      - name: Embed-only configure (what a host's build does)
+        shell: bash
+        run: |
+          cmake -S . -B build/embed-only -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DGTASAMF_EMBED_ONLY=ON
+          cmake --build build/embed-only
+          test -f build/embed-only/core/gtasamf_embed.lib

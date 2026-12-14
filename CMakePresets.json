@@ -70,6 +70,58 @@
         "GTASAMF_CXX98_COMPILER": "clang++",
         "GTASAMF_WIN32_HEADERS": "/usr/share/mingw-w64/include"
       }
+    },
+    {
+      "name": "embed-base",
+      "hidden": true,
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "GTASAMF_BUILD_EMBED": "ON",
+        "GTASAMF_BUILD_PC": "OFF",
+        "GTASAMF_BUILD_HOST_TESTS": "ON"
+      }
+    },
+    {
+      "name": "embed-linux-x86_64",
+      "displayName": "Embedded core + harness, Linux x86-64 (host clang)",
+      "inherits": "embed-base",
+      "cacheVariables": { "CMAKE_C_COMPILER": "clang", "CMAKE_CXX_COMPILER": "clang++" }
+    },
+    {
+      "name": "embed-linux-i386",
+      "displayName": "Embedded core + harness, Linux i386 (clang -m32, needs 32-bit libraries)",
+      "inherits": "embed-base",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "CMAKE_C_FLAGS": "-m32",
+        "CMAKE_CXX_FLAGS": "-m32",
+        "CMAKE_EXE_LINKER_FLAGS": "-m32",
+        "CMAKE_SYSTEM_PROCESSOR": "i386"
+      }
+    },
+    {
+      "name": "embed-windows-x86",
+      "displayName": "Embedded core + harness, Windows x86 (clang-cl + xwin, harness under wine)",
+      "inherits": "embed-base",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/clang-cl-i686-windows.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "GTASAMF_BUILD_HOST_TESTS": "OFF",
+        "CMAKE_CROSSCOMPILING_EMULATOR": "wine"
+      }
+    },
+    {
+      "name": "embed-windows-x64",
+      "displayName": "Embedded core + harness, Windows x64 (clang-cl + xwin, harness under wine)",
+      "inherits": "embed-base",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/clang-cl-x86_64-windows.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "GTASAMF_BUILD_HOST_TESTS": "OFF",
+        "CMAKE_CROSSCOMPILING_EMULATOR": "wine"
+      }
     }
   ],
   "buildPresets": [
@@ -78,12 +130,36 @@
     { "name": "pc-debug", "configurePreset": "pc-debug" },
     { "name": "pc-abi-skew", "configurePreset": "pc-abi-skew" },
     { "name": "loader-vc7", "configurePreset": "loader-vc7" },
-    { "name": "loader-check", "configurePreset": "loader-check" }
+    { "name": "loader-check", "configurePreset": "loader-check" },
+    { "name": "embed-linux-x86_64", "configurePreset": "embed-linux-x86_64" },
+    { "name": "embed-linux-i386", "configurePreset": "embed-linux-i386" },
+    { "name": "embed-windows-x86", "configurePreset": "embed-windows-x86" },
+    { "name": "embed-windows-x64", "configurePreset": "embed-windows-x64" }
   ],
   "testPresets": [
     {
       "name": "host",
       "configurePreset": "host",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "embed-linux-x86_64",
+      "configurePreset": "embed-linux-x86_64",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "embed-linux-i386",
+      "configurePreset": "embed-linux-i386",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "embed-windows-x86",
+      "configurePreset": "embed-windows-x86",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "embed-windows-x64",
+      "configurePreset": "embed-windows-x64",
       "output": { "outputOnFailure": true }
     }
   ]

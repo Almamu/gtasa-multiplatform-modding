@@ -45,11 +45,15 @@ UTF-8 text, CRLF line endings, one entry per line, written with one append per e
 
 ## Example (supported build)
 
+Since 002 (ABI 1.1), `SESSION_START` also carries `entrypoint=` and `target=`, `BUILD_DETECTED` starts with
+`source=`, and `DUPLICATE` carries `entrypoint=` and `action=`. See
+[002's additions](../../002-sa-modern-embed/contracts/log-format-delta.md).
+
 ```text
-2026-12-01T19:25:03.120 INFO  [loader] SESSION_START: loader=0.1.0 abi=1.0 exe=C:\Games\GTASA\gta_sa.exe pid=4120
+2026-12-01T19:25:03.120 INFO  [loader] SESSION_START: loader=0.1.0 abi=1.0 entrypoint=asi target=pc-win32-x86 exe=C:\Games\GTASA\gta_sa.exe pid=4120
 2026-12-01T19:25:03.124 INFO  [loader] HANDSHAKE: loader_abi=1.0 core_abi=1.0 core=0.1.0 result=ok
 2026-12-01T19:25:03.125 INFO  [core] CORE_START: core=0.1.0 abi=1.0
-2026-12-01T19:25:03.241 INFO  [core] BUILD_DETECTED: platform=pc-win32-x86 sha256=23343eaa…2419 class=supported name="PC 1.0 US (compact)" hash_ms=112
+2026-12-01T19:25:03.241 INFO  [core] BUILD_DETECTED: source=exe-hash platform=pc-win32-x86 sha256=23343eaa…2419 class=supported name="PC 1.0 US (compact)" hash_ms=112
 2026-12-01T19:25:03.241 INFO  [core] STARTUP_OUTCOME: ready
 2026-12-01T19:25:03.242 INFO  [loader] STARTUP_RESULT: code=0 (ready)
 2026-12-01T19:31:47.008 INFO  [core] SHUTDOWN: state=ready
