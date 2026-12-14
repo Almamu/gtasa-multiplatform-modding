@@ -524,7 +524,7 @@ and `DUPLICATE` is logged, whichever loads first.
   Windows CI to build it (a push-triggered or `workflow_dispatch` run of its build workflow, or a
   draft PR if the user prefers) and download the x86 and x64 exes for T051, T052 and T042. This
   must be done before T051. It is listed here because it is outward-facing.
-- [ ] T049 After this repository's branch is merged (or tagged), move sa_modern's submodule to
+- [X] T049 After this repository's branch is merged (or tagged), move sa_modern's submodule to
   that revision, record the size of the sa_modern change (files and lines, for SC-006) in the
   verification doc, and commit on `gtasamf-embed`. Open or update the sa_modern PR only when the
   user asks (git rule: commit and push only on request).
