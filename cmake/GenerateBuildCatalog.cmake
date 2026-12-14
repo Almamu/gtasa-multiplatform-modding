@@ -3,6 +3,8 @@
 # Fails with "<file>:<line>: <reason>" on any invalid row. The same rules are mirrored by
 # gtasamf::parse_catalog_tsv for the host tests.
 
+cmake_policy(SET CMP0057 NEW) # if(IN_LIST) in script mode, whatever the running CMake's defaults
+
 if(NOT IN OR NOT OUT)
   message(FATAL_ERROR "usage: cmake -DIN=<catalog.tsv> -DOUT=<file.inc> -P ${CMAKE_CURRENT_LIST_FILE}")
 endif()

@@ -27,8 +27,8 @@ Verification: [verification/pc-bootstrap.md](verification/pc-bootstrap.md).
 | linux-i386 | supported (verified 2026-12-14) | E1–E4, E6, E7 in game (Xvfb), embed harness in CI |
 | linux-x86_64 | supported (verified 2026-12-14) | E1–E4, E6, E7 in game (Xvfb), embed harness in CI |
 | linux-aarch64 | built, not verified | embed harness in CI (ubuntu-24.04-arm) |
-| macos-arm64 | built, not verified | embed harness in CI (macos-14) |
-| macos-x86_64 | built, not verified | embed harness in CI (macos-14, Rosetta) |
+| macos-arm64 | built, not verified | embed harness in CI (macos-15) |
+| macos-x86_64 | built, not verified | embed harness in CI (macos-15-intel) |
 
 Verification: [verification/sa-modern-embed.md](verification/sa-modern-embed.md) (E1–E8).
 

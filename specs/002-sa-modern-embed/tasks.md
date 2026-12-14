@@ -516,7 +516,7 @@ and `DUPLICATE` is logged, whichever loads first.
 - [X] T048 [P] Update `specs/001-pc-bootstrap/contracts/loader-core-abi.md` with a pointer to the
   1.1 delta, and update `README.md`'s layout and build sections (the new presets and
   directories).
-- [ ] T053 Ask the user to approve committing and pushing sa_modern's `gtasamf-embed` branch
+- [X] T053 Ask the user to approve committing and pushing sa_modern's `gtasamf-embed` branch
   (T030–T032, T050), with the submodule at this branch's current head. Then get sa_modern's
   Windows CI to build it (a push-triggered or `workflow_dispatch` run of its build workflow, or a
   draft PR if the user prefers) and download the x86 and x64 exes for T051, T052 and T042. This

@@ -38,10 +38,11 @@ jobs:
           sudo dpkg --add-architecture i386
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build unzip wine wine32:i386 wine64
-      - name: Expected toolchain hash (from gtasa-pc-matching)
+      - name: Expected toolchain hash (from gtasa-windows-matching, which keeps the toolchain zip)
         id: deps
         run: |
-          sha=$(curl -fsSL https://raw.githubusercontent.com/Almamu/gtasa-pc-matching/main/config/deps-zip.sha256 | tr -d '[:space:]')
+          sha=$(curl -fsSL https://raw.githubusercontent.com/Almamu/gtasa-windows-matching/main/tools/deps-zip.sha256 | tr -d '[:space:]')
+          test ${#sha} -eq 64
           echo "sha256=$sha" >> "$GITHUB_OUTPUT"
       - name: Cache toolchain zip
         uses: actions/cache@v4
@@ -109,11 +110,13 @@ jobs:
 
   embed-macos:
     name: Embedded core, macOS ${{ matrix.arch }}
-    runs-on: macos-14
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        arch: [arm64, x86_64]  # x86_64 runs under Rosetta
+        include:
+          - { arch: arm64, runner: macos-15 }
+          - { arch: x86_64, runner: macos-15-intel }
     steps:
       - uses: actions/checkout@v4
       - name: Install tools
