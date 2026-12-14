@@ -1,6 +1,7 @@
 // T042: build classification -> core startup outcome.
 #include "doctest.h"
 
+#include "common/build_catalog.h"
 #include "common/startup_decision.h"
 #include "gtasamf/boundary.h"
 
