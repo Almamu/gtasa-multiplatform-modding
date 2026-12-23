@@ -170,6 +170,44 @@ can. Reference mods prove the "same .wasm everywhere" promise on every target.
 bugs into catchable traps instead of game crashes. Opaque handles also avoid the
 pointer-width mismatch between wasm32 mods and 64-bit hosts (e.g. arm64 Android).
 
+### VIII. Game-Source Changes Reproducible as Hooks
+
+Some builds let the project change the game's own source code (e.g. sa_modern, which embeds the
+core). Most others don't: there, the core reaches the game only through hooks placed at
+addresses from the build's address file (III, IV). The two paths MUST stay equivalent.
+
+- Any change to a game's source code that the framework needs MUST be easy to reproduce, on a
+  build without source access, as a memory hook that uses only the addresses that build's address
+  file exports (III).
+- A source change MUST therefore only do what a hook can do at the boundary of a function listed
+  in the address file:
+  - call into the core before the function runs or after it returns;
+  - or replace the function's body with a call into the core.
+- A source change MUST NOT depend on anything a hook resolved from the address file can't
+  reach:
+  - code in the middle of a function body;
+  - functions that have no symbol, or that are inlined;
+  - new or reordered struct fields, or changed object layouts;
+  - changed calling conventions or signatures.
+- Each source change MUST name its hook equivalent: the symbol in the address file, and whether
+  the core runs before it, after it, or instead of it.
+  - That symbol MUST exist in the address file of every build where the capability is listed as
+    supported. Where it is missing, the capability is reported as unavailable (III).
+- Both paths MUST reach the same core entry point, with the same arguments and the same
+  semantics. The core MUST NOT contain logic that exists only on the source-change path. A
+  behavior difference between the two paths is a defect.
+- **The only exception: starting and stopping the core.** An embedded core's start and stop calls
+  (the entrypoint, II) MAY sit wherever suits the game's source. They need no hook equivalent:
+  on builds without source access, the entrypoint (e.g. the ASI loader) starts and stops the
+  core itself. No other source change is exempt.
+
+**Rationale**: A feature first built against a game whose source can be changed must still work
+on retail builds and other platforms, where hooks are the only way in. Keeping source changes in
+shapes a hook can reproduce means no feature gets stuck on one build: the address file is enough
+to bring it to every build. It also keeps one core behavior to test, whichever way the core is
+reached. Start and stop are exempt because every build already has its own entrypoint for them,
+and calling them straight from the game's source makes embedding simpler.
+
 ## Platform & Technical Constraints
 
 - **Language**: The project's host-side code (entrypoint/loaders, core, platform backends, and
@@ -231,9 +269,13 @@ pointer-width mismatch between wasm32 mods and 64-bit hosts (e.g. arm64 Android)
 - Every feature spec and plan MUST state which components it touches (entrypoint, core, host
   interface, guest bindings) and which platforms it affects. It MUST also state its capability
   status per platform.
+  - A spec or plan that changes a game's source code MUST list each change with its hook
+    equivalent: the address-file symbol, and whether the core runs before, after or instead of it
+    (VIII). The core's start and stop calls are exempt.
 - Code review MUST verify compliance with these principles, in particular: no platform leakage
   into shared code or the host interface (I, III), layering respected (II), hooks registered
-  centrally (IV), host interface version and docs updated (V), and mod input validated (VII).
+  centrally (IV), host interface version and docs updated (V), mod input validated (VII), and
+  game-source changes reproducible as hooks (VIII).
 - A change to the host interface MUST include:
   - its definition update;
   - regenerated or updated guest bindings for every officially supported language;
@@ -258,4 +300,4 @@ pointer-width mismatch between wasm32 mods and 64-bit hosts (e.g. arm64 Android)
 - **Compliance review**: Every spec, plan, and pull request MUST be checked against these
   principles. Non-compliance MUST be fixed or explicitly justified before merge.
 
-**Version**: 2.2.1 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-01
+**Version**: 2.3.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-23
