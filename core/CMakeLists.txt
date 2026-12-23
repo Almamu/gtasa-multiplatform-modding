@@ -23,6 +23,12 @@ set(GTASAMF_CORE_CATALOG
   common/sha256.cpp
   common/startup_decision_catalog.cpp
   "${_gen}/build_catalog_data.inc")
+# Symbols file loading (specs/003-asi-symbol-loading research R8): the PC DLL only, never embedded.
+set(GTASAMF_CORE_SYMBOLS
+  common/symbols_file.cpp
+  common/symbol_table.cpp)
+set(GTASAMF_CORE_SYMBOLS_WIN32
+  platform/windows/symbols_win32.cpp)
 set(GTASAMF_CORE_DLL_BACKEND
   platform/windows/core_entry.cpp
   platform/windows/dllmain.cpp
@@ -53,7 +59,7 @@ list(APPEND GTASAMF_EMBED_GLUE
 # What each variant is made of, for the variant-source guard (tests/host, CTest).
 set(_variants_file "${gtasamf_BINARY_DIR}/gtasamf_variant_sources.cmake")
 file(WRITE "${_variants_file}"
-  "set(DLL_SOURCES \"${GTASAMF_CORE_SHARED};${GTASAMF_CORE_CATALOG};${GTASAMF_CORE_DLL_BACKEND}\")\n"
+  "set(DLL_SOURCES \"${GTASAMF_CORE_SHARED};${GTASAMF_CORE_CATALOG};${GTASAMF_CORE_SYMBOLS};${GTASAMF_CORE_SYMBOLS_WIN32};${GTASAMF_CORE_DLL_BACKEND}\")\n"
   "set(EMBED_SOURCES \"${GTASAMF_CORE_SHARED};${GTASAMF_CORE_DECLARED};${GTASAMF_EMBED_BACKEND};${GTASAMF_EMBED_GLUE}\")\n")
 set(GTASAMF_VARIANT_SOURCES_FILE "${_variants_file}" CACHE INTERNAL "")
 
@@ -79,7 +85,8 @@ endif()
 # --- Host tests: everything platform-neutral ---------------------------------------------------
 if(GTASAMF_BUILD_HOST_TESTS)
   add_library(gtasamf_core_common STATIC
-    ${GTASAMF_CORE_SHARED} ${GTASAMF_CORE_DECLARED} ${GTASAMF_CORE_CATALOG})
+    ${GTASAMF_CORE_SHARED} ${GTASAMF_CORE_DECLARED} ${GTASAMF_CORE_CATALOG}
+    ${GTASAMF_CORE_SYMBOLS})
   target_include_directories(gtasamf_core_common
     PUBLIC "${_root}/include" "${CMAKE_CURRENT_SOURCE_DIR}"
     PRIVATE "${_gen}")
@@ -92,7 +99,13 @@ endif()
 # --- PC DLL (ASI path) -------------------------------------------------------------------------
 if(GTASAMF_BUILD_PC AND GTASAMF_BUILD_CORE AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
   add_library(gtasamf-core SHARED
-    ${GTASAMF_CORE_SHARED} ${GTASAMF_CORE_CATALOG} ${GTASAMF_CORE_DLL_BACKEND})
+    ${GTASAMF_CORE_SHARED} ${GTASAMF_CORE_CATALOG} ${GTASAMF_CORE_DLL_BACKEND}
+    ${GTASAMF_CORE_SYMBOLS} ${GTASAMF_CORE_SYMBOLS_WIN32})
+  if(GTASAMF_TEST_SYMBOL_PROBE)
+    # Test only (quickstart S2, research R9): reads three known data after loading symbols.
+    target_sources(gtasamf-core PRIVATE platform/windows/symbols_probe.cpp)
+    target_compile_definitions(gtasamf-core PRIVATE GTASAMF_TEST_SYMBOL_PROBE)
+  endif()
   target_include_directories(gtasamf-core PRIVATE
     "${_root}/include" "${CMAKE_CURRENT_SOURCE_DIR}" "${_gen}")
   target_compile_features(gtasamf-core PRIVATE cxx_std_20)

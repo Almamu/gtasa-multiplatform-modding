@@ -14,6 +14,38 @@ std::string abi_text()
     return std::to_string(GTASAMF_ABI_MAJOR) + "." + std::to_string(GTASAMF_ABI_MINOR);
 }
 
+#if !defined(GTASAMF_EMBEDDED)
+std::pair<LogLevel, std::string> format_symbols_line(const SymbolsLoad& load)
+{
+    const SymbolTable& t = load.table;
+    if (t.loaded()) {
+        return {LogLevel::Info,
+                "state=loaded path=" + load.path + " symbols=" + std::to_string(t.symbol_count()) +
+                    " ambiguous=" + std::to_string(t.ambiguous_count()) + " build=\"" +
+                    t.build_line() + "\" revision=" + (t.revision().empty() ? "none" : t.revision()) +
+                    " load_ms=" + std::to_string(load.load_ms)};
+    }
+    std::string m = std::string("state=unavailable reason=") + to_string(t.reason()) +
+                    " path=" + load.path;
+    switch (t.reason()) {
+    case SymbolsReason::Unreadable:
+        m += " error=" + std::to_string(load.os_error);
+        break;
+    case SymbolsReason::Mismatch:
+        m += " file_sha256=" + to_hex(t.file_sha256()) + " exe_sha256=" + to_hex(t.exe_sha256());
+        break;
+    case SymbolsReason::Damaged:
+    case SymbolsReason::NotLoaded:
+        if (t.line() != 0) m += " line=" + std::to_string(t.line());
+        m += " detail=\"" + t.detail() + "\"";
+        break;
+    case SymbolsReason::Missing:
+        break;
+    }
+    return {LogLevel::Warn, m};
+}
+#endif
+
 gtasamf_i32 CoreSession::fail_start(const std::string& reason)
 {
     services_.write(LogLevel::Error, "STARTUP_OUTCOME", "failed reason=\"" + reason + "\"");
@@ -48,6 +80,19 @@ gtasamf_i32 CoreSession::start(const gtasamf_loader_info* info)
     Identification id = services_.identify(*info);
     services_.write(id.decision.level, "BUILD_DETECTED", id.detected);
     if (id.decision.outcome == CoreOutcome::Failed) return fail_start(id.decision.reason);
+#if !defined(GTASAMF_EMBEDDED)
+    if (id.decision.outcome == CoreOutcome::Ready) {
+        // research R7: a bad file is a result and the outcome stays ready; an exception here is a
+        // core fault, contained by start_guarded as a failed start-up.
+        SymbolsLoad load = services_.load_symbols(id);
+        if (load.applicable) {
+            auto [level, message] = format_symbols_line(load);
+            services_.write(level, "SYMBOLS", message);
+            symbols_ = std::move(load.table);
+            if (symbols_.loaded()) services_.after_symbols(symbols_);
+        }
+    }
+#endif
     if (id.decision.outcome == CoreOutcome::Ready)
         services_.write(LogLevel::Info, "STARTUP_OUTCOME", "ready");
     else
@@ -67,6 +112,9 @@ void CoreSession::stop()
     services_.write(LogLevel::Info, "SHUTDOWN", std::string("state=") + to_string(state_.state()));
     state_.stop();
     services_.close_log();
+#if !defined(GTASAMF_EMBEDDED)
+    symbols_.release();
+#endif
 }
 
 void CoreSession::on_internal_fault(const std::string& what) noexcept

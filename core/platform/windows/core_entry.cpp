@@ -22,6 +22,7 @@
 #else
 #include "common/build_catalog.h"
 #include "exe_fingerprint.h"
+#include "symbols_win32.h"
 #endif
 
 #ifndef GTASAMF_CORE_VERSION
@@ -50,13 +51,14 @@ std::string utf8(const wchar_t* w)
 }
 
 // The PC DLL: SHA-256 of the running exe against the build catalog (001).
-Identification identify_exe()
+Identification identify_exe(std::optional<Sha256Digest>& exe_sha)
 {
     std::string error;
     std::optional<Fingerprint> fp = fingerprint_game_exe(error);
     if (!fp)
         return {{CoreOutcome::Failed, LogLevel::Error, error},
                 "source=exe-hash platform=pc-win32-x86 error=\"" + error + "\""};
+    exe_sha = fp->sha256; // kept for the symbols step (003 research R7)
 
     BuildMatch match = classify(fp->sha256, fp->platform, builtin_catalog());
     std::string detected = std::string("source=exe-hash platform=") + to_string(fp->platform) +
@@ -99,12 +101,26 @@ public:
         return identify_declared(info);
 #else
         (void)info; // the DLL never trusts a declaration (FR-009)
-        return identify_exe();
+        return identify_exe(exe_sha_);
 #endif
     }
+#if !defined(GTASAMF_EMBEDDED)
+    // 003: the game build's symbols file next to the exe, for the exe that was hashed.
+    SymbolsLoad load_symbols(const Identification&) override
+    {
+        if (!exe_sha_) return {}; // can't happen: only a hashed, supported build gets here
+        return load_symbols_win32(*exe_sha_);
+    }
+#if defined(GTASAMF_TEST_SYMBOL_PROBE)
+    void after_symbols(const SymbolTable& table) override { run_symbols_probe(table, *this); }
+#endif
+#endif
 
 private:
     SessionLog log_{&local_time};
+#if !defined(GTASAMF_EMBEDDED)
+    std::optional<Sha256Digest> exe_sha_;
+#endif
 };
 
 Win32Services g_services;
