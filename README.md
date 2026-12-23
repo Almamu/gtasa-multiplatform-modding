@@ -47,11 +47,11 @@ Details: [specs/001-pc-bootstrap/quickstart.md](specs/001-pc-bootstrap/quickstar
 
 | Folder | What |
 |--------|------|
-| `include/gtasamf/` | `boundary.h` (the loader↔core C ABI, 1.1), `embed.h` (what a host calls), `types.h` |
+| `include/gtasamf/` | `boundary.h` (the loader↔core C ABI, 1.2), `embed.h` (what a host calls), `types.h` |
 | `loader/pc/` | the PC ASI loader (`gtasamf.asi`, VS.NET 2002) |
 | `loader/embed/` | the embed glue a host links (C++98, loader baseline) |
 | `loader/common/`, `loader/win32/` | entrypoint code shared by both |
-| `core/common/` | platform-neutral core logic (start sequence, identification, logging) |
+| `core/common/` | platform-neutral core logic (start sequence, identification, the session log and its writer thread) |
 | `core/platform/windows/`, `core/platform/posix/` | the core's backends |
 | `tests/host/`, `tests/embed/` | unit tests and the embed harness |
 

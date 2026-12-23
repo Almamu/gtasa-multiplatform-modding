@@ -3,14 +3,7 @@
 #ifndef GTASAMF_LOADER_LOG_LINE_H
 #define GTASAMF_LOADER_LOG_LINE_H
 
-#include "gtasamf/types.h"
-
-enum gtasamf_log_level {
-    GTASAMF_LOG_DEBUG = 0,
-    GTASAMF_LOG_INFO = 1,
-    GTASAMF_LOG_WARN = 2,
-    GTASAMF_LOG_ERROR = 3
-};
+#include "gtasamf/boundary.h" // gtasamf_log_level
 
 // Writes one complete line, "<time> <LEVEL> [<component>] <event>: <message>\r\n", into out.
 // CR/LF inside message are escaped as the text \r and \n. The message is truncated so the line

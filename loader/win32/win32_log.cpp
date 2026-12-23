@@ -10,23 +10,34 @@ bool loader_log_open(const WCHAR* path)
     return g_log != INVALID_HANDLE_VALUE;
 }
 
+void loader_log_time(gtasamf_time* t)
+{
+    SYSTEMTIME st;
+    GetLocalTime(&st);
+    t->year = st.wYear;
+    t->month = st.wMonth;
+    t->day = st.wDay;
+    t->hour = st.wHour;
+    t->minute = st.wMinute;
+    t->second = st.wSecond;
+    t->millisecond = st.wMilliseconds;
+}
+
+void loader_log_append(const char* line, gtasamf_size n)
+{
+    if (g_log == INVALID_HANDLE_VALUE) return;
+    DWORD written = 0;
+    WriteFile(g_log, line, (DWORD)n, &written, NULL);
+}
+
 void loader_log_write(int level, const char* event, const char* message)
 {
     if (g_log == INVALID_HANDLE_VALUE) return;
-    SYSTEMTIME st;
-    GetLocalTime(&st);
     gtasamf_time t;
-    t.year = st.wYear;
-    t.month = st.wMonth;
-    t.day = st.wDay;
-    t.hour = st.wHour;
-    t.minute = st.wMinute;
-    t.second = st.wSecond;
-    t.millisecond = st.wMilliseconds;
+    loader_log_time(&t);
     char line[1024];
     gtasamf_size n = gtasamf_format_log_line(line, sizeof(line), &t, level, "loader", event, message);
-    DWORD written = 0;
-    WriteFile(g_log, line, (DWORD)n, &written, NULL);
+    loader_log_append(line, n);
 }
 
 void loader_log_close()

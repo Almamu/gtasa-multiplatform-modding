@@ -35,7 +35,8 @@ target_link_libraries(game PRIVATE gtasamf_embed)    # also gives the include pa
 ```c
 #include "gtasamf/embed.h"
 
-gtasamf_embed_host host = {sizeof(gtasamf_embed_host), "sa_modern", VERSION, REVISION, user_dir};
+gtasamf_embed_host host = {sizeof(gtasamf_embed_host), "sa_modern", VERSION, REVISION, user_dir,
+                           host_log, NULL};   /* host_log: optional, see Logs */
 gtasamf_embed_start(&host);   /* before the game's own initialisation */
 /* ... the game runs ... */
 gtasamf_embed_stop();         /* at exit; also registered with atexit() */
@@ -52,6 +53,10 @@ gtasamf_embed_stop();         /* at exit; also registered with atexit() */
   - The target (OS and architecture) is added by the glue, which is compiled as part of the host.
 - **`user_dir`**: the per-user data folder, where the session log goes on Linux and macOS. It is
   ignored on Windows.
+- **`log`, `log_user`** (since 0.3, optional): the host's own logger. See [Logs](#logs).
+- **Older headers**: the struct only grows at its end. A host built with an older `embed.h`
+  passes a smaller `struct_size`, and gtasamf never reads the fields past it (`log` was added in
+  0.3, `GTASAMF_EMBED_HOST_V2_SIZE`).
 
 ## Logs
 
@@ -63,6 +68,64 @@ gtasamf_embed_stop();         /* at exit; also registered with atexit() */
 The previous session is kept as `session.prev.log`. The format is
 [the session log contract](../specs/001-pc-bootstrap/contracts/log-format.md) plus
 [its 002 additions](../specs/002-sa-modern-embed/contracts/log-format-delta.md).
+
+### The host's logger
+
+A host that has a log of its own can pass it in `log` (gtasamf#4). Each line gtasamf writes to
+`session.log` then goes there too:
+
+```c
+/* gtasamf/boundary.h */
+typedef void (GTASAMF_CDECL *gtasamf_host_log_fn)(void* user, gtasamf_i32 level, const char* line);
+
+static void GTASAMF_CDECL host_log(void* user, gtasamf_i32 level, const char* line)
+{
+    my_log(level, "gtasamf: %s\n", line);   /* queue it: don't write it here */
+}
+```
+
+- **What it gets**: `level` is `GTASAMF_LOG_DEBUG` (0), `_INFO` (1), `_WARN` (2) or `_ERROR` (3).
+  `line` is the line exactly as `session.log` has it, timestamp and component included, without
+  its CRLF. It is UTF-8, and valid only during the call.
+- **Which lines**: all of them, the glue's (`[loader]`) and the core's (`[core]`), in the file's
+  order, from `SESSION_START` to `SHUTDOWN`. That includes the lines from before the host's own
+  log is set up, at the very start: a host whose logger keeps its early lines (sa_modern's does)
+  has the whole session. Lines are also passed when `session.log` can't be written.
+- **When**: during `gtasamf_embed_start` and `gtasamf_embed_stop`, and between them, on the
+  thread that logs the line (today, the one that calls start and stop). It is never called after
+  `gtasamf_embed_stop` returns.
+- **Rules for the host**: the callback must be thread-safe and must not block: queue the line,
+  as sa_modern's `PortLog` does. It must not call back into gtasamf. On Windows it can be called
+  with the loader lock held, for the `DUPLICATE` of an ASI loaded late.
+- **`session.log` is still written** when a host's logger is given, with the same lines: the
+  file's location and rotation don't change, and the framework's own log stays available to
+  users and tools. The callback adds a copy of the lines; it never replaces the file.
+
+### Off the game's threads
+
+The core's lines are written to `session.log` by a thread of the log's own, so a game thread
+that logs never waits on the disk (gtasamf#4):
+
+- **During start and stop**, lines are still written at once, on the calling thread. These are
+  the only times anything is logged today, and they are before the game initialises and after it
+  has finished. It keeps the glue's lines and the core's in their order in the file, and start
+  creates no threads, as the ASI path requires (it may run under the Windows loader lock).
+- **In between**, a line is formatted where it is logged (so its timestamp is when it happened),
+  handed to the host's logger, and queued. The writer thread starts with the first queued line,
+  and writes the queue's whole lines in order.
+- **A full queue** (256 KB of lines) drops the line instead of waiting, and counts it. When the
+  thread can write again, the file says `LOG_DROPPED: lines=<n>`. The host's logger still gets
+  every line.
+- **Flushed**: stop writes everything queued, then `SHUTDOWN`, before it returns, and so do the
+  core's fatal paths (a fault contained at the boundary). The flush is done by the calling
+  thread, so it never depends on the writer thread running. It waits at most 2 s for a write
+  under way (a stuck disk), and then gives up silently.
+- **The writer thread** is joined at stop. In the PC DLL, which stops under the loader lock in
+  `DllMain`, it is left to finish on its own, and at process exit it is already gone.
+- **The glue's own lines** (`[loader]`: `SESSION_START`, `HANDSHAKE`, `STARTUP_RESULT`,
+  `DUPLICATE`) are written at once. The glue logs only at start, and when an ASI loader stands
+  aside.
+- **Failures** are silent, and nothing throws, as before.
 
 ## Windows: when gtasamf.asi is also installed
 

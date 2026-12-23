@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.25)
 project(gtasamf LANGUAGES C CXX)
 
-set(GTASAMF_LOADER_VERSION "0.2.0" CACHE STRING "Version of the entrypoints (gtasamf.asi, embed glue)")
-set(GTASAMF_CORE_VERSION "0.2.0" CACHE STRING "Version of the core")
+set(GTASAMF_LOADER_VERSION "0.3.0" CACHE STRING "Version of the entrypoints (gtasamf.asi, embed glue)")
+set(GTASAMF_CORE_VERSION "0.3.0" CACHE STRING "Version of the core")
 set(GTASAMF_CORE_ABI_MAJOR_OVERRIDE "" CACHE STRING
     "Test only: build the core reporting this ABI major (quickstart V6)")
 

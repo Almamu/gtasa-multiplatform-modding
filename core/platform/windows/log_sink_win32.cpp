@@ -1,38 +1,43 @@
 #include "log_sink_win32.h"
 
+#include <new>
 #include <windows.h>
 
 namespace gtasamf::pc {
+namespace {
 
-void Win32LogSink::open(const wchar_t* path) noexcept
+class Win32LogFile final : public LogFile {
+public:
+    explicit Win32LogFile(HANDLE handle) : handle_(handle) {}
+    ~Win32LogFile() override { CloseHandle(handle_); }
+    void append(std::string_view bytes) noexcept override
+    {
+        DWORD written = 0;
+        WriteFile(handle_, bytes.data(), static_cast<DWORD>(bytes.size()), &written, nullptr);
+    }
+
+private:
+    HANDLE handle_;
+};
+
+} // namespace
+
+std::unique_ptr<LogFile> open_log_file(const wchar_t* path) noexcept
 {
-    close();
-    if (!path || !*path) return;
+    if (!path || !*path) return nullptr;
     HANDLE h = CreateFileW(path, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
                            OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (h != INVALID_HANDLE_VALUE) handle_ = h;
+    if (h == INVALID_HANDLE_VALUE) return nullptr;
+    std::unique_ptr<LogFile> file(new (std::nothrow) Win32LogFile(h));
+    if (!file) CloseHandle(h);
+    return file;
 }
 
-void Win32LogSink::write(LogLevel level, std::string_view event, std::string_view message) noexcept
+gtasamf_time local_time() noexcept
 {
-    if (!handle_) return;
-    try {
-        SYSTEMTIME st;
-        GetLocalTime(&st);
-        gtasamf_time t{st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond,
-                       st.wMilliseconds};
-        std::string line = format_log_line(t, level, "core", event, message);
-        DWORD written = 0;
-        WriteFile(handle_, line.data(), static_cast<DWORD>(line.size()), &written, nullptr);
-    } catch (...) {
-        // Logging must never affect startup (FR-019).
-    }
-}
-
-void Win32LogSink::close() noexcept
-{
-    if (handle_) CloseHandle(handle_);
-    handle_ = nullptr;
+    SYSTEMTIME st;
+    GetLocalTime(&st);
+    return {st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond, st.wMilliseconds};
 }
 
 } // namespace gtasamf::pc

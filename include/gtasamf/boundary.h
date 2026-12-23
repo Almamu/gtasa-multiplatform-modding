@@ -1,5 +1,5 @@
-/* Loader <-> core boundary ABI, v1.1 (specs/001-pc-bootstrap/contracts/loader-core-abi.md and
- * specs/002-sa-modern-embed/contracts/loader-core-abi-1.1.md).
+/* Loader <-> core boundary ABI, v1.2 (specs/001-pc-bootstrap/contracts/loader-core-abi.md,
+ * specs/002-sa-modern-embed/contracts/loader-core-abi-1.1.md and its 1.2 section).
  * Shared by the entrypoints (cl 13.00 / any C++98 compiler) and the core (C++20).
  * Must compile as C89 and C++98: plain C types only, no allocation crosses this boundary. */
 #ifndef GTASAMF_BOUNDARY_H
@@ -11,7 +11,7 @@
 #ifndef GTASAMF_ABI_MAJOR
 #define GTASAMF_ABI_MAJOR 1
 #endif
-#define GTASAMF_ABI_MINOR 1
+#define GTASAMF_ABI_MINOR 2
 
 #if defined(_WIN32)
 #define GTASAMF_CDECL __cdecl
@@ -29,6 +29,20 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/* Session-log levels (contracts/log-format.md): DEBUG, INFO, WARN, ERROR. */
+enum gtasamf_log_level {
+    GTASAMF_LOG_DEBUG = 0,
+    GTASAMF_LOG_INFO = 1,
+    GTASAMF_LOG_WARN = 2,
+    GTASAMF_LOG_ERROR = 3
+};
+
+/* An embedding host's own logger (1.2). gtasamf calls it with each session-log line it writes:
+ * level is a gtasamf_log_level, line is the line exactly as session.log has it, UTF-8, without
+ * its CRLF, and valid only during the call. It is called on the thread that logs the line, so it
+ * must be thread-safe, must not block (queue the line) and must not call back into gtasamf. */
+typedef void (GTASAMF_CDECL *gtasamf_host_log_fn)(void* user, gtasamf_i32 level, const char* line);
 
 /* Which entrypoint started the core (1.1). */
 #define GTASAMF_ENTRYPOINT_ASI 0u
@@ -55,6 +69,9 @@ typedef struct gtasamf_loader_info {
     gtasamf_u32 entrypoint;          /* GTASAMF_ENTRYPOINT_* */
     const gtasamf_host_identity* host; /* NULL unless entrypoint == GTASAMF_ENTRYPOINT_EMBEDDED */
     const char* log_path_utf8;       /* UTF-8 session log path (Linux/macOS), or NULL */
+    /* 1.2 */
+    gtasamf_host_log_fn host_log;    /* the host's logger, or NULL (always NULL from the ASI) */
+    void* host_log_user;             /* passed back to host_log as is */
 } gtasamf_loader_info;
 
 /* Static, read-only table returned by the core; valid until the core DLL is unloaded. */
@@ -72,6 +89,8 @@ typedef struct gtasamf_core_api {
     (offsetof(gtasamf_loader_info, log_path) + sizeof(const gtasamf_u16*))
 #define GTASAMF_LOADER_INFO_V1_1_SIZE \
     (offsetof(gtasamf_loader_info, log_path_utf8) + sizeof(const char*))
+#define GTASAMF_LOADER_INFO_V1_2_SIZE \
+    (offsetof(gtasamf_loader_info, host_log_user) + sizeof(void*))
 #define GTASAMF_HOST_IDENTITY_V1_1_SIZE \
     (offsetof(gtasamf_host_identity, target) + sizeof(const char*))
 #define GTASAMF_CORE_API_V1_0_SIZE \

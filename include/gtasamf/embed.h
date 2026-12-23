@@ -16,10 +16,17 @@ typedef struct gtasamf_embed_host {
     const char* revision;      /* UTF-8, the host's source commit */
     const char* user_dir;      /* UTF-8 per-user data folder: required on Linux/macOS, ignored on
                                   Windows (may be NULL) */
+    /* Since gtasamf 0.3 (GTASAMF_EMBED_HOST_V2_SIZE); a host built with an older header passes
+       the smaller struct_size and has neither. Both optional: */
+    gtasamf_host_log_fn log;   /* the host's logger: each session-log line also goes there (see
+                                  gtasamf/boundary.h); NULL for none. session.log is still written */
+    void* log_user;            /* passed back to log as is */
 } gtasamf_embed_host;
 
 #define GTASAMF_EMBED_HOST_V1_SIZE \
     (offsetof(gtasamf_embed_host, user_dir) + sizeof(const char*))
+#define GTASAMF_EMBED_HOST_V2_SIZE \
+    (offsetof(gtasamf_embed_host, log_user) + sizeof(void*))
 
 /* Starts the framework once per process: GTASAMF_START_READY / _REFUSED / _FAILED. Never throws,
  * aborts or shows UI; a second call returns the first result. Call it from the thread that runs

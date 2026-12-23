@@ -11,7 +11,8 @@ bool embed_take_session_guard();
 // Chooses the session log (contracts/log-format-delta.md), rotating it when asked, and opens it
 // for the glue's own lines. Returns false (logging disabled) when no location can be written.
 bool embed_open_log(const gtasamf_embed_host* host, bool rotate);
-void embed_log_write(int level, const char* event, const char* message);
+void embed_log_time(gtasamf_time* t);                 // local time, for the line's timestamp
+void embed_log_append(const char* line, gtasamf_size n); // one formatted line; nothing if closed
 void embed_log_close();
 
 // The chosen log path for the core: UTF-16 on Windows (NULL elsewhere), UTF-8 everywhere it is

@@ -152,6 +152,8 @@ static void attach(HMODULE self)
     info.entrypoint = GTASAMF_ENTRYPOINT_ASI;
     info.host = NULL;
     info.log_path_utf8 = NULL;
+    info.host_log = NULL; // 1.2: no host logger in a retail game
+    info.host_log_user = NULL;
     gtasamf_i32 rc = api->start(&info);
     g_api = api;
 

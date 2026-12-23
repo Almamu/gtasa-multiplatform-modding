@@ -54,3 +54,33 @@ typedef struct gtasamf_loader_info {
 - In `gtasamf_embed`, `gtasamf_core_query` is an ordinary external C function that the glue calls
   directly. It is not exported from the host executable.
 - The handshake still runs and is logged, even though it can't fail in a consistent build.
+
+## ABI 1.2: the host's logger (gtasamf#4)
+
+`GTASAMF_ABI_MINOR` becomes `2`. Two fields are appended to `gtasamf_loader_info`, and the log
+levels move from the loader's `log_line.h` to `boundary.h`:
+
+```c
+enum gtasamf_log_level { GTASAMF_LOG_DEBUG = 0, GTASAMF_LOG_INFO = 1, GTASAMF_LOG_WARN = 2,
+                         GTASAMF_LOG_ERROR = 3 };
+typedef void (GTASAMF_CDECL *gtasamf_host_log_fn)(void* user, gtasamf_i32 level, const char* line);
+
+typedef struct gtasamf_loader_info {
+    /* ... 1.0 and 1.1 fields unchanged ... */
+    gtasamf_host_log_fn host_log;   /* 1.2: the host's logger, or NULL */
+    void* host_log_user;            /* 1.2: passed back to host_log */
+} gtasamf_loader_info;
+
+#define GTASAMF_LOADER_INFO_V1_2_SIZE \
+    (offsetof(gtasamf_loader_info, host_log_user) + sizeof(void*))
+```
+
+- **Who sets it**: the embed glue, from `gtasamf_embed_host.log`. The ASI loader always passes
+  NULL.
+- **Lifetime**: unlike the other pointers, `host_log` and `host_log_user` stay valid until
+  `stop()` returns. The core calls `host_log` with each line it logs, from `start()` to the end
+  of `stop()`, and never after.
+- **Readers**: a core reads the fields only when `struct_size >= GTASAMF_LOADER_INFO_V1_2_SIZE`.
+  A 1.2 core started by a 1.1 loader has no host logger and is otherwise unchanged.
+- **Compatibility**: the 1.0 rule. A 1.2 loader needs a 1.2 core (`core-outdated` otherwise); a
+  1.2 core accepts 1.0 and 1.1 loaders.
