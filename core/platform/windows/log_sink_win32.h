@@ -1,22 +1,16 @@
-// Append-only session log writer for the core (research R7). Never throws; failures are silent.
+// The session log's file on Windows (research R7), for common/session_log: appended to through a
+// handle of its own, shared with the loader's. Never throws; failures are silent.
 #pragma once
 
-#include <string_view>
+#include <memory>
 
-#include "common/log_format.h"
+#include "common/session_log.h"
 
 namespace gtasamf::pc {
 
-class Win32LogSink {
-public:
-    // Opens path for appending (shared with the loader). A null path or failure disables the sink.
-    void open(const wchar_t* path) noexcept;
-    void write(LogLevel level, std::string_view event, std::string_view message) noexcept;
-    void close() noexcept;
-    bool enabled() const noexcept { return handle_ != nullptr; }
+// Opens path for appending. Null for a null path or a failure: no session.log.
+std::unique_ptr<LogFile> open_log_file(const wchar_t* path) noexcept;
 
-private:
-    void* handle_ = nullptr;
-};
+gtasamf_time local_time() noexcept;
 
 } // namespace gtasamf::pc

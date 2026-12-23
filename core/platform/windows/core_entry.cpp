@@ -5,7 +5,9 @@
 // - gtasamf_embed (GTASAMF_EMBEDDED, linked into a host): identifies the game from the host's
 //   declaration and never hashes the exe.
 // start() never modifies the game, creates no threads and loads no DLLs (it may run under the
-// Windows loader lock). C++ exceptions and SEH faults are contained at the boundary.
+// Windows loader lock): the session log's writer thread starts only with a line logged after
+// start() has returned (common/session_log.h). C++ exceptions and SEH faults are contained at the
+// boundary.
 
 #include <cstdio>
 #include <string>
@@ -69,17 +71,30 @@ Identification identify_exe(std::optional<Sha256Digest>& exe_sha)
 }
 #endif
 
+// How stop() leaves the session log's writer thread. The embedded core stops at the game's exit
+// (or atexit) and joins it. The DLL stops in DllMain, under the loader lock, where a thread can't
+// finish: it isn't joined, and at process exit it is already gone.
+#if defined(GTASAMF_EMBEDDED)
+SessionLog::CloseMode g_close_mode = SessionLog::CloseMode::Join;
+#else
+SessionLog::CloseMode g_close_mode = SessionLog::CloseMode::Detach;
+#endif
+
 class Win32Services final : public PlatformServices {
 public:
     void open_log(const gtasamf_loader_info& info) override
     {
-        sink_.open(reinterpret_cast<const wchar_t*>(info.log_path));
+        log_.open(open_log_file(reinterpret_cast<const wchar_t*>(info.log_path)),
+                  host_log_from(info));
     }
     void write(LogLevel level, std::string_view event, std::string_view message) override
     {
-        sink_.write(level, event, message);
+        log_.write(level, event, message);
     }
-    void close_log() override { sink_.close(); }
+    void close_log() override { log_.close(g_close_mode); }
+    void log_async() override { log_.go_async(); }
+    void log_sync() override { log_.go_sync(); }
+    void flush_log() override { log_.flush(); }
     Identification identify(const gtasamf_loader_info& info) override
     {
 #if defined(GTASAMF_EMBEDDED)
@@ -102,7 +117,7 @@ public:
 #endif
 
 private:
-    Win32LogSink sink_;
+    SessionLog log_{&local_time};
 #if !defined(GTASAMF_EMBEDDED)
     std::optional<Sha256Digest> exe_sha_;
 #endif
@@ -158,7 +173,11 @@ const gtasamf_core_api g_api = {
 #if !defined(GTASAMF_EMBEDDED)
 // Called from DllMain on DLL_PROCESS_DETACH. At process exit the loader no longer calls into the
 // core (001 research R5), so the core records its own shutdown here.
-void gtasamf_core_on_process_detach(bool /*process_exit*/) { gtasamf::pc::stop_seh(); }
+void gtasamf_core_on_process_detach(bool process_exit)
+{
+    if (process_exit) gtasamf::pc::g_close_mode = gtasamf::SessionLog::CloseMode::Abandon;
+    gtasamf::pc::stop_seh();
+}
 #endif
 
 extern "C" GTASAMF_CORE_EXPORT const gtasamf_core_api* GTASAMF_CDECL

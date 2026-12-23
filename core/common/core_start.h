@@ -54,6 +54,12 @@ public:
     // Called after a loaded SYMBOLS line (the test-only probe, research R9).
     virtual void after_symbols(const SymbolTable&) {}
 #endif
+    // The session log's mode (common/session_log.h): written at once during start() and stop(),
+    // queued for its writer thread in between. flush_log() writes what is queued before it
+    // returns (the core's fatal paths).
+    virtual void log_async() {}
+    virtual void log_sync() {}
+    virtual void flush_log() {}
 };
 
 class CoreSession {

@@ -15,7 +15,10 @@ sides continue normally.
 
 ## Line format
 
-UTF-8 text, CRLF line endings, one entry per line, written with one append per entry:
+UTF-8 text, CRLF line endings, one entry per line. Lines are appended whole, and never split or
+interleaved with another's (since gtasamf#4, the core's lines logged while the game runs are
+written by a thread of the log's own, several whole lines per append; each line's timestamp is
+still the moment it was logged):
 
 ```text
 <timestamp> <LEVEL> [<component>] <event>: <message>
@@ -42,6 +45,7 @@ UTF-8 text, CRLF line endings, one entry per line, written with one append per e
 | `STARTUP_OUTCOME` | core | INFO / WARN / ERROR | `ready` / `refused` / `failed`, reason |
 | `STARTUP_RESULT` | loader | INFO | code received from `start` |
 | `SHUTDOWN` | core | INFO | the state the core was in |
+| `LOG_DROPPED` | core | WARN | `lines=<n>`: lines the log's full queue dropped before this one (gtasamf#4) |
 
 ## Example (supported build)
 

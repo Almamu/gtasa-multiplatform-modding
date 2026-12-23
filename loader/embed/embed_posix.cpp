@@ -80,24 +80,25 @@ bool embed_open_log(const gtasamf_embed_host* host, bool rotate)
     return g_log != 0;
 }
 
-void embed_log_write(int level, const char* event, const char* message)
+void embed_log_time(gtasamf_time* t)
 {
-    if (!g_log) return;
     struct timeval tv;
     gettimeofday(&tv, 0);
     time_t secs = tv.tv_sec;
     struct tm lt;
     localtime_r(&secs, &lt);
-    gtasamf_time t;
-    t.year = (gtasamf_u16)(lt.tm_year + 1900);
-    t.month = (gtasamf_u16)(lt.tm_mon + 1);
-    t.day = (gtasamf_u16)lt.tm_mday;
-    t.hour = (gtasamf_u16)lt.tm_hour;
-    t.minute = (gtasamf_u16)lt.tm_min;
-    t.second = (gtasamf_u16)lt.tm_sec;
-    t.millisecond = (gtasamf_u16)(tv.tv_usec / 1000);
-    char line[1024];
-    gtasamf_size n = gtasamf_format_log_line(line, sizeof(line), &t, level, "loader", event, message);
+    t->year = (gtasamf_u16)(lt.tm_year + 1900);
+    t->month = (gtasamf_u16)(lt.tm_mon + 1);
+    t->day = (gtasamf_u16)lt.tm_mday;
+    t->hour = (gtasamf_u16)lt.tm_hour;
+    t->minute = (gtasamf_u16)lt.tm_min;
+    t->second = (gtasamf_u16)lt.tm_sec;
+    t->millisecond = (gtasamf_u16)(tv.tv_usec / 1000);
+}
+
+void embed_log_append(const char* line, gtasamf_size n)
+{
+    if (!g_log) return;
     fwrite(line, 1, n, g_log);
     fflush(g_log); // the core appends to the same file through its own stream
 }

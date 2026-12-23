@@ -7,12 +7,14 @@
 # Source lists are explicit (no globs) so that cmake/CheckVariantSources.cmake can check them.
 
 set(_gen "${CMAKE_CURRENT_BINARY_DIR}/generated")
+find_package(Threads REQUIRED)
 set(_root "${gtasamf_SOURCE_DIR}")
 
 set(GTASAMF_CORE_SHARED
   common/core_start.cpp
   common/core_state.cpp
   common/log_format.cpp
+  common/session_log.cpp
   common/startup_decision.cpp)
 set(GTASAMF_CORE_DECLARED
   common/declared_build.cpp)
@@ -89,6 +91,7 @@ if(GTASAMF_BUILD_HOST_TESTS)
     PUBLIC "${_root}/include" "${CMAKE_CURRENT_SOURCE_DIR}"
     PRIVATE "${_gen}")
   target_compile_features(gtasamf_core_common PUBLIC cxx_std_20)
+  target_link_libraries(gtasamf_core_common PUBLIC Threads::Threads)
   target_compile_definitions(gtasamf_core_common PRIVATE ${_core_defs})
   set_target_properties(gtasamf_core_common PROPERTIES CXX_EXTENSIONS OFF)
 endif()
@@ -170,6 +173,7 @@ function(gtasamf_add_embed name)
 
   add_library(${name} STATIC $<TARGET_OBJECTS:${name}_glue> $<TARGET_OBJECTS:${name}_core>)
   target_include_directories(${name} INTERFACE "${_root}/include")
+  target_link_libraries(${name} INTERFACE Threads::Threads) # the session log's writer thread
   if(WIN32)
     target_link_libraries(${name} INTERFACE kernel32)
   endif()

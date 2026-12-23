@@ -22,6 +22,8 @@ static embed_state g_state = EMBED_IDLE;
 static gtasamf_i32 g_result = GTASAMF_START_FAILED;
 static const gtasamf_core_api* g_api = 0; // set once start() was called
 static bool g_log_open = false;
+static gtasamf_host_log_fn g_host_log = 0; // the host's logger (1.2), from start to the end of stop
+static void* g_host_log_user = 0;
 
 // Entrypoints that stood aside before the session started (US3); logged after SESSION_START.
 #define EMBED_MAX_NOTES 4
@@ -29,9 +31,24 @@ static char g_note_text[EMBED_MAX_NOTES][512];
 static int g_note_count = 0;
 static gtasamf_u32 g_notes_dropped = 0;
 
+// Every line the glue logs: appended to session.log (when open) and handed to the host's logger,
+// the same text without its CRLF. Written at once: the glue logs only at start and for a DUPLICATE.
+static void glue_log(int level, const char* event, const char* message)
+{
+    gtasamf_time time;
+    embed_log_time(&time);
+    char line[1024];
+    gtasamf_size n = gtasamf_format_log_line(line, sizeof(line), &time, level, "loader", event, message);
+    embed_log_append(line, n);
+    if (g_host_log && n >= 2) {
+        line[n - 2] = 0;
+        g_host_log(g_host_log_user, level, line);
+    }
+}
+
 static void log_text(int level, const char* event, const gtasamf_text* t)
 {
-    embed_log_write(level, event, t->buf);
+    glue_log(level, event, t->buf);
 }
 
 static void append_abi(gtasamf_text* t, const char* key, gtasamf_u16 major, gtasamf_u16 minor)
@@ -64,7 +81,7 @@ void embed_note_entrypoint(const char* kind, const char* path)
 {
     gtasamf_text t;
     format_note(&t, kind, path);
-    if (g_state == EMBED_RUNNING && g_log_open) {
+    if (g_state == EMBED_RUNNING && (g_log_open || g_host_log)) {
         log_text(GTASAMF_LOG_WARN, "DUPLICATE", &t);
     } else if (g_state == EMBED_IDLE && g_note_count < EMBED_MAX_NOTES) {
         copy_text(g_note_text[g_note_count++], sizeof(g_note_text[0]), t.buf);
@@ -76,7 +93,7 @@ void embed_note_entrypoint(const char* kind, const char* path)
 static void flush_notes()
 {
     for (int i = 0; i < g_note_count; ++i)
-        embed_log_write(GTASAMF_LOG_WARN, "DUPLICATE", g_note_text[i]);
+        glue_log(GTASAMF_LOG_WARN, "DUPLICATE", g_note_text[i]);
     if (g_notes_dropped) {
         gtasamf_text t;
         gtasamf_text_init(&t);
@@ -103,6 +120,10 @@ extern "C" gtasamf_i32 GTASAMF_CDECL gtasamf_embed_start(const gtasamf_embed_hos
 {
     if (g_state != EMBED_IDLE) return g_result;
     if (host && host->struct_size < GTASAMF_EMBED_HOST_V1_SIZE) host = 0;
+    if (host && host->struct_size >= GTASAMF_EMBED_HOST_V2_SIZE && host->log) {
+        g_host_log = host->log;
+        g_host_log_user = host->log_user;
+    }
     g_state = EMBED_RUNNING;
     atexit(gtasamf_embed_stop);
 
@@ -110,12 +131,11 @@ extern "C" gtasamf_i32 GTASAMF_CDECL gtasamf_embed_start(const gtasamf_embed_hos
     if (!embed_take_session_guard()) {
         // Another entrypoint runs the session: append to its log, never rotate it (as 001).
         g_state = EMBED_STOPPED;
-        if (embed_open_log(host, false)) {
-            embed_log_write(GTASAMF_LOG_WARN, "DUPLICATE",
-                            "entrypoint=embedded action=\"another gtasamf session runs in this "
-                            "process\"");
-            embed_log_close();
-        }
+        bool opened = embed_open_log(host, false);
+        glue_log(GTASAMF_LOG_WARN, "DUPLICATE",
+                 "entrypoint=embedded action=\"another gtasamf session runs in this process\"");
+        if (opened) embed_log_close();
+        g_host_log = 0;
         return finish(GTASAMF_START_REFUSED);
     }
 
@@ -133,7 +153,7 @@ extern "C" gtasamf_i32 GTASAMF_CDECL gtasamf_embed_start(const gtasamf_embed_hos
     // Linked in, so the core can't be missing; the handshake still runs and is logged (FR-002).
     const gtasamf_core_api* api = gtasamf_core_query(GTASAMF_ABI_MAJOR, GTASAMF_ABI_MINOR);
     if (!api || api->struct_size < GTASAMF_CORE_API_V1_0_SIZE) {
-        embed_log_write(GTASAMF_LOG_ERROR, "CORE_INVALID", "reason=\"bad core api table\"");
+        glue_log(GTASAMF_LOG_ERROR, "CORE_INVALID", "reason=\"bad core api table\"");
         return finish(GTASAMF_START_FAILED);
     }
     gtasamf_abi_result abi =
@@ -172,6 +192,8 @@ extern "C" gtasamf_i32 GTASAMF_CDECL gtasamf_embed_start(const gtasamf_embed_hos
     info.entrypoint = GTASAMF_ENTRYPOINT_EMBEDDED;
     info.host = host ? &identity : 0;
     info.log_path_utf8 = g_log_open ? embed_log_path_utf8() : 0;
+    info.host_log = g_host_log;
+    info.host_log_user = g_host_log_user;
 
     g_api = api;
     gtasamf_i32 rc = api->start(&info);
@@ -191,8 +213,9 @@ extern "C" void GTASAMF_CDECL gtasamf_embed_stop(void)
 {
     if (g_state != EMBED_RUNNING) return;
     g_state = EMBED_STOPPED;
-    if (g_api) g_api->stop();
+    if (g_api) g_api->stop(); // writes the core's last lines before it returns
     g_api = 0;
     embed_log_close();
     g_log_open = false;
+    g_host_log = 0; // never called once stop has returned
 }

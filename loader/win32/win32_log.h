@@ -10,6 +10,9 @@
 
 bool loader_log_open(const WCHAR* path);
 void loader_log_write(int level, const char* event, const char* message);
+// The two halves of loader_log_write, for the embed glue (which also hands the line to its host).
+void loader_log_time(gtasamf_time* t);
+void loader_log_append(const char* line, gtasamf_size n);
 void loader_log_close();
 
 // Appends a UTF-16 string to t as UTF-8.

@@ -28,10 +28,8 @@ bool embed_open_log(const gtasamf_embed_host* /*host: Windows uses the exe's fol
     return true;
 }
 
-void embed_log_write(int level, const char* event, const char* message)
-{
-    loader_log_write(level, event, message);
-}
+void embed_log_time(gtasamf_time* t) { loader_log_time(t); }
+void embed_log_append(const char* line, gtasamf_size n) { loader_log_append(line, n); }
 
 void embed_log_close() { loader_log_close(); }
 
