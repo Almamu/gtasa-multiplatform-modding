@@ -13,6 +13,8 @@ set(GTASAMF_TEST_FAULT_ON_START "" CACHE STRING
     "Test only: fault during the embedded core's start (empty, throw or seh)")
 set_property(CACHE GTASAMF_TEST_FAULT_ON_START PROPERTY STRINGS "" throw seh)
 option(GTASAMF_TEST_EMPTY_REVISION "Test only: the embed glue declares an empty revision" OFF)
+# Symbols file loading (specs/003-asi-symbol-loading).
+option(GTASAMF_TEST_SYMBOL_PROBE "Test only: the PC core reads three known game data after loading symbols" OFF)
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
   set(_gtasamf_target_is_pc ON)
@@ -52,6 +54,10 @@ if(GTASAMF_BUILD_CORE OR GTASAMF_BUILD_HOST_TESTS OR GTASAMF_BUILD_EMBED)
 endif()
 if(GTASAMF_BUILD_PC)
   add_subdirectory(loader/pc)
+endif()
+# The PC core's Windows-only tests (symbols backend), where the PC core is built
+if(GTASAMF_BUILD_PC AND GTASAMF_BUILD_CORE AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+  add_subdirectory(tests/pc)
 endif()
 if(GTASAMF_BUILD_HOST_TESTS)
   add_subdirectory(tests/host)

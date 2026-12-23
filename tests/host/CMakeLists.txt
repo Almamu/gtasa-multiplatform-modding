@@ -22,6 +22,8 @@ add_executable(gtasamf_host_tests
   test_log_rotation.cpp
   test_sha256.cpp
   test_startup_decision.cpp
+  test_symbol_table.cpp
+  test_symbols_file.cpp
   test_target.cpp)
 target_link_libraries(gtasamf_host_tests PRIVATE gtasamf_core_common gtasamf_loader_common)
 target_include_directories(gtasamf_host_tests PRIVATE "${gtasamf_SOURCE_DIR}/third_party/doctest"
@@ -31,7 +33,8 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   target_compile_options(gtasamf_host_tests PRIVATE "-Wno-#warnings")
 endif()
 target_compile_definitions(gtasamf_host_tests PRIVATE
-  "GTASAMF_TEST_DATA_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/data\"")
+  "GTASAMF_TEST_DATA_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/data\""
+  "GTASAMF_SYMBOLS_FIXTURE=\"${CMAKE_CURRENT_SOURCE_DIR}/data/symbols/gta_sa.sample.symbols.txt\"")
 
 add_test(NAME host COMMAND gtasamf_host_tests)
 
