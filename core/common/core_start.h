@@ -11,12 +11,34 @@
 #include "common/startup_decision.h"
 #include "gtasamf/boundary.h"
 
+#if !defined(GTASAMF_EMBEDDED)
+#include <cstdint>
+#include <utility>
+
+#include "common/symbol_table.h"
+#endif
+
 namespace gtasamf {
 
 struct Identification {
     StartupDecision decision;
     std::string detected; // the BUILD_DETECTED message
 };
+
+#if !defined(GTASAMF_EMBEDDED)
+// What a backend's symbols step returns (specs/003-asi-symbol-loading research R7). The PC DLL
+// loads the game build's symbols file; the embedded core has no symbols step at all.
+struct SymbolsLoad {
+    bool applicable = false; // false: this backend has no symbols (nothing is logged)
+    SymbolTable table;
+    std::string path;          // UTF-8, as logged
+    std::uint32_t os_error = 0; // the system error, for reason=unreadable
+    std::uint32_t load_ms = 0;
+};
+
+// The SYMBOLS event's level and message for a load (contracts/log-format-delta.md).
+std::pair<LogLevel, std::string> format_symbols_line(const SymbolsLoad& load);
+#endif
 
 class PlatformServices {
 public:
@@ -25,6 +47,13 @@ public:
     virtual void write(LogLevel level, std::string_view event, std::string_view message) = 0;
     virtual void close_log() = 0;
     virtual Identification identify(const gtasamf_loader_info& info) = 0;
+#if !defined(GTASAMF_EMBEDDED)
+    // Called once, only when the build was identified as supported, before STARTUP_OUTCOME. A
+    // bad file is a result (SymbolsLoad), never an exception; an exception is a core fault.
+    virtual SymbolsLoad load_symbols(const Identification&) { return {}; }
+    // Called after a loaded SYMBOLS line (the test-only probe, research R9).
+    virtual void after_symbols(const SymbolTable&) {}
+#endif
 };
 
 class CoreSession {
@@ -43,12 +72,20 @@ public:
 
     CoreState state() const { return state_.state(); }
 
+#if !defined(GTASAMF_EMBEDDED)
+    // contracts/symbol-lookup.md: valid from the end of start() until stop() begins.
+    LookupResult lookup(std::string_view name) const { return symbols_.lookup(name); }
+#endif
+
 private:
     gtasamf_i32 fail_start(const std::string& reason);
 
     PlatformServices& services_;
     CoreStateMachine state_;
     bool shutdown_done_ = false;
+#if !defined(GTASAMF_EMBEDDED)
+    SymbolTable symbols_;
+#endif
 };
 
 // "<major>.<minor>" of the ABI this core implements.

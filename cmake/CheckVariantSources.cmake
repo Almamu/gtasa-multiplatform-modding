@@ -1,6 +1,7 @@
-# CTest guard (002 tasks T029, T054): the embedded core never contains exe hashing or the build
-# catalog (research R5), and the PC DLL never contains the declared-identity code, so no ASI can
-# reach a path that trusts a declaration (research R3, FR-009). Also checks that
+# CTest guard (002 tasks T029, T054; 003 T022): the embedded core never contains exe hashing, the
+# build catalog or the symbols code (002 research R5, 003 R8), and the PC DLL never contains the
+# declared-identity code, so no ASI can reach a path that trusts a declaration (002 research R3,
+# FR-009). Also checks that
 # identify_declared is only called from code compiled for the embedded core.
 # Usage: cmake -DROOT=<repo> -DVARIANTS=<build>/gtasamf_variant_sources.cmake -P CheckVariantSources.cmake
 
@@ -9,6 +10,10 @@ set(_errors "")
 foreach(_src IN LISTS EMBED_SOURCES)
   if(_src MATCHES "(exe_fingerprint|sha256|build_catalog|startup_decision_catalog|dllmain)")
     list(APPEND _errors "gtasamf_embed contains ${_src}")
+  endif()
+  # 003 research R8: the embedded core uses no game addresses, so no symbols code either
+  if(_src MATCHES "(symbols_file|symbol_table|symbols_win32|symbols_probe)")
+    list(APPEND _errors "gtasamf_embed contains ${_src} (symbols are the PC DLL's only)")
   endif()
 endforeach()
 foreach(_src IN LISTS DLL_SOURCES)

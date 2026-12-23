@@ -48,6 +48,12 @@
       "cacheVariables": { "GTASAMF_CORE_ABI_MAJOR_OVERRIDE": "2" }
     },
     {
+      "name": "pc-symbol-probe",
+      "displayName": "PC core that reads three known game data after loading symbols (003 quickstart S2)",
+      "inherits": "pc-release",
+      "cacheVariables": { "GTASAMF_TEST_SYMBOL_PROBE": "ON" }
+    },
+    {
       "name": "loader-vc7",
       "displayName": "PC loader only (VC7), no core, no clang-cl needed",
       "inherits": "base",
@@ -129,6 +135,7 @@
     { "name": "pc-release", "configurePreset": "pc-release" },
     { "name": "pc-debug", "configurePreset": "pc-debug" },
     { "name": "pc-abi-skew", "configurePreset": "pc-abi-skew" },
+    { "name": "pc-symbol-probe", "configurePreset": "pc-symbol-probe" },
     { "name": "loader-vc7", "configurePreset": "loader-vc7" },
     { "name": "loader-check", "configurePreset": "loader-check" },
     { "name": "embed-linux-x86_64", "configurePreset": "embed-linux-x86_64" },
