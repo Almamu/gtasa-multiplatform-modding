@@ -19,6 +19,10 @@ Check each session log against
 | 2026-12-14 | `002-sa-modern-embed` (uncommitted) | `4c4424661` + integration | linux-i386 | ✅ | ✅ | ✅ | ✅ | n/a | ✅ | ✅ | Xvfb, llvmpipe |
 | 2026-12-14 | `73313ac` | `a1fbe478d` (gtasamf-embed, sa_modern CI exe) | windows-x86 | ✅ | ✅ | harness | harness | ✅ | ✅ | ✅ | wine 11.0 (see below) |
 | 2026-12-14 | `73313ac` | `a1fbe478d` (gtasamf-embed, sa_modern CI exe) | windows-x64 | ✅ | ✅ | harness | harness | n/a | ✅ | ✅ | wine 11.0; no 64-bit ASI exists, so E5 can't arise |
+| 2026-12-23 | `d4e0e90` (gtasamf#4) | `5530df796` (`gtasamf-host-log`) | linux-x86_64 | ✅ | ✅ | harness | harness | n/a | ✅ | — | headless build (see below) |
+| 2026-12-23 | `d4e0e90` (gtasamf#4) | `5530df796` (`gtasamf-host-log`) | linux-i386 | ✅ | ✅ | harness | harness | n/a | ✅ | — | headless build (see below) |
+| 2026-12-23 | `d4e0e90` (gtasamf#4) | `5530df796` (sa_modern CI exe) | windows-x86 | 1 launch | — | harness | harness | — | — | — | wine 11.0 (see below) |
+| 2026-12-23 | `d4e0e90` (gtasamf#4) | `5530df796` (sa_modern CI exe) | windows-x64 | 1 launch | — | harness | harness | n/a | — | — | wine 11.0 (see below) |
 | — | | | linux-aarch64, macos-arm64, macos-x86_64 | | | | | | | | no hardware: built and harness-tested in CI only |
 
 E5 (a duplicate entrypoint) only applies to Windows, because ASI loaders exist only there. E8 (the
@@ -96,6 +100,35 @@ retail regression, 001's V1–V9 with this branch's DLL and ASI) passed on 2026-
   with MSVC and locally under wine: `refused_identity`, `fault`, and `fault_seh` (a real access
   violation, contained).
 
+### 2026-12-23 run details (gtasamf#4: the host's logger, the session log's writer thread)
+
+The change: the session log is written by a thread of its own between start and stop, and an
+embedding host may pass its own logger (ABI 1.2). sa_modern passes `PortLog`.
+
+- **Linux x86-64 and i386**: sa_modern's headless build (`GTASA_PORT_WINDOW=headless`,
+  `GTASA_HEADLESS_FRAMES=3000`), one `GTASA_USER_DIR` for the 10 launches of each target, scratch
+  `HOME`/`XDG_*`, `bwrap` without `/dev/input`.
+  - **E1**: 10 of 10 launches on each target logged `STARTUP_OUTCOME: ready` and `SHUTDOWN:
+    state=ready`, 7 lines each, and exited with 0. The 7 lines were also on stderr through
+    sa_modern's log (`gtasamf: <the line>`).
+  - **E2**: `session.prev.log` held the previous launch's session in 9 of 9 (by pid).
+  - **E6**: with `<user_dir>/gtasamf` read-only, no file was written and the game exited with 0;
+    the host's logger still got all 7 lines.
+  - `strace -f` (x86-64, 3 runs): the 7 writes to `session.log` are all on the main thread, in
+    start and stop, as before the change; no writer thread is started, since nothing logs between
+    them yet.
+- **Windows x86 and x64**: the MSVC exes from sa_modern's CI (`verify` run 51410232661) under
+  wine 11.0, a scratch prefix (its home folders made real), Xvfb, software GL. One launch each,
+  which ended 15 s in, at the first scripted key, without getting past the start-up window (so
+  not E1 in full): `ready`, then `SHUTDOWN: state=ready`, in
+  `<exe dir>\gtasamf\logs\session.log`; the same 7 lines on stderr through `PortLog`, identical
+  to the file's but for wine's CRLF.
+- **E3, E4**: by the harness (`refused_identity`, `fault`, and `fault_seh` on Windows) in CI on
+  every target, with the new `host_log`, `host_log_v1` and `host_log_no_file` cases.
+- **E8 (retail)**: not run in game. The ASI path's change is the two NULL `host_log` fields in
+  `gtasamf.asi` and the DLL's sink, which still writes at once in start and stop: CI builds the
+  DLL with MSVC x86 and the ASI with cl 13.00.
+
 ## sa_modern change size (SC-006)
 
 sa_modern branch `gtasamf-embed` at `45c6b09f0` (on `main` `b87f1886e`, submodule at `af93ee4`, this
@@ -122,3 +155,4 @@ The harness (`tests/embed/`) runs the whole embedded path on every target in CI 
 | 2026-12-14 | windows-x86 | clang-cl 21 + xwin, under wine | ready, rotation, restart, unknown_product, refused_identity, fault, fault_seh, duplicate_before, duplicate_after, mutex_held | ✅ 10/10 |
 | 2026-12-14 | windows-x64 | clang-cl 21 + xwin, under wine | the same | ✅ 10/10 |
 | 2026-12-14 | windows-x86 | the real VS.NET 2002 `gtasamf.asi` in place of the test DLL | duplicate_before, duplicate_after | ✅ the ASI stands aside, and the embedded session logs `DUPLICATE: entrypoint=asi` |
+| 2026-12-23 | linux-x86_64 | clang 21, also under TSan and ASan + UBSan | the 7 above, host_log, host_log_v1, host_log_no_file | ✅ 10/10 |
