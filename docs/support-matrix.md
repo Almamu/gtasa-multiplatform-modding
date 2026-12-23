@@ -12,11 +12,17 @@ procedure.
 
 ## Retail PC (ASI loader)
 
-| Platform | Build | sha256 | bootstrap |
-|----------|-------|--------|-----------|
-| PC (Win32 x86) | 1.0 US compact | `23343eaa…62419` | supported (verified 2026-12-01, V1–V10 under wine) |
+| Platform | Build | sha256 | bootstrap | symbols |
+|----------|-------|--------|-----------|---------|
+| PC (Win32 x86) | 1.0 US compact | `23343eaa…62419` | supported (verified 2026-12-01, V1–V10 under wine) | supported (verified 2026-12-23, S1–S7 on Windows 11 natively; S8 partial) |
 
-Verification: [verification/pc-bootstrap.md](verification/pc-bootstrap.md).
+The **symbols** column is spec 003: the core loads the game build's symbols file next to the exe
+(for 1.0 compact, [gtasa-windows-matching's](https://github.com/Almamu/gtasa-windows-matching/releases/download/symbols/gta_sa.symbols.txt)).
+It counts as supported only for symbols files whose build line records their source `revision`
+(constitution Principle III), as that download's does since gtasa-windows-matching#46.
+
+Verification: [verification/pc-bootstrap.md](verification/pc-bootstrap.md),
+[verification/pc-symbols.md](verification/pc-symbols.md).
 
 ## sa_modern (embedded)
 
@@ -31,6 +37,9 @@ Verification: [verification/pc-bootstrap.md](verification/pc-bootstrap.md).
 | macos-x86_64 | built, not verified | embed harness in CI (macos-15-intel) |
 
 Verification: [verification/sa-modern-embed.md](verification/sa-modern-embed.md) (E1–E8).
+
+Symbols (spec 003) don't apply to sa_modern: the game calls into the embedded core, which uses no
+game addresses (spec 002).
 
 ## Not supported yet
 

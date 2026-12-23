@@ -49,6 +49,10 @@ Since 002 (ABI 1.1), `SESSION_START` also carries `entrypoint=` and `target=`, `
 `source=`, and `DUPLICATE` carries `entrypoint=` and `action=`. See
 [002's additions](../../002-sa-modern-embed/contracts/log-format-delta.md).
 
+Since 003, a supported build on the ASI path also logs one `SYMBOLS` line (the game's symbols
+file, loaded or why not) between `BUILD_DETECTED` and `STARTUP_OUTCOME`. See
+[003's additions](../../003-asi-symbol-loading/contracts/log-format-delta.md).
+
 ```text
 2026-12-01T19:25:03.120 INFO  [loader] SESSION_START: loader=0.1.0 abi=1.0 entrypoint=asi target=pc-win32-x86 exe=C:\Games\GTASA\gta_sa.exe pid=4120
 2026-12-01T19:25:03.124 INFO  [loader] HANDSHAKE: loader_abi=1.0 core_abi=1.0 core=0.1.0 result=ok

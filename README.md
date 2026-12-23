@@ -63,6 +63,14 @@ your ASI loader scans (the game folder or `scripts\`).
 Each session is logged to `<game dir>\gtasamf\logs\session.log` (the previous one is kept as
 `session.prev.log`; if the game folder isn't writable, `%LOCALAPPDATA%\gtasamf\logs\`).
 
+**The game's symbols file** ([spec 003](specs/003-asi-symbol-loading/spec.md)): put the symbols file
+of your exe next to it, named after it (`gta_sa.exe` → `gta_sa.symbols.txt`). gtasamf doesn't ship
+one: it comes from the game's build. For retail 1.0 (compact), download the decomp's:
+<https://github.com/Almamu/gtasa-windows-matching/releases/download/symbols/gta_sa.symbols.txt>.
+The core uses it only if its first line names your exact exe (by SHA-256); without it, or with a
+wrong or damaged one, the framework still starts and the log's `SYMBOLS` line says why symbols are
+unavailable.
+
 ## Legal
 
 This repository contains no game files. The framework only works with your own, legally
