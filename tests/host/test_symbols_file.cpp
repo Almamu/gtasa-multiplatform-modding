@@ -88,7 +88,9 @@ TEST_CASE("tolerated: CRLF, BOM, leading empty lines, comments, case, widths, re
 
 TEST_CASE("build line: revision recorded, unknown fields ignored, relocatable")
 {
-    auto r = parse_symbols_file(std::string(kBuild) + ", revision abc-dirty, foo bar\n00401000 x\n");
+    // the parse result points into its input: keep the input alive while the result is used
+    const std::string text = std::string(kBuild) + ", revision abc-dirty, foo bar\n00401000 x\n";
+    auto r = parse_symbols_file(text);
     const SymbolsFile& f = ok(r);
     REQUIRE(f.build.revision.has_value());
     CHECK(*f.build.revision == "abc-dirty");
@@ -183,6 +185,7 @@ TEST_CASE("rejected: no symbols, and too large")
 
 TEST_CASE("non-ASCII bytes in names are kept as they are")
 {
-    auto r = parse_symbols_file(with_build("00401000 caf\xC3\xA9\n"));
+    const std::string text = with_build("00401000 caf\xC3\xA9\n");
+    auto r = parse_symbols_file(text);
     CHECK(ok(r).symbols[0].name == "caf\xC3\xA9");
 }
