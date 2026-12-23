@@ -25,6 +25,12 @@ public:
     virtual void write(LogLevel level, std::string_view event, std::string_view message) = 0;
     virtual void close_log() = 0;
     virtual Identification identify(const gtasamf_loader_info& info) = 0;
+    // The session log's mode (common/session_log.h): written at once during start() and stop(),
+    // queued for its writer thread in between. flush_log() writes what is queued before it
+    // returns (the core's fatal paths).
+    virtual void log_async() {}
+    virtual void log_sync() {}
+    virtual void flush_log() {}
 };
 
 class CoreSession {

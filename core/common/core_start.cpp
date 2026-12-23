@@ -63,6 +63,7 @@ void CoreSession::stop()
     if (shutdown_done_) return;
     shutdown_done_ = true;
     if (state_.state() == CoreState::Loaded) return; // never started: nothing was opened
+    services_.log_sync(); // the lines queued so far, then SHUTDOWN, written before stop returns
     services_.write(LogLevel::Info, "SHUTDOWN", std::string("state=") + to_string(state_.state()));
     state_.stop();
     services_.close_log();
@@ -72,6 +73,7 @@ void CoreSession::on_internal_fault(const std::string& what) noexcept
 {
     try {
         if (state_.state() == CoreState::Detecting) fail_start("internal fault " + what);
+        services_.flush_log();
     } catch (...) {
     }
 }
@@ -79,7 +81,9 @@ void CoreSession::on_internal_fault(const std::string& what) noexcept
 gtasamf_i32 CoreSession::start_guarded(const gtasamf_loader_info* info) noexcept
 {
     try {
-        return start(info);
+        gtasamf_i32 rc = start(info);
+        services_.log_async(); // start's lines are written; from now on, off the game's threads
+        return rc;
     } catch (const std::exception& e) {
         on_internal_fault(std::string("(exception: ") + e.what() + ")");
     } catch (...) {

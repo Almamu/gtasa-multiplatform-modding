@@ -13,6 +13,9 @@ typedef struct gtasamf_embed_host {
     const char* revision;      /* UTF-8, the host's source commit */
     const char* user_dir;      /* UTF-8, per-user data folder. Required on Linux/macOS,
                                   ignored on Windows (may be NULL) */
+    /* gtasamf 0.3 (gtasamf#4), read only when struct_size >= GTASAMF_EMBED_HOST_V2_SIZE: */
+    gtasamf_host_log_fn log;   /* optional: the host's logger, gets each session-log line */
+    void* log_user;            /* passed back to log */
 } gtasamf_embed_host;
 
 /* Starts the framework once per process. Returns GTASAMF_START_READY / _REFUSED / _FAILED.
@@ -26,7 +29,12 @@ void gtasamf_embed_stop(void);
 
 - **Calling convention and threads**: `__cdecl` on Windows. Call both functions from the thread
   that runs the game's entry function.
-- **Ownership**: the host's strings only need to live for the duration of the call.
+- **Ownership**: the host's strings only need to live for the duration of the call. `log` and
+  `log_user` must stay valid until `gtasamf_embed_stop` returns.
+- **The host's logger** (0.3): called with each line written to `session.log` (glue and core),
+  the same text without its CRLF, from start to the end of stop, on the thread that logs it. It
+  must be thread-safe, must not block and must not call into gtasamf. `session.log` is still
+  written. See [docs/embedding.md](../../../docs/embedding.md#the-hosts-logger).
 - **When to call**: `gtasamf_embed_start` is called before the game's own initialisation
   (`rsINITIALIZE`), and only when the process will run as a game, not in modes such as
   `--diagnose` (research R6).

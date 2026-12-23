@@ -19,21 +19,26 @@ class PosixServices final : public PlatformServices {
 public:
     void open_log(const gtasamf_loader_info& info) override
     {
-        sink_.open(info.struct_size >= GTASAMF_LOADER_INFO_V1_1_SIZE ? info.log_path_utf8
-                                                                     : nullptr);
+        log_.open(open_log_file(info.struct_size >= GTASAMF_LOADER_INFO_V1_1_SIZE
+                                    ? info.log_path_utf8
+                                    : nullptr),
+                  host_log_from(info));
     }
     void write(LogLevel level, std::string_view event, std::string_view message) override
     {
-        sink_.write(level, event, message);
+        log_.write(level, event, message);
     }
-    void close_log() override { sink_.close(); }
+    void close_log() override { log_.close(); }
+    void log_async() override { log_.go_async(); }
+    void log_sync() override { log_.go_sync(); }
+    void flush_log() override { log_.flush(); }
     Identification identify(const gtasamf_loader_info& info) override
     {
         return identify_declared(info);
     }
 
 private:
-    PosixLogSink sink_;
+    SessionLog log_{&local_time};
 };
 
 PosixServices g_services;

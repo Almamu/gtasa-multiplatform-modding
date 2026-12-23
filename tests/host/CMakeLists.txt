@@ -20,6 +20,7 @@ add_executable(gtasamf_host_tests
   test_declared_build.cpp
   test_log_line.cpp
   test_log_rotation.cpp
+  test_session_log.cpp
   test_sha256.cpp
   test_startup_decision.cpp
   test_target.cpp)

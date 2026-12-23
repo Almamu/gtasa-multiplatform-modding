@@ -115,7 +115,7 @@ std::string target()
 
 void expect_ready_session(const std::vector<std::string>& ev)
 {
-    expect_order(ev, {"SESSION_START: loader=", "HANDSHAKE: loader_abi=1.1 core_abi=1.1",
+    expect_order(ev, {"SESSION_START: loader=", "HANDSHAKE: loader_abi=1.2 core_abi=1.2",
                       "CORE_START: core=",
                       "BUILD_DETECTED: source=declared product=sa_modern version=v0.0.0-test "
                       "revision=0123abc target=" + target() + " class=supported",
@@ -186,7 +186,87 @@ int run_fault(const char* what)
     return 0;
 }
 
+// gtasamf#4: the host's logger gets every line of the session, as session.log has it.
+std::vector<std::string> g_host_lines;
+std::vector<int> g_host_levels;
+void* g_host_user = nullptr;
+
+void GTASAMF_CDECL host_log(void* user, gtasamf_i32 level, const char* line)
+{
+    g_host_user = user;
+    g_host_levels.push_back(level);
+    g_host_lines.push_back(line);
+}
+
+std::vector<std::string> raw_lines(const std::string& file)
+{
+    std::vector<std::string> out;
+    std::ifstream in(file, std::ios::binary);
+    std::string line;
+    while (std::getline(in, line)) {
+        check(!line.empty() && line.back() == '\r', "session.log lines end in CRLF");
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        out.push_back(line);
+    }
+    return out;
+}
+
+int run_host_log()
+{
+    int user = 0;
+    gtasamf_embed_host h = host();
+    h.log = &host_log;
+    h.log_user = &user;
+    check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "start returns ready");
+    gtasamf_embed_stop();
+    std::size_t n = g_host_lines.size();
+    gtasamf_embed_stop();
+    check(g_host_lines.size() == n, "nothing after stop");
+    auto file = raw_lines(g_log_dir + "/session.log");
+    check(!file.empty() && g_host_lines == file, "the host's logger got session.log's lines");
+    check(g_host_user == &user, "log_user is passed back");
+    check(g_host_levels.size() == n && n > 0 && g_host_levels[0] == GTASAMF_LOG_INFO,
+          "levels are passed");
+    expect_ready_session(session());
+    if (g_failures) {
+        dump(session());
+        for (auto& l : g_host_lines) std::printf("  host| %s\n", l.c_str());
+    }
+    return 0;
+}
+
+// A host built with the 0.2 header passes the smaller struct: no logger is read past it.
+int run_host_log_v1()
+{
+    gtasamf_embed_host h = host();
+    h.struct_size = GTASAMF_EMBED_HOST_V1_SIZE;
+    h.log = &host_log;
+    check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "start returns ready");
+    gtasamf_embed_stop();
+    check(g_host_lines.empty(), "a V1 host's logger field is never read");
+    expect_ready_session(session());
+    return 0;
+}
+
 #if !defined(_WIN32)
+int run_host_log_no_file()
+{
+    gtasamf_embed_host h = host();
+    h.user_dir = nullptr;
+    h.log = &host_log;
+    check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "start without user_dir is ready");
+    gtasamf_embed_stop();
+    check(!g_host_lines.empty(), "the host got the lines");
+    std::vector<std::string> ev;
+    for (auto& l : g_host_lines) {
+        auto b = l.find("] ");
+        ev.push_back(b == std::string::npos ? l : l.substr(b + 2));
+    }
+    expect_ready_session(ev);
+    check(count(ev, "SHUTDOWN: state=ready") == 1, "the host got SHUTDOWN");
+    return 0;
+}
+
 int run_no_user_dir()
 {
     gtasamf_embed_host h = host();
@@ -280,8 +360,11 @@ int main(int argc, char** argv)
     else if (c == "unknown_product") run_refused("other", "unknown product 'other'");
     else if (c == "refused_identity") run_refused("sa_modern", "incomplete identity: missing revision");
     else if (c == "fault") run_fault("(exception: test fault)");
+    else if (c == "host_log") run_host_log();
+    else if (c == "host_log_v1") run_host_log_v1();
 #if !defined(_WIN32)
     else if (c == "no_user_dir") run_no_user_dir();
+    else if (c == "host_log_no_file") run_host_log_no_file();
 #else
     else if (c == "fault_seh") run_fault("(seh 0x");
     else if (c == "duplicate_before") run_duplicate(true);
