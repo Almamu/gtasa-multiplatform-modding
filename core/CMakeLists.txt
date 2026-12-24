@@ -48,8 +48,7 @@ set(GTASAMF_MINHOOK_SOURCES
 set(GTASAMF_CORE_UI
   common/ui/ui.cpp
   common/ui/ui_renderer.cpp
-  common/ui/ui_input.cpp
-  common/ui/ui_mockup_mods.cpp)
+  common/ui/ui_input.cpp)
 set(GTASAMF_CORE_UI_PC
   platform/windows/pc_ui.cpp
   platform/windows/ui_guard_win32.cpp)
@@ -60,6 +59,7 @@ set(GTASAMF_CORE_MODS
   common/mods/manifest.cpp
   common/mods/storage.cpp
   common/mods/mods_session.cpp
+  common/ui/ui_mods_window.cpp
   common/mods/handles.cpp
   common/mods/mod_manager.cpp
   common/mods/host_api.cpp

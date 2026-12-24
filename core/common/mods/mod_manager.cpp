@@ -355,6 +355,7 @@ void ModManager::on_fault(ModRecord& m, const char* in, const std::string& what)
     unload(m, false);
     m.state = ModState::Failed;
     m.failure = what;
+    log_(LogLevel::Info, "MOD_DISABLED", "id=" + m.id + " by=fault"); // for this session only
 }
 
 void ModManager::release_handles(OwnerId owner)
@@ -454,6 +455,50 @@ void ModManager::stop()
         backend_.apply_gang_policy(policy_);
     }
     runtime_.reset();
+}
+
+// --- enable and disable (research R12) ---
+
+void ModManager::save_enabled_states()
+{
+    auto states = load_enabled(config_.paths.enabled_file()); // keep the entries of absent mods
+    for (auto& m : mods_)
+        if (m->state != ModState::Failed || m->faults > 0) states[m->id] = m->enabled;
+    save_enabled(config_.paths.enabled_file(), states);
+}
+
+bool ModManager::set_enabled(std::string_view id, bool on, std::string* why)
+{
+    auto no = [&](const char* reason) {
+        if (why) *why = reason;
+        return false;
+    };
+    if (!runtime_) return no("mods are unavailable");
+    ModRecord* m = find(id);
+    if (!m) return no("no such mod");
+    const bool check_failed = m->state == ModState::Failed && m->faults == 0;
+    if (check_failed) return no("the mod failed its checks");
+    if (on) {
+        if (m->state == ModState::Running) return no("already on");
+        m->enabled = true;
+        m->state = ModState::Checked;
+        m->failure.clear();
+        save_enabled_states();
+        log_(LogLevel::Info, "MOD_ENABLED", "id=" + m->id + " by=player");
+        load(*m);
+        if (m->state == ModState::Running && game_running_) {
+            m->game_started = true;
+            call(*m, Event::GameStart, {Value::from_i32(1)}, PhaseGame);
+        }
+        return true;
+    }
+    if (!m->enabled && m->state == ModState::Disabled) return no("already off");
+    if (m->state == ModState::Running) unload(*m, true);
+    m->enabled = false;
+    m->state = ModState::Disabled;
+    save_enabled_states();
+    log_(LogLevel::Info, "MOD_DISABLED", "id=" + m->id + " by=player");
+    return true;
 }
 
 // --- the gang-war policy ---

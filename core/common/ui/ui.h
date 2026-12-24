@@ -18,7 +18,6 @@
 
 namespace gtasamf::ui {
 
-class MockupMods;
 
 // What the notice and the UI show about this session.
 struct UiInfo {
@@ -141,8 +140,14 @@ private:
     int next_panel_ = 1;
     UiStats stats_;
     std::string label_;
-    std::unique_ptr<MockupMods> mockup_;
     bool stats_logged_ = false;
 };
+
+// 006: the Mods window (core/common/ui/ui_mods_window.cpp). The UI registers it as its first panel
+// (owner core/mods); what it draws is set by the mods session when it starts, so the UI itself never
+// depends on the mods code. Until then, or without mods, the window says they're unavailable.
+inline constexpr const char* kModsWindowTitle = "Mods";
+using ModsWindowDraw = void (*)(const UiInfo& info, const std::string& label, UiRect area);
+void set_mods_window(ModsWindowDraw draw);
 
 } // namespace gtasamf::ui

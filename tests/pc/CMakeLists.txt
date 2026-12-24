@@ -27,7 +27,6 @@ add_executable(hooks_win32_test
   "${gtasamf_SOURCE_DIR}/core/common/ui/ui.cpp"
   "${gtasamf_SOURCE_DIR}/core/common/ui/ui_renderer.cpp"
   "${gtasamf_SOURCE_DIR}/core/common/ui/ui_input.cpp"
-  "${gtasamf_SOURCE_DIR}/core/common/ui/ui_mockup_mods.cpp"
   "${gtasamf_SOURCE_DIR}/core/platform/windows/ui_guard_win32.cpp"
   "${gtasamf_SOURCE_DIR}/core/platform/windows/hook_patch_win32.cpp"
   "${gtasamf_SOURCE_DIR}/core/platform/windows/hook_dispatch.cpp")

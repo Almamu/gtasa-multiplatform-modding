@@ -1,5 +1,5 @@
 // 005 T012, T017, T021: the UI (core/common/ui/ui): the notice, opening and closing, input
-// swallowing, the mockup Mods window, panels and their containment. A small fake RenderWare that
+// swallowing, the Mods window, panels and their containment. A small fake RenderWare that
 // counts draws; pads as byte blobs in the decomp's layout.
 #include "doctest.h"
 
@@ -9,7 +9,6 @@
 #include <vector>
 
 #include "common/ui/ui.h"
-#include "common/ui/ui_mockup_mods.h"
 #include "imgui.h"
 #include "imgui_internal.h"
 
@@ -187,7 +186,7 @@ TEST_CASE("unavailable: an incomplete RW table logs why, and every call is a no-
     CHECK(f.draws == 0);
 }
 
-// ---- T017: opening, closing, swallowing, the mockup -------------------------------------------
+// ---- T017: opening, closing, swallowing, the Mods window -------------------------------------------
 
 TEST_CASE("F10 opens and closes the UI from the menu; input is swallowed while open")
 {
@@ -240,26 +239,13 @@ TEST_CASE("the menu going away closes the UI")
     CHECK(s.logged("UI_CLOSE: by=menu-closed"));
 }
 
-TEST_CASE("mockup Mods window: made-up mods, toggles that only change the window")
+TEST_CASE("Mods window: drawn while open; without a mods session it says mods are unavailable")
 {
-    MockupMods m;
-    REQUIRE(m.mods().size() >= 3);
-    for (const MockMod& mod : m.mods()) {
-        CHECK_FALSE(mod.name.empty());
-        CHECK_FALSE(mod.author.empty());
-        CHECK_FALSE(mod.version.empty());
-        CHECK_FALSE(mod.description.empty());
-    }
-    const bool before = m.mods()[1].enabled;
-    m.toggle(1);
-    CHECK(m.mods()[1].enabled != before);
-    CHECK(std::string(MockupMods::kPreviewNote).find("Preview") == 0);
-
     Session s;
     s.frame(true);
     s.press_f10();
     s.frame(true);
-    CHECK(ImGui::FindWindowByName(MockupMods::kTitle) != nullptr); // drawn while open
+    CHECK(ImGui::FindWindowByName(kModsWindowTitle) != nullptr); // drawn while open
 }
 
 // ---- T021: panels ------------------------------------------------------------------------------
@@ -348,7 +334,7 @@ TEST_CASE("menu area: a 4:3 menu in the middle of a 16:9 screen keeps the notice
     const ImGuiWindow* list = ImGui::FindWindowByName("gtasamf");
     REQUIRE(list != nullptr);
     CHECK(list->Pos.x >= 320);
-    const ImGuiWindow* mods = ImGui::FindWindowByName(MockupMods::kTitle);
+    const ImGuiWindow* mods = ImGui::FindWindowByName(kModsWindowTitle);
     REQUIRE(mods != nullptr);
     CHECK(mods->Pos.x >= 320 + 320);
 }

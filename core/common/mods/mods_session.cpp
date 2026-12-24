@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <chrono>
 
+#include "common/ui/ui_mods_window.h"
+
 namespace gtasamf::mods::session {
 
 namespace {
@@ -33,6 +35,7 @@ void start(const StoragePaths& paths, bool dev_mode, GameBackend* backend, ModLo
     cfg.paths = paths;
     cfg.dev_mode = dev_mode;
     if (!s.manager->start(cfg)) s.manager.reset(); // MODS state=unavailable was logged
+    ui::set_mods_window(&ui::draw_session_mods_window); // the Mods window shows this session
 }
 
 void stop()

@@ -4,11 +4,28 @@
 #include <cstdio>
 #include <exception>
 
-#include "common/ui/ui_mockup_mods.h"
 #include "imgui.h"
 #include "imgui_internal.h"
 
 namespace gtasamf::ui {
+
+namespace {
+
+ModsWindowDraw g_mods_window = nullptr;
+
+// The Mods window: the mods session's, or a note that there are no mods in this session.
+void draw_mods_window(const UiInfo& info, const std::string& label, UiRect area)
+{
+    if (g_mods_window) return g_mods_window(info, label, area);
+    ImGui::SetNextWindowPos(ImVec2(area.x + 320, area.y + 20), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(620, 120), ImGuiCond_FirstUseEver);
+    if (ImGui::Begin(kModsWindowTitle)) ImGui::TextWrapped("Mods are unavailable in this session.");
+    ImGui::End();
+}
+
+} // namespace
+
+void set_mods_window(ModsWindowDraw draw) { g_mods_window = draw; }
 
 std::string notice_label(const UiInfo& info)
 {
@@ -103,9 +120,7 @@ bool Ui::init(const UiRwApi& rw, const PadLayout& pads, const UiInfo& info, Log 
     ImGui::StyleColorsDark();
     if (previous) ImGui::SetCurrentContext(previous);
 
-    mockup_ = std::make_unique<MockupMods>();
-    register_panel("core/mockup", MockupMods::kTitle, [this] { const UiRect a = menu_area();
-        mockup_->draw(info_, label_, a.x, a.y); });
+    register_panel("core/mods", kModsWindowTitle, [this] { draw_mods_window(info_, label_, menu_area()); });
 
     available_ = true;
     last_us_ = clock_ ? clock_() : 0;
@@ -137,7 +152,6 @@ void Ui::shutdown(bool release_rw)
     available_ = false;
     open_ = false;
     panels_.clear();
-    mockup_.reset();
 }
 
 UiRect Ui::menu_area() const

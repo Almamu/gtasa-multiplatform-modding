@@ -114,3 +114,16 @@ TEST_CASE("devmode: a script error faults the mod with Lua's message")
           std::string::npos);
     CHECK(f.manager.find("dev-lua")->state == ModState::Failed);
 }
+
+#include "common/ui/ui_mods_window.h"
+
+TEST_CASE("devmode: the Mods window marks loose scripts")
+{
+    ModsFixture f;
+    loose_mod(f.root / "mods", "x");
+    REQUIRE(f.start(true));
+    auto rows = gtasamf::ui::mods_rows(f.manager);
+    REQUIRE(rows.size() == 1);
+    CHECK(rows[0].loose);
+    CHECK(rows[0].state == "running");
+}

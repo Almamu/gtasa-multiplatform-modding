@@ -124,6 +124,11 @@ public:
     void frame(float dt_seconds);
     // The game shut down or restarted: on_game_end to every mod that got on_game_start.
     void game_end();
+    // The player turns a mod on or off (research R12), at once: off sends on_unloading and removes
+    // everything the mod made; on loads it (on_loaded, and on_game_start(1) during a game). Saved
+    // in gtasamf/mods.ini. A mod that faulted is off until turned on again; one whose checks failed
+    // can't be turned on. Returns false, with the reason, when nothing changed.
+    bool set_enabled(std::string_view id, bool on, std::string* why = nullptr);
     // A debug-menu action of a mod (the UI).
     void debug_action(OwnerId owner, std::int32_t id);
 
@@ -160,6 +165,7 @@ private:
     void load(ModRecord& m);
     void unload(ModRecord& m, bool call_unloading);
     void release_handles(OwnerId owner);
+    void save_enabled_states();
     // Calls an event export if the mod has it. False when the mod faulted (and is now failed).
     bool call(ModRecord& m, Event e, const std::vector<Value>& args, Phase phase);
     void on_fault(ModRecord& m, const char* in, const std::string& what);

@@ -233,15 +233,15 @@ are remembered.
 **Independent Test**: disable a running mod in play: it stops and its additions disappear; re-enable:
 it loads with `started_mid_game=1`; after a restart the state is kept (quickstart W4, M3).
 
-- [ ] T032 [P] [US2] Write `tests/host/test_mods_toggle.cpp`:
+- [X] T032 [P] [US2] Write `tests/host/test_mods_toggle.cpp`:
   - disable during a game: `on_unloading`, then teardown with its blips, page, debug entries,
     textures, gang policies and handles all gone;
   - enable during a game: `on_loaded` and `on_game_start(1)`;
   - `MOD_ENABLED`/`MOD_DISABLED by=player`;
   - `mods.ini` updated; a new mod is enabled by default (FR-009).
-- [ ] T033 [US2] Implement enable and disable in `core/common/mods/mod_manager.cpp` (research R12):
+- [X] T033 [US2] Implement enable and disable in `core/common/mods/mod_manager.cpp` (research R12):
   immediate, persisted through `storage`; a fault-disabled mod stays off until re-enabled.
-- [ ] T034 [US2] Implement `core/common/ui/ui_mods_window.{h,cpp}` and remove
+- [X] T034 [US2] Implement `core/common/ui/ui_mods_window.{h,cpp}` and remove
   `core/common/ui/ui_mockup_mods.*`:
   - the list of every mod: name, author, version, description, kind or language, state (running,
     disabled, or failed with its reason);
