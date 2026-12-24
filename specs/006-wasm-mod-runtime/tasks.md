@@ -368,8 +368,10 @@ Collectibles on Radar (Lua) and Achievements.SA (JavaScript) behave like the ori
     VS project).
   Merged as sa_modern #5885 (c105f07c5), the submodule at 9bc7377 on this branch: it moves to main's
   commit when 006 merges.
-- [ ] T050 [P] [US4] Port ExGangWars in C++ in `mods/exgangwars/`: wars with every gang through the
+- [X] T050 [P] [US4] Port ExGangWars in C++ in `mods/exgangwars/`: wars with every gang through the
   policy, defensive wars anywhere, density-blended colours. `mod.ini` credits Silent (MIT).
+  Its settings are ExGangWars.ini's `[GangN] CanFightWith` as `GangN.CanFightWith`. TurfColour and
+  AttackBlip aren't ported: v1 has no per-gang colour or blip. `tests/host/test_mods_ports.cpp`.
 - [ ] T051 [P] [US4] Port Collectibles on Radar in Lua in `mods/collectibles-on-radar/`: blips for
   uncollected tags, snapshots, horseshoes, oysters and unique jumps nearby; the nearest of each kind
   always visible; collected ones removed; settings mirroring the original `.ini`. Credits kong78
