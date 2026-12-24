@@ -212,12 +212,12 @@ the menu while open.
   the glue passes `rw` through to the core at start, and the two per-frame functions are implemented
   in the embedded core itself (`core/common/ui/ui_embed.cpp`, compiled only into `gtasamf_embed`),
   not through the glue or the loader↔core boundary (that ABI is unchanged); document them in `docs/embedding.md` with the retail equivalents (Principle VIII).
-- [ ] T027 [US1] In sa_modern (branch `gtasamf-ui`): fill `gtasamf_embed_host.rw` in its existing
+- [X] T027 [US1] In sa_modern (branch `gtasamf-ui`): fill `gtasamf_embed_host.rw` in its existing
   `gtasamf_embed_start` call (from its RW: raster functions, `RwRenderStateSet`,
   `RwIm2DRenderIndexedPrimitive`, the target's `RwIm2DVertex` writer), `gtasamf_embed_after_update_pads` right after `CPad::UpdatePads()` returns
   (copy Old over New when it returns 1), and `gtasamf_embed_after_draw_menu` right after
   `DrawFrontEnd()` returns inside `drawMenu()`; bump the `thirdparty/gtasamf` submodule. (sa_modern PR, separate.)
-- [ ] T028 [US2] Run quickstart M1–M3 on sa_modern: Linux x86-64 and i386 under Xvfb (GL ES 2,
+- [X] T028 [US2] Run quickstart M1–M3 on sa_modern: Linux x86-64 and i386 under Xvfb (GL ES 2,
   Vulkan) and Windows x86/x64 on the laptop (D3D9, OpenGL, Vulkan); record them in
   `docs/verification/sa-modern-ui.md`; M4 (macOS, Linux aarch64) through sa_modern's CI only.
 
