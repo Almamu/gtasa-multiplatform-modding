@@ -48,7 +48,7 @@ returning strings.
 | script (`CAP_SCRIPT_VARS`) | `gtasamf_script_global_i32(i32 index, ptr out)`, `_f32` | G | main script's globals by index |
 | stats (`CAP_STATS`) | `gtasamf_stat_get(i32 id, ptr out_f32)` | G | the game's stat ids |
 | gangs (`CAP_GANGS`) | `gtasamf_zone_count(ptr out)` | G | territory zones |
-| | `gtasamf_zone_info(i32 zone, ptr out_zone_info)` | G | centre, gang densities[10], owner |
+| | `gtasamf_zone_get(i32 zone, ptr out_zone_info)` | G | centre, gang densities[10], owner |
 | | `gtasamf_gangs_set_fightable(i32 gang, i32 on)` | L M G | policy (data-model.md) |
 | | `gtasamf_gangs_set_defensive_wars_anywhere(i32 on)` | L M G | policy |
 | | `gtasamf_gangs_set_zone_colour_mode(i32 mode)` | L M G | `OWNER`, `DENSITY_BLEND` |

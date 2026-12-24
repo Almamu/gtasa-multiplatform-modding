@@ -6,6 +6,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -450,6 +451,58 @@ int run_ui_none()
     return 0;
 }
 
+// 006 T030: the mods' lifecycle through the embed calls (contracts/embed-game.md "Lifecycle"): the
+// test and conformance mods in the mods folder, a game of 5 frames, its end, and the stop. Without a
+// game table every capability is unavailable, so the conformance mods check plausibility only.
+int run_mods()
+{
+    namespace fs = std::filesystem;
+#if defined(_WIN32)
+    const fs::path mods = fs::path(exe_dir()) / "mods";
+#else
+    const fs::path mods = fs::path(g_user_dir) / "mods";
+#endif
+    const char* ids[] = {"conformance-c", "conformance-cpp", "conformance-js", "conformance-lua", "conformance-rust",
+                         "test-lifecycle"};
+    std::error_code ec;
+    fs::remove_all(mods, ec);
+    fs::create_directories(mods);
+    for (const char* id : ids) fs::copy(fs::path(GTASAMF_TEST_MODS_DIR) / id, mods / id, fs::copy_options::recursive);
+
+    gtasamf_embed_frame(); // before start: no-ops
+    gtasamf_embed_game_end();
+    gtasamf_embed_host h = host();
+    check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "start returns ready");
+    for (int i = 0; i < 5; ++i) gtasamf_embed_frame();
+    gtasamf_embed_game_end();
+    gtasamf_embed_game_end(); // once only
+    gtasamf_embed_stop();
+    gtasamf_embed_frame(); // after stop: a no-op
+
+    auto ev = session();
+    expect_ready_session(ev);
+    expect_order(ev, {"MODS: state=available runtime=wamr-2.4.6 api=1.0 languages=c,cpp,rust,lua-5.5.1,"
+                      "quickjs-ng-0.19.0 dev_mode=off folder=",
+                      "MOD_CAPABILITY: player=unavailable", "MOD_FOUND: id=conformance-c ", "MOD_LOADED: id=conformance-c ",
+                      "STARTUP_OUTCOME: ready", "MOD_LOG: id=test-lifecycle on_game_start mid_game=0 running=1",
+                      "MOD_LOG: id=test-lifecycle on_game_end frames=5", "MOD_UNLOADED: id=conformance-c",
+                      "MOD_STATS: id=conformance-c frames=5 ", "SHUTDOWN: state=ready"});
+    check(has(ev, "MODS: state=available") && count(ev, "MOD_FOUND:") == 6, "six mods found");
+    check(count(ev, "MOD_LOADED:") == 6, "six mods loaded");
+    check(count(ev, "MOD_FAULT:") == 0, "no faults");
+    check(count(ev, "MOD_LOG: id=test-lifecycle on_game_end") == 1, "one game end");
+    for (const char* id : ids) {
+        if (std::string(id) == "test-lifecycle") continue;
+        check(has(ev, "MOD_LOG: id=" + std::string(id) + " DONE " + id + " pass="), std::string(id) + " finished");
+        for (auto& e : ev)
+            if (e.rfind("MOD_LOG: id=" + std::string(id) + " DONE", 0) == 0)
+                check(e.find(" fail=0") != std::string::npos, e);
+        check(count(ev, "MOD_LOG: id=" + std::string(id) + " FAIL") == 0, std::string(id) + " has no failures");
+    }
+    if (g_failures) dump(ev);
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -477,6 +530,7 @@ int main(int argc, char** argv)
     else if (c == "host_log_v1") run_host_log_v1();
     else if (c == "ui") run_ui();
     else if (c == "ui_none") run_ui_none();
+    else if (c == "mods") run_mods();
 #if !defined(_WIN32)
     else if (c == "no_user_dir") run_no_user_dir();
     else if (c == "host_log_no_file") run_host_log_no_file();

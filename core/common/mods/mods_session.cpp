@@ -1,0 +1,76 @@
+#include "common/mods/mods_session.h"
+
+#include <algorithm>
+#include <chrono>
+
+namespace gtasamf::mods::session {
+
+namespace {
+
+struct State {
+    LifecycleBackend lifecycle;
+    GameBackend* backend = nullptr;
+    std::unique_ptr<ModManager> manager;
+    std::chrono::steady_clock::time_point last_frame{};
+    bool have_last = false;
+};
+
+State& state()
+{
+    static State s;
+    return s;
+}
+
+} // namespace
+
+void start(const StoragePaths& paths, bool dev_mode, GameBackend* backend, ModLogSink log)
+{
+    State& s = state();
+    if (s.manager) return;
+    s.backend = backend ? backend : &s.lifecycle;
+    s.manager = std::make_unique<ModManager>(*s.backend, std::move(log));
+    ModManagerConfig cfg;
+    cfg.paths = paths;
+    cfg.dev_mode = dev_mode;
+    if (!s.manager->start(cfg)) s.manager.reset(); // MODS state=unavailable was logged
+}
+
+void stop()
+{
+    State& s = state();
+    if (!s.manager) return;
+    s.manager->stop();
+    s.manager.reset();
+    s.lifecycle = LifecycleBackend{};
+    s.have_last = false;
+}
+
+void frame()
+{
+    State& s = state();
+    if (!s.manager) return;
+    auto now = std::chrono::steady_clock::now();
+    float dt = s.have_last ? std::chrono::duration<float>(now - s.last_frame).count() : 0.0f;
+    dt = std::clamp(dt, 0.0f, 0.25f); // a stall (loading, a breakpoint) isn't one huge step
+    s.last_frame = now;
+    s.have_last = true;
+    if (s.backend == &s.lifecycle) {
+        s.lifecycle.running = true;
+        ++s.lifecycle.frames;
+        s.lifecycle.time_ms += static_cast<std::int64_t>(dt * 1000.0f);
+    }
+    s.manager->frame(dt);
+}
+
+void game_end()
+{
+    State& s = state();
+    if (!s.manager) return;
+    if (s.backend == &s.lifecycle) s.lifecycle.running = false;
+    s.have_last = false;
+    s.manager->game_end();
+}
+
+ModManager* manager() { return state().manager.get(); }
+
+} // namespace gtasamf::mods::session

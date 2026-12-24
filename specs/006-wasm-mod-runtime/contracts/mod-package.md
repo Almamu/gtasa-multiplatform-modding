@@ -25,7 +25,7 @@ description = Shows tags, snapshots, horseshoes, oysters and unique stunt jumps 
 homepage = https://github.com/kong78/collectibles-on-radar-gta-sa
 ```
 
-UTF-8; unknown keys are ignored; lines up to 1 KiB.
+UTF-8; unknown keys are ignored; lines up to 2 KiB (a 1024-character description fits on one).
 
 ## The version section
 
@@ -41,8 +41,10 @@ rejected (`no gtasamf.api section: not built against the gtasamf header`).
 
 ## Feature set
 
-wasm32. MVP plus mutable-globals, sign-extension, bulk-memory, non-trapping float-to-int and
-multi-value. Not supported: threads, SIMD, exceptions, GC, memory64, tail calls, WASI. Imports only
+wasm32. MVP plus mutable-globals, sign-extension, bulk-memory, non-trapping float-to-int,
+multi-value and reference types (Rust always links a `compiler_builtins` built with reference types,
+and clang ≥ 19 enables them by default; LLVM's sub-features `bulk-memory-opt` and
+`call-indirect-overlong` come with them). Not supported: threads, SIMD, exceptions, GC, memory64, tail calls, WASI. Imports only
 from module `gtasamf`. (gtasamf's own language runtimes also use legacy exception handling and an
 internal WASI subset, research R14; compiled mods can't.)
 

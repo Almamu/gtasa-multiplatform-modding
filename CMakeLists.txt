@@ -49,6 +49,7 @@ endif()
 option(GTASAMF_BUILD_PC "Build the PC loader (VC7) and, when targeting Windows, the PC core"
        ${_gtasamf_target_is_pc})
 option(GTASAMF_BUILD_CORE "Build the core" ON)
+option(GTASAMF_BUILD_SDK "Build the mod SDK's host tools (gtasamf-pack)" OFF)
 if(_gtasamf_target_is_pc)
   option(GTASAMF_BUILD_HOST_TESTS "Build the host unit tests" OFF)
 else()
@@ -76,6 +77,10 @@ endif()
 # The PC core's Windows-only tests (symbols backend), where the PC core is built
 if(GTASAMF_BUILD_PC AND GTASAMF_BUILD_CORE AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
   add_subdirectory(tests/pc)
+endif()
+# The mod SDK's host tool (006): built with the host tests, and on its own with -DGTASAMF_BUILD_SDK=ON
+if(GTASAMF_BUILD_HOST_TESTS OR GTASAMF_BUILD_SDK)
+  add_subdirectory(sdk/pack)
 endif()
 if(GTASAMF_BUILD_HOST_TESTS)
   add_subdirectory(tests/host)

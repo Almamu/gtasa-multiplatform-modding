@@ -61,8 +61,9 @@ it), so it always comes after the game's initialisation. On retail 004's game-in
 `CGame::Initialise`, which is too early. The game calls:
 
 ```c
-/* At the start of CGame::Process(), each frame while a game runs; dt in seconds. */
-void GTASAMF_CDECL gtasamf_embed_frame(float dt);
+/* At the start of CGame::Process(), each frame while a game runs. The core measures dt itself,
+ * as on retail, so both builds hand mods the same frame times. */
+void GTASAMF_CDECL gtasamf_embed_frame(void);
 /* At the start of CGame::Shutdown() and CGame::ShutDownForRestart(). */
 void GTASAMF_CDECL gtasamf_embed_game_end(void);
 ```

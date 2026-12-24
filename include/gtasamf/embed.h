@@ -88,6 +88,16 @@ void GTASAMF_CDECL gtasamf_embed_after_draw_menu(gtasamf_i32 menu_active, gtasam
  * screen. The notice, the UI's windows and its cursor stay inside it. Since gtasamf 0.3 (spec 005). */
 void GTASAMF_CDECL gtasamf_embed_menu_area(gtasamf_i32 x, gtasamf_i32 y, gtasamf_i32 w, gtasamf_i32 h);
 
+/* Spec 006, the mods' lifecycle (the same points retail hooks, contracts/embed-game.md). Main thread
+ * only; no-ops before start, after stop, and when mods are unavailable. Since gtasamf 0.4. */
+
+/* At the start of CGame::Process(), each frame while a game runs. The first frame of a game (none
+ * running before it) sends the mods on_game_start. */
+void GTASAMF_CDECL gtasamf_embed_frame(void);
+
+/* At the start of CGame::Shutdown() and CGame::ShutDownForRestart(): the mods get on_game_end. */
+void GTASAMF_CDECL gtasamf_embed_game_end(void);
+
 #if defined(_WIN32)
 /* Exported from the host executable. An ASI loader (ABI >= 1.1) that finds it calls it and stands
  * aside: the embedded session records the DUPLICATE. Safe under the Windows loader lock. */

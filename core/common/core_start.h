@@ -3,11 +3,13 @@
 // the PC DLL, the host's declaration for the embedded core) and the outermost fault guard.
 #pragma once
 
+#include <optional>
 #include <string>
 #include <string_view>
 
 #include "common/core_state.h"
 #include "common/log_format.h"
+#include "common/mods/storage.h"
 #include "common/startup_decision.h"
 #include "gtasamf/boundary.h"
 
@@ -65,6 +67,9 @@ public:
     // The session log's mode (common/session_log.h): written at once during start() and stop(),
     // queued for its writer thread in between. flush_log() writes what is queued before it
     // returns (the core's fatal paths).
+    // 006: where mods and gtasamf's state live (contracts/mod-package.md), or nullopt when this
+    // backend has no mods (nothing is logged). Called once, when the build is supported.
+    virtual std::optional<mods::StoragePaths> mod_paths(const gtasamf_loader_info&) { return std::nullopt; }
     virtual void log_async() {}
     virtual void log_sync() {}
     virtual void flush_log() {}

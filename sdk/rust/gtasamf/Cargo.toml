@@ -1,0 +1,17 @@
+[package]
+name = "gtasamf"
+version = "1.0.0"
+edition = "2021"
+description = "gtasamf's host interface 1.0 for Rust mods (WebAssembly, no_std + alloc)"
+license = "MIT"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[features]
+default = ["allocator", "panic-handler"]
+# The crate's global allocator (and the gtasamf_alloc export the host interface asks for).
+allocator = []
+# A panic handler that logs the panic and traps (the mod then faults and is disabled).
+panic-handler = []

@@ -1,0 +1,28 @@
+# Language runtimes
+
+The interpreters for script mods (spec 006, research R13–R16; constitution I and VII v2.4.0): each
+is built to one WebAssembly module with wasi-sdk, with gtasamf's generated binding and a loader.
+The built modules are committed and embedded in the core, so builds without wasi-sdk (MSVC on the
+laptop) don't need it; CI rebuilds them and checks the sha256 below.
+
+| Runtime | Upstream | Version | Source sha256 | Licence |
+|---|---|---|---|---|
+| Lua | <https://www.lua.org/ftp/lua-5.5.1.tar.gz> | 5.5.1 | `1c4b4068d67061f2a2231ad2b5422e77acea1487ea9890f6320af614f4373dce` | MIT (`lua-5.5.1/src/lua.h`) |
+| JavaScript | quickjs-ng, tag `v0.19.0` (commit `1be9d97be830a174ac53ff64fa3d819d264c62df`), <https://github.com/quickjs-ng/quickjs/archive/refs/tags/v0.19.0.tar.gz> | 0.19.0 | `99e20b45dc75293abad3a795957de1a5302e16bdbc707c93550aaf20c9891baf` | MIT (`quickjs-ng-0.19.0/LICENSE`) |
+
+Both are **unmodified**. Kept: Lua's `src/` (the interpreter `lua.c` and compiler `luac.c` aren't
+built) and `README`; quickjs-ng's engine sources (`quickjs.c`, `libregexp`, `libunicode`, `dtoa`,
+`cutils.h`, `list.h`, the built-in headers) and `LICENSE`, without its `quickjs-libc`, tools and
+tests.
+
+## Built modules
+
+| File | Built with | sha256 |
+|---|---|---|
+| `lua/lua.wasm` | Lua 5.5.1 + `lua/gtasamf_lua*.{c,h}`, clang 21.1.8 + wasi-libc 32 (nixpkgs `c555305170f8bdcc9d420912c04cdf3d6d61d08c`, `pkgsCross.wasi32`) | `66b99e4fd0b55a92a85cfa8d6f4394fb85e223bf5a2e3611b8cbedc84075c777` |
+| `js/javascript.wasm` | quickjs-ng 0.19.0 + `js/gtasamf_js*.{c,h}`, the same toolchain | `777d8bf02c3a9e75dad1d0582d31afac2384dc92ebd61a8fc849a4e27fae8a4f` |
+
+Rebuild with `cmake -S runtimes -B build/runtimes -DGTASAMF_WASI_CC=wasm32-unknown-wasip1-clang` and
+`cmake --build build/runtimes`; with the same toolchain the bytes are identical (CI job `runtimes`).
+Lua is built without `io`, `os` and `debug`; both get only gtasamf's WASI subset (research R14).
+The bindings `gtasamf_lua.c` and `gtasamf_js.c` are generated from `api/host-interface.json`.

@@ -24,7 +24,8 @@ classic interpreter; see R14), `WAMR_BUILD_AOT=0`,
   `wasm_runtime_terminate(module_inst)` makes an instance fail as if it trapped, from another
   thread. Traps come back as an exception string (`wasm_runtime_get_exception`).
 - **Native imports** are registered per module name with signatures
-  (`wasm_runtime_register_natives`), which the generator can emit as a table (R4).
+  (`wasm_runtime_register_natives_raw`: one 64-bit slot per argument, so no per-architecture
+  `invokeNative` assembly is needed on x86, x64 or arm64), which the generator can emit as a table (R4).
 - **Active**: last release 2026-11, pushed daily, about 6,300 stars.
 
 **JIT, decided 2026-12-24 (revisit later)**: the interpreter for v1, with the engine behind its own
@@ -81,6 +82,11 @@ reserve for host functions that block, which v1 doesn't have); wall-clock limits
   section, R5), plus `sdk/runtime`: a freestanding runtime with `malloc`/`free` over the module's
   heap, `mem*`, `str*` and a small `snprintf`. No WASI, no libc++. C++ mods use
   `-fno-exceptions -fno-rtti` and the freestanding headers.
+- **Reference types** are in the feature set (amended during implementation, T024): Rust links its
+  `compiler_builtins` pre-built with them even under fat LTO and `target-cpu=mvp`, and clang ≥ 19
+  enables them by default. WAMR's classic interpreter supports them (`WASM_ENABLE_REF_TYPES=1`), at
+  no cost to mods that don't use them. The alternative, nightly `-Zbuild-std` for every Rust mod, was
+  rejected.
 - `sdk/cmake/GtasamfMod.cmake` builds a mod folder (`mod.wasm`, `mod.ini`, assets) from sources.
   The repository's CMake builds the reference mods when a wasm-capable clang is found; otherwise
   the host tests use pre-built test modules checked in under `tests/host/mods/` (small, rebuilt by
@@ -269,8 +275,10 @@ amendment).
   fast interpreter or a JIT gains exception handling (R1's JIT note).
 - **The C library's system calls**: wasi-libc imports a few WASI functions. The core implements a
   minimal internal subset **for language runtimes only**: `fd_write` (stdout and stderr go to the
-  mod's `MOD_LOG`), `clock_time_get` (game time), `random_get`, `proc_exit` (ends the mod as a
-  fault), and empty `args`/`environ`. There are no files, sockets or other calls, and compiled mods
+  mod's `MOD_LOG`), `clock_time_get` (the host's real-time and monotonic clocks), `random_get`, `proc_exit` (ends the
+  mod as a fault), and empty `args`/`environ`; the calls wasi-libc's start-up and stdio make about
+  files (`fd_read`, `fd_seek`, `fd_close`, `fd_fdstat_*`, `fd_prestat_*`, `fd_renumber`,
+  `path_open`) are there only to fail (`EBADF`, `ENOTCAPABLE`). There are no files, sockets or other calls, and compiled mods
   can't import them (constitution VII: no ambient access; the subset is documented).
 - **Shipped inside the core**: the two runtime `.wasm` files are embedded in the core binary as
   data (about 0.3 MB for Lua and 1.5 MB for QuickJS), so a runtime can never be missing or the wrong

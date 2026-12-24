@@ -14,6 +14,7 @@
 #include <windows.h>
 
 #include "common/core_start.h"
+#include "common/mods/mods_session.h"
 #include "gtasamf/boundary.h"
 #include "log_sink_win32.h"
 
@@ -113,6 +114,18 @@ public:
         return identify_exe(exe_sha_, build_name_);
 #endif
     }
+    // 006: <game folder>\\mods, and gtasamf's state where its log is (gtasamf\\, or 001's fallback)
+    std::optional<mods::StoragePaths> mod_paths(const gtasamf_loader_info& info) override
+    {
+        wchar_t exe[MAX_PATH * 2];
+        DWORD n = GetModuleFileNameW(nullptr, exe, static_cast<DWORD>(sizeof exe / sizeof exe[0]));
+        if (n == 0 || n >= sizeof exe / sizeof exe[0]) return std::nullopt;
+        std::filesystem::path game = std::filesystem::path(exe).parent_path();
+        std::filesystem::path state = game / L"gtasamf";
+        if (info.log_path && info.log_path[0])
+            state = std::filesystem::path(reinterpret_cast<const wchar_t*>(info.log_path)).parent_path().parent_path();
+        return mods::StoragePaths{game / L"mods", state};
+    }
 #if !defined(GTASAMF_EMBEDDED)
     // 003: the game build's symbols file next to the exe, for the exe that was hashed.
     SymbolsLoad load_symbols(const Identification&) override
@@ -174,9 +187,12 @@ private:
         auto* self = static_cast<Win32Services*>(user);
         if (point == HookPointId::Input) return self->ui_.after_update_pads();
         if (point == HookPointId::Menu) return self->ui_.after_draw_menu();
+        // 006: the mods' game end, at the start of CGame::Shutdown and ShutDownForRestart (both targets)
+        if (point == HookPointId::GameShutdown) mods::session::game_end();
         // CGame::Shutdown (not ShutDownForRestart): free the UI's rasters while RW is still open
         if (point == HookPointId::GameShutdown && target == 2) self->ui_.shutdown(true);
         if (point == HookPointId::PerFrame) {
+            mods::session::frame(); // 006: the start of CGame::Process
             if (self->per_frame_seen_) return;
             self->per_frame_seen_ = true;
             self->write(LogLevel::Info, "PHASE", "point=per-frame first");

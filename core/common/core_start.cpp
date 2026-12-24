@@ -3,6 +3,8 @@
 #include <exception>
 #include <stdexcept>
 
+#include "common/mods/mods_session.h"
+
 #ifndef GTASAMF_CORE_VERSION
 #define GTASAMF_CORE_VERSION "0.0.0"
 #endif
@@ -113,6 +115,11 @@ gtasamf_i32 CoreSession::start(const gtasamf_loader_info* info)
                         [this](LogLevel l, const char* e, const std::string& m) { services_.write(l, e, m); });
     }
 #endif
+    // 006: the mods, after the UI line and before STARTUP_OUTCOME (contracts/log-format-delta.md)
+    if (id.decision.outcome == CoreOutcome::Ready)
+        if (auto paths = services_.mod_paths(*info))
+            mods::session::start(*paths, mods::dev_mode_requested(paths->state_dir), nullptr,
+                                 [this](LogLevel l, const char* e, const std::string& m) { services_.write(l, e, m); });
     if (id.decision.outcome == CoreOutcome::Ready)
         services_.write(LogLevel::Info, "STARTUP_OUTCOME", "ready");
     else
@@ -129,6 +136,7 @@ void CoreSession::stop()
     shutdown_done_ = true;
     if (state_.state() == CoreState::Loaded) return; // never started: nothing was opened
     services_.log_sync(); // the lines queued so far, then SHUTDOWN, written before stop returns
+    mods::session::stop(); // 006: on_unloading, MOD_UNLOADED, MOD_STATS before the hooks go
 #if !defined(GTASAMF_EMBEDDED)
     // 004: every hook removed (and checked) before SHUTDOWN
     for (const HookLogLine& h : services_.remove_hooks()) services_.write(h.level, h.event, h.message);

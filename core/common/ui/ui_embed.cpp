@@ -1,5 +1,7 @@
 #include "common/ui/ui_embed.h"
 
+#include "common/mods/mods_session.h"
+
 #include <chrono>
 #include <cstddef>
 #include <cstring>
@@ -119,3 +121,8 @@ extern "C" void GTASAMF_CDECL gtasamf_embed_menu_area(gtasamf_i32 x, gtasamf_i32
     if (!g_ui) return;
     g_ui->set_menu_area(static_cast<float>(x), static_cast<float>(y), static_cast<float>(w), static_cast<float>(h));
 }
+
+// 006: the mods' lifecycle (contracts/embed-game.md "Lifecycle"); dt is measured by the core.
+extern "C" void GTASAMF_CDECL gtasamf_embed_frame(void) { gtasamf::mods::session::frame(); }
+
+extern "C" void GTASAMF_CDECL gtasamf_embed_game_end(void) { gtasamf::mods::session::game_end(); }

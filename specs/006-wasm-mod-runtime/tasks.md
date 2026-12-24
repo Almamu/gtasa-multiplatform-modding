@@ -40,16 +40,16 @@ P1), US4 host interface v1 and the ports (P2), US5 the debug menu (P3).
 
 ## Phase 1: Setup
 
-- [ ] T001 Vendor WAMR 2.4.6 (tag `WAMR-2.4.6`) in `third_party/wamr/`: `core/iwasm/{common,
+- [X] T001 Vendor WAMR 2.4.6 (tag `WAMR-2.4.6`) in `third_party/wamr/`: `core/iwasm/{common,
   interpreter,include}`, `core/shared/{utils,mem-alloc,platform/{include,common,windows,linux,
   darwin}}`, `build-scripts/`, `LICENSE`, `ATTRIBUTIONS.md`. Add `third_party/wamr/README.md` with
   the tag, commit, tarball sha256, the subset kept, and "unmodified".
-- [ ] T002 [P] Vendor `stb_image.h` (latest release) in `third_party/stb/` with a README (version,
+- [X] T002 [P] Vendor `stb_image.h` (latest release) in `third_party/stb/` with a README (version,
   sha256, public domain).
-- [ ] T003 [P] Vendor Lua 5.5.1 sources in `runtimes/lua/lua-5.5.1/` and quickjs-ng 0.19.0 in
+- [X] T003 [P] Vendor Lua 5.5.1 sources in `runtimes/lua/lua-5.5.1/` and quickjs-ng 0.19.0 in
   `runtimes/js/quickjs-ng-0.19.0/` (both MIT, unmodified). `runtimes/README.md` records versions,
   sha256 and licences.
-- [ ] T004 In `core/CMakeLists.txt`: a WAMR object library per core variant (`gtasamf_add_wamr(name
+- [X] T004 In `core/CMakeLists.txt`: a WAMR object library per core variant (`gtasamf_add_wamr(name
   [opts])`, like 005's `gtasamf_add_imgui`) with `WAMR_BUILD_INTERP=1`, `WAMR_BUILD_FAST_INTERP=0`,
   `WAMR_BUILD_AOT=0`, `WAMR_BUILD_JIT=0`, `WAMR_BUILD_FAST_JIT=0`, `WAMR_BUILD_LIBC_WASI=0`,
   `WAMR_BUILD_LIBC_BUILTIN=0`, `WAMR_BUILD_EXCE_HANDLING=1`, `WAMR_BUILD_INSTRUCTION_METERING=1`,
@@ -57,25 +57,25 @@ P1), US4 host interface v1 and the ports (P2), US5 the debug menu (P3).
   `gtasamf-core`, `gtasamf_core_common` and every embed variant. Add the source lists
   `GTASAMF_CORE_MODS` (`common/mods/*.cpp` except the fake backend) and `GTASAMF_CORE_MODS_PC`
   (`platform/windows/pc_game_backend.cpp`), with empty translation units and headers.
-- [ ] T005 [P] Write `api/host-interface.json` with version 1.0 and every function, event, constant
+- [X] T005 [P] Write `api/host-interface.json` with version 1.0 and every function, event, constant
   and structure of contracts/host-interface-v1.md, each with phases, threading, capability, fatal
   arguments and doc text.
-- [ ] T006 Write `cmake/GenerateHostInterface.cmake` (CMake `string(JSON)`): from
+- [X] T006 Write `cmake/GenerateHostInterface.cmake` (CMake `string(JSON)`): from
   `api/host-interface.json`, generate `include/gtasamf/mod/gtasamf.h` (imports with
   `import_module("gtasamf")`, constants, structures, event prototypes, and the `gtasamf.api` custom
   section), `core/common/mods/host_api_table.inc` (WAMR `NativeSymbol` entries with signature
   strings), and `docs/api/host-interface-v1.md`. Add the CTest `host_interface_drift`, which
   regenerates into the build tree and diffs against the committed files.
-- [ ] T007 [P] Write `sdk/runtime/` (freestanding: `malloc`/`free`/`realloc` over the module heap,
+- [X] T007 [P] Write `sdk/runtime/` (freestanding: `malloc`/`free`/`realloc` over the module heap,
   `mem*`, `str*`, a small `snprintf`, `gtasamf_alloc` export) and `sdk/cmake/GtasamfMod.cmake`
   (`gtasamf_add_compiled_mod(id SOURCES … ASSETS …)`: clang `--target=wasm32`, `wasm-ld --no-entry`,
   exports the events, output folder `<id>/{mod.wasm,mod.ini,assets}`).
-- [ ] T008 [P] Write `sdk/pack/gtasamf_pack.cpp` (C++17, no dependencies): `gtasamf-pack <folder> -o
+- [X] T008 [P] Write `sdk/pack/gtasamf_pack.cpp` (C++17, no dependencies): `gtasamf-pack <folder> -o
   mod.wasm` validates `mod.ini` and writes a function-less module with the `gtasamf.api`,
   `gtasamf.script` and `gtasamf.files` sections exactly as contracts/mod-package.md. It refuses
   paths outside the folder. Plus `gtasamf_add_script_mod(id LANGUAGE lua|javascript ENTRY … FILES …)`
   in `sdk/cmake/GtasamfMod.cmake`.
-- [ ] T009 [P] Add `mods/CMakeLists.txt` (a separate project needing clang with wasm32, a Rust
+- [X] T009 [P] Add `mods/CMakeLists.txt` (a separate project needing clang with wasm32, a Rust
   toolchain with `wasm32-unknown-unknown` for Rust mods, and `gtasamf-pack`) and
   `tests/host/mods/README.md`: the pre-built test modules used when clang isn't available, how they
   are rebuilt, and their sha256.
@@ -87,7 +87,7 @@ P1), US4 host interface v1 and the ports (P2), US5 the debug menu (P3).
 **Purpose**: the runtime wrapper, the manifest, storage, handles and the game-backend interface
 that every story uses.
 
-- [ ] T010 [P] Write `tests/host/test_mods_manifest.cpp`, covering `mod.ini` parsing and the checks
+- [X] T010 [P] Write `tests/host/test_mods_manifest.cpp`, covering `mod.ini` parsing and the checks
   in data-model.md "Checks (in order; the first failure is the reason)":
   - `id` `[a-z0-9._-]{1,64}` equal to the folder name;
   - name required, other fields ≤ 256 chars (description ≤ 1024);
@@ -95,28 +95,28 @@ that every story uses.
   - the `gtasamf.api` section present, and compatible if major = core's and minor ≤ core's;
   - script sections: `language` lua or javascript, `entry` present in `gtasamf.files`;
   - for compiled mods: only the supported feature set (wasm32 MVP plus mutable-globals,
-    sign-extension, bulk-memory, non-trapping float-to-int and multi-value), so a compiled mod using
+    sign-extension, bulk-memory, non-trapping float-to-int, multi-value and reference types), so a compiled mod using
     exception handling, threads, SIMD or any other proposal is rejected; every import from module
     `gtasamf` and present in the interface with the same signature, so WASI or unknown imports are
     rejected; the declared memory minimum ≤ 16 MiB;
   - the duplicate-id rule;
   - the developer-mode `src/` keys.
-- [ ] T011 [P] Write `tests/host/test_mods_storage.cpp`, covering:
+- [X] T011 [P] Write `tests/host/test_mods_storage.cpp`, covering:
   - `gtasamf/mods.ini` read and write;
   - `settings.ini` names `[A-Za-z0-9_.]{1,64}`, values ≤ 1 KiB, ≤ 256 settings;
   - `data.bin` with header `GSMD`, version, length and CRC32, payload ≤ 1 MiB;
   - a damaged `data.bin` renamed `data.bin.bad-<time>` and read as empty;
   - atomic writes (temporary file and rename).
-- [ ] T012 [P] Write `tests/host/test_mods_handles.cpp`: 32-bit index+generation handles, valid only
+- [X] T012 [P] Write `tests/host/test_mods_handles.cpp`: 32-bit index+generation handles, valid only
   for the owning mod while alive; limits blips 64, textures 32, page 1, debug entries 128; stale,
   foreign and out-of-range handles give `GTASAMF_E_HANDLE`.
-- [ ] T013 Implement `core/common/mods/manifest.{h,cpp}` (mod.ini parser, section reader for
+- [X] T013 Implement `core/common/mods/manifest.{h,cpp}` (mod.ini parser, section reader for
   `gtasamf.api`/`gtasamf.script`/`gtasamf.files` without instantiating, the checks of T010).
-- [ ] T014 [P] Implement `core/common/mods/storage.{h,cpp}` (T011) with the folders of research R5/R6:
+- [X] T014 [P] Implement `core/common/mods/storage.{h,cpp}` (T011) with the folders of research R5/R6:
   the mods folder `<game dir>\mods\` (retail) / `<user dir>/mods/` (sa_modern), state in `gtasamf\`
   with 001's `%LOCALAPPDATA%` fallback.
-- [ ] T015 [P] Implement `core/common/mods/handles.{h,cpp}` (T012).
-- [ ] T016 Implement `core/common/mods/runtime.{h,cpp}`: a WAMR wrapper behind an engine interface
+- [X] T015 [P] Implement `core/common/mods/handles.{h,cpp}` (T012).
+- [X] T016 Implement `core/common/mods/runtime.{h,cpp}`: a WAMR wrapper behind an engine interface
   (`ModEngine`, so a JIT can be added later, research R1):
   - init and teardown, load and parse a module, instantiate with a linear-memory cap (16 MiB,
     32 MiB for script mods) and a 64 KiB stack;
@@ -126,7 +126,7 @@ that every story uses.
   - register the native table from `host_api_table.inc`;
   - register the internal WASI subset of research R14 (`fd_write`, `clock_time_get`, `random_get`,
     `proc_exit`, empty `args`/`environ`) **only** for language-runtime modules.
-- [ ] T017 [P] Write `core/common/mods/game_backend.h`: the build-independent interface of research
+- [X] T017 [P] Write `core/common/mods/game_backend.h`: the build-independent interface of research
   R7 (player, script globals, stats, zones and gang policy, collectibles, blips, help message,
   per-capability `available()`), and `core/common/mods/fake_game_backend.{h,cpp}` (scriptable state,
   for tests only).
@@ -146,9 +146,9 @@ on sa_modern the session log shows them loaded and running (quickstart W1, W2, M
 
 ### Tests for User Story 1
 
-- [ ] T018 [P] [US1] Write `mods/test-lifecycle/` (C): logs `on_loaded`, `on_game_start`, every 100th
+- [X] T018 [P] [US1] Write `mods/test-lifecycle/` (C): logs `on_loaded`, `on_game_start`, every 100th
   `on_frame`, `on_game_end` and `on_unloading` through `gtasamf_log`.
-- [ ] T019 [P] [US1] Write `tests/host/test_mods_lifecycle.cpp` against the fake backend and
+- [X] T019 [P] [US1] Write `tests/host/test_mods_lifecycle.cpp` against the fake backend and
   `test-lifecycle`:
   - discovery and load order by id;
   - `MOD_FOUND`/`MOD_LOADED` fields;
@@ -158,16 +158,16 @@ on sa_modern the session log shows them loaded and running (quickstart W1, W2, M
 
 ### Implementation for User Story 1
 
-- [ ] T020 [US1] Implement `core/common/mods/mod_manager.{h,cpp}`:
+- [X] T020 [US1] Implement `core/common/mods/mod_manager.{h,cpp}`:
   - discovery of `mods/`, checks (T013), deterministic order;
   - instantiate, lifecycle dispatch (`on_loaded`, `on_game_start(started_mid_game)`,
     `on_frame(dt)`, `on_game_end`, `on_unloading`) on the main thread;
   - per-mod statistics, and the `MODS`/`MOD_FOUND`/`MOD_REJECTED`/`MOD_LOADED`/`MOD_UNLOADED`/
     `MOD_STATS`/`MOD_CAPABILITY` lines.
-- [ ] T021 [US1] Implement `core/common/mods/host_api.{h,cpp}` for the core group: `api_version`,
+- [X] T021 [US1] Implement `core/common/mods/host_api.{h,cpp}` for the core group: `api_version`,
   `capability`, `log` (rate limit 100 lines/s), `game_time_ms`, `frame_counter`, `game_running`.
   Argument checks shared by every function (phase, handle, `ptr`/`len` bounds, fatal rules).
-- [ ] T022 [US1] Wire the mod manager into the core's start and stop (`core/common/core_start.cpp`:
+- [X] T022 [US1] Wire the mod manager into the core's start and stop (`core/common/core_start.cpp`:
   after the `UI` line, before `STARTUP_OUTCOME`; stop before `SHUTDOWN`). Wire the lifecycle events:
   - **retail:** in `core/platform/windows/core_entry.cpp`, from 004's game-init, per-frame and
     game-shutdown points;
@@ -175,15 +175,15 @@ on sa_modern the session log shows them loaded and running (quickstart W1, W2, M
     `gtasamf_embed_game_end` calls; on both builds `on_game_start` goes out on the first frame of a
     game (append to `include/gtasamf/embed.h`;
     retail equivalents in contracts/embed-game.md).
-- [ ] T023 [P] [US1] Write the C and C++ conformance mods `mods/conformance-c/` and
+- [X] T023 [P] [US1] Write the C and C++ conformance mods `mods/conformance-c/` and
   `mods/conformance-cpp/`: call every v1 function in its valid phases against expectations given by
   the fake backend's known state (or, in game, plausibility checks), check every event, and report
   `PASS`/`FAIL <name>` through `gtasamf_log`.
-- [ ] T024 [US1] Extend `cmake/GenerateHostInterface.cmake` to generate the Rust crate
+- [X] T024 [US1] Extend `cmake/GenerateHostInterface.cmake` to generate the Rust crate
   `sdk/rust/gtasamf/`: `#![no_std]` + `alloc`, `extern "C"` with
   `#[link(wasm_import_module = "gtasamf")]`, safe wrappers returning `Result`, the `gtasamf.api`
   section via `#[link_section]`. Then write `mods/conformance-rust/`.
-- [ ] T025 [US1] Build the Lua runtime `runtimes/lua/` with wasi-sdk:
+- [X] T025 [US1] Build the Lua runtime `runtimes/lua/` with wasi-sdk:
   - `lua.wasm` from Lua 5.5.1 (`-mllvm -wasm-enable-sjlj`, legacy exception handling);
   - a generated `gtasamf_lua.c` (the generator gains a Lua target): the `gtasamf` table, errors as
     `nil, code`;
@@ -191,31 +191,31 @@ on sa_modern the session log shows them loaded and running (quickstart W1, W2, M
     mode), resolves `require` inside them, runs the entry script and dispatches the events to its
     global handlers.
   Commit `runtimes/lua/lua.wasm` with provenance in `runtimes/README.md`.
-- [ ] T026 [US1] Build the JavaScript runtime `runtimes/js/` with wasi-sdk:
+- [X] T026 [US1] Build the JavaScript runtime `runtimes/js/` with wasi-sdk:
   - `javascript.wasm` from quickjs-ng 0.19.0;
   - a generated `gtasamf_js.c`: the `gtasamf` native module, errors thrown as `GtasamfError`;
   - a loader that resolves `import` inside the mod's scripts and calls the exported handlers.
   Commit `runtimes/js/javascript.wasm` with provenance.
-- [ ] T027 [US1] In the core:
+- [X] T027 [US1] In the core:
   - embed the two runtime `.wasm` files as data (generated `core/common/mods/runtimes_data.inc`);
   - parse each once, and give each script mod its own instance;
   - serve the runtimes' script reads (`gtasamf.files` of the mod's module, or `src/` in developer
     mode);
   - add the CI check that rebuilds the runtimes and compares sha256 (`.github/workflows/`), and the
     `MODS ... languages=` field.
-- [ ] T028 [P] [US1] Write `mods/conformance-lua/` and `mods/conformance-js/` (packed with
+- [X] T028 [P] [US1] Write `mods/conformance-lua/` and `mods/conformance-js/` (packed with
   `gtasamf-pack`), with the same checks as T023.
-- [ ] T028a [US1] Write `tests/host/test_mods_conformance.cpp` (constitution VI): load
+- [X] T028a [US1] Write `tests/host/test_mods_conformance.cpp` (constitution VI): load
   `conformance-c`, `-cpp`, `-rust`, `-lua` and `-js` (built, or the pre-built copies of T009) on the
   host harness against the fake backend with a known state, run a game start, frames and a game end,
   and require every mod to report `PASS` for every v1 function and event it checks.
-- [ ] T029 [US1] Implement developer mode (research R16):
+- [X] T029 [US1] Implement developer mode (research R16):
   - `dev_mode = 1` in `gtasamf/gtasamf.ini` or `GTASAMF_DEVMODE=1`;
   - `src/` overrides packed scripts, and a folder without `mod.wasm` loads from `src/`;
   - `MODS dev_mode=on` (WARN), `MOD_LOADED source=loose`;
   - loose scripts are ignored when it's off.
   Plus a host test in `tests/host/test_mods_devmode.cpp`.
-- [ ] T030 [US1] Extend the embed harness (`tests/embed/harness.cpp`): a `mods` case with a mods
+- [X] T030 [US1] Extend the embed harness (`tests/embed/harness.cpp`): a `mods` case with a mods
   folder holding `test-lifecycle` and the conformance mods, driving the new frame calls; expected
   `MOD_*` lines. The new calls are those of contracts/embed-game.md "Lifecycle".
 - [ ] T031 [US1] Run quickstart W1, W2 (retail laptop) and M1 (Linux Xvfb, Windows laptop) with the

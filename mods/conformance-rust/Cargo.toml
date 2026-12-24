@@ -1,0 +1,17 @@
+[package]
+name = "conformance-rust"
+version = "1.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+gtasamf = { path = "../../sdk/rust/gtasamf" }
+
+[profile.release]
+panic = "abort"
+lto = "fat"
+opt-level = "s"
+codegen-units = 1
