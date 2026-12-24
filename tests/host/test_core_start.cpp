@@ -322,3 +322,69 @@ TEST_CASE("symbols: an exception while loading is a failed start-up (a fault, no
           "STARTUP_OUTCOME: failed reason=\"internal fault (exception: symbols boom)\"");
     CHECK(s.lookup("MD5Init").status == LookupStatus::Unavailable);
 }
+
+// ---- 004 T009: the hooks step, after SYMBOLS and before STARTUP_OUTCOME; removal before SHUTDOWN
+
+namespace {
+
+struct HookServices : SymbolsServices {
+    int installs = 0, removals = 0;
+    bool saw_loaded = false;
+    std::vector<HookLogLine> install_hooks(const SymbolTable& t) override
+    {
+        ++installs;
+        saw_loaded = t.loaded();
+        if (!t.loaded())
+            return {{LogLevel::Warn, "HOOK", "point=game-init state=refused reason=symbols-unavailable"}};
+        return {{LogLevel::Info, "HOOK", "point=game-init state=installed"},
+                {LogLevel::Info, "HOOK", "point=per-frame state=installed"}};
+    }
+    std::vector<HookLogLine> remove_hooks() override
+    {
+        ++removals;
+        return {{LogLevel::Info, "HOOK_REMOVED", "point=game-init calls=1 restored=yes"}};
+    }
+};
+
+} // namespace
+
+TEST_CASE("hooks: installed after SYMBOLS, before STARTUP_OUTCOME; removed before SHUTDOWN")
+{
+    HookServices f;
+    f.text = symbols_text(", revision r");
+    CoreSession s(f);
+    auto info = make_info();
+    CHECK(s.start_guarded(&info) == GTASAMF_START_READY);
+    REQUIRE(f.lines.size() == 6);
+    CHECK(starts_with(f.lines[2], "SYMBOLS: state=loaded"));
+    CHECK(f.lines[3] == "HOOK: point=game-init state=installed");
+    CHECK(f.lines[4] == "HOOK: point=per-frame state=installed");
+    CHECK(f.lines[5] == "STARTUP_OUTCOME: ready");
+    CHECK(f.saw_loaded);
+    s.stop_guarded();
+    REQUIRE(f.lines.size() == 8);
+    CHECK(f.lines[6] == "HOOK_REMOVED: point=game-init calls=1 restored=yes");
+    CHECK(f.lines[7] == "SHUTDOWN: state=ready");
+    CHECK(f.removals == 1);
+}
+
+TEST_CASE("hooks: with symbols unavailable each target still reports why; refused builds get none")
+{
+    HookServices f;
+    f.scripted = unavailable(SymbolsReason::Missing);
+    CoreSession s(f);
+    auto info = make_info();
+    CHECK(s.start_guarded(&info) == GTASAMF_START_READY);
+    CHECK(f.installs == 1);
+    CHECK_FALSE(f.saw_loaded);
+    CHECK(f.lines[3] == "HOOK: point=game-init state=refused reason=symbols-unavailable");
+    CHECK(f.lines.back() == "STARTUP_OUTCOME: ready");
+
+    HookServices g;
+    g.text = symbols_text();
+    g.result = {{CoreOutcome::Refused, LogLevel::Warn, "unknown build"}, "class=unknown"};
+    CoreSession t(g);
+    CHECK(t.start_guarded(&info) == GTASAMF_START_REFUSED);
+    CHECK(g.installs == 0);
+    for (auto& l : g.lines) CHECK_FALSE(starts_with(l, "HOOK"));
+}
