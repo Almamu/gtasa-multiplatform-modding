@@ -8,7 +8,7 @@ namespace gtasamf::pc {
 namespace {
 
 // spec index == target index: the detours pass it to dispatch()
-enum : std::size_t { kInitialise, kProcess, kShutdown, kShutDownForRestart };
+enum : std::size_t { kInitialise, kProcess, kShutdown, kShutDownForRestart, kDrawMenu, kUpdatePads };
 
 using InitialiseFn = bool(__cdecl*)(const char* datFile); // bool CGame::Initialise(const char*)
 using ProcessFn = void(__cdecl*)();                         // void CGame::Process()
@@ -19,6 +19,14 @@ InitialiseFn g_initialise = nullptr;
 ProcessFn g_process = nullptr;
 ShutdownFn g_shutdown = nullptr;
 RestartFn g_restart = nullptr;
+
+// 005: after-hooks: the game's function first, then the core
+// void CMenuManager::DrawFrontEnd(), thiscall: drawMenu() itself is inlined into Idle and
+// FrontendIdle in PC 1.0 and never called, so the menu point is what it calls when the menu is active
+using DrawMenuFn = void(__thiscall*)(void* self);
+using UpdatePadsFn = void(__cdecl*)(); // void CPad::UpdatePads()
+DrawMenuFn g_draw_menu = nullptr;
+UpdatePadsFn g_update_pads = nullptr;
 
 bool __cdecl initialise_detour(const char* datFile)
 {
@@ -44,6 +52,18 @@ void __cdecl restart_detour()
     g_restart();
 }
 
+void __fastcall draw_menu_detour(void* self, void* /*edx*/)
+{
+    g_draw_menu(self);
+    dispatch(kDrawMenu);
+}
+
+void __cdecl update_pads_detour()
+{
+    g_update_pads();
+    dispatch(kUpdatePads);
+}
+
 } // namespace
 
 const char* const kFrameCounterSymbol = "?m_FrameCounter@CTimer@@2IA";
@@ -59,6 +79,10 @@ std::vector<HookTargetSpec> pc_hook_specs()
          reinterpret_cast<void*>(&shutdown_detour), reinterpret_cast<void**>(&g_shutdown)},
         {HookPointId::GameShutdown, "?ShutDownForRestart@CGame@@SAXXZ",
          reinterpret_cast<void*>(&restart_detour), reinterpret_cast<void**>(&g_restart)},
+        {HookPointId::Menu, "?DrawFrontEnd@CMenuManager@@QAEXXZ", reinterpret_cast<void*>(&draw_menu_detour),
+         reinterpret_cast<void**>(&g_draw_menu), HookKind::After},
+        {HookPointId::Input, "?UpdatePads@CPad@@SAXXZ", reinterpret_cast<void*>(&update_pads_detour),
+         reinterpret_cast<void**>(&g_update_pads), HookKind::After},
     };
 }
 

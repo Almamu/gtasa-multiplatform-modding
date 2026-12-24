@@ -1,0 +1,341 @@
+#include "common/ui/ui.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <exception>
+
+#include "common/ui/ui_mockup_mods.h"
+#include "imgui.h"
+#include "imgui_internal.h"
+
+namespace gtasamf::ui {
+
+std::string notice_label(const UiInfo& info)
+{
+    return info.version.empty() ? info.revision : info.version;
+}
+
+std::string notice_text(const std::string& label)
+{
+    return "gtasamf " + label + " - F10 or click to open"; // ASCII: ImGui's built-in font has no dash
+}
+
+UiRect notice_keep_out(int screen_w, int screen_h)
+{
+    const float w = static_cast<float>(screen_w), h = static_cast<float>(screen_h);
+    return {0, h - 0.12f * h, 0.30f * w, 0.12f * h};
+}
+
+namespace {
+float notice_pad(float text_h) { return 0.25f * text_h; }
+} // namespace
+
+UiRect notice_rect(float text_w, float text_h, int screen_w, int screen_h)
+{
+    const UiRect keep = notice_keep_out(screen_w, screen_h);
+    const float h = static_cast<float>(screen_h);
+    const float m = 0.015f * h;
+    const float pad = notice_pad(text_h);
+    UiRect r;
+    r.w = std::min(text_w + 2 * pad, keep.w - m);
+    r.h = std::min(text_h + 2 * pad, keep.h - m);
+    r.x = m;
+    r.y = h - m - r.h;
+    return r;
+}
+
+int default_guard(void (*fn)(void*), void* arg, unsigned long* code)
+{
+    try {
+        fn(arg);
+        return 0;
+    } catch (...) {
+        if (code) *code = 0;
+        return 1;
+    }
+}
+
+Ui::Ui() = default;
+Ui::~Ui() { shutdown(); }
+
+void Ui::log(LogLevel level, const char* event, const std::string& message)
+{
+    if (log_) log_(level, event, message);
+}
+
+bool Ui::init(const UiRwApi& rw, const PadLayout& pads, const UiInfo& info, Log log, Clock clock,
+              UiGuard guard)
+{
+    log_ = std::move(log);
+    clock_ = std::move(clock);
+    guard_ = guard ? guard : &default_guard;
+    pads_ = pads;
+    info_ = info;
+    label_ = notice_label(info);
+    if (!renderer_.init(rw)) {
+        this->log(LogLevel::Warn, "UI", "state=unavailable reason=" + renderer_.reason());
+        return false;
+    }
+
+    ImGuiContext* previous = ImGui::GetCurrentContext();
+    ImGuiContext* ctx = ImGui::CreateContext();
+    ctx_ = ctx;
+    ImGuiIO& io = ImGui::GetIO();
+    io.IniFilename = nullptr; // nothing written next to the game (FR: no files)
+    io.LogFilename = nullptr;
+    io.BackendRendererName = "gtasamf-rw-im2d";
+    io.BackendPlatformName = "gtasamf-cpad";
+    io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
+    io.ConfigErrorRecovery = true;
+    io.ConfigErrorRecoveryEnableAssert = false;
+    io.ConfigErrorRecoveryEnableDebugLog = false;
+    io.ConfigErrorRecoveryEnableTooltip = false;
+    // recovered errors (a panel left a Begin open) are reported as UI_PANEL_FAULT, not asserted
+    ctx->ErrorCallback = [](ImGuiContext*, void*, const char*) {};
+    ImGui::StyleColorsDark();
+    if (previous) ImGui::SetCurrentContext(previous);
+
+    mockup_ = std::make_unique<MockupMods>();
+    register_panel("core/mockup", MockupMods::kTitle, [this] { mockup_->draw(info_, label_); });
+
+    available_ = true;
+    last_us_ = clock_ ? clock_() : 0;
+    this->log(LogLevel::Info, "UI", "state=available renderer=rw-im2d label=\"" + label_ + "\"");
+    return true;
+}
+
+void Ui::shutdown(bool release_rw)
+{
+    if (!ctx_) return;
+    if (!stats_logged_ && stats_.menu_frames > 0) {
+        stats_logged_ = true;
+        char buf[200];
+        std::snprintf(buf, sizeof buf,
+                      "menu_frames=%llu notice_frames=%llu ui_frames=%llu avg_us=%llu max_us=%llu",
+                      static_cast<unsigned long long>(stats_.menu_frames),
+                      static_cast<unsigned long long>(stats_.notice_frames),
+                      static_cast<unsigned long long>(stats_.ui_frames),
+                      static_cast<unsigned long long>(stats_.total_us / stats_.menu_frames),
+                      static_cast<unsigned long long>(stats_.max_us));
+        log(LogLevel::Info, "UI_STATS", buf);
+    }
+    renderer_.shutdown(release_rw);
+    ImGuiContext* ctx = static_cast<ImGuiContext*>(ctx_);
+    ImGuiContext* previous = ImGui::GetCurrentContext();
+    ImGui::DestroyContext(ctx);
+    if (previous && previous != ctx) ImGui::SetCurrentContext(previous);
+    ctx_ = nullptr;
+    available_ = false;
+    open_ = false;
+    panels_.clear();
+    mockup_.reset();
+}
+
+void Ui::set_open(bool open, const char* by)
+{
+    if (open == open_) return;
+    open_ = open;
+    log(LogLevel::Info, open ? "UI_OPEN" : "UI_CLOSE", std::string("by=") + by);
+}
+
+bool Ui::after_update_pads(const void* new_kb, const void* old_kb, const void* new_mouse,
+                           const void* old_mouse, int screen_w, int screen_h)
+{
+    if (!available_) return false;
+    ++frame_no_;
+    screen_w_ = std::max(screen_w, 1);
+    screen_h_ = std::max(screen_h, 1);
+    frame_ = input_.read(new_kb, old_kb, new_mouse, old_mouse, pads_, screen_w_, screen_h_);
+    have_frame_ = true;
+
+    // the game drew its menu on the last frame: it is on screen now
+    const bool menu_up = menu_seen_ && menu_frame_no_ + 1 >= frame_no_;
+    bool toggled = false;
+    if (!menu_up) {
+        if (open_) set_open(false, "menu-closed");
+        return false;
+    }
+    if (frame_.f10_pressed) {
+        set_open(!open_, "key");
+        toggled = true;
+    } else if (!open_ && frame_.left_clicked && notice_.w > 0 &&
+               notice_.contains(frame_.cursor_x, frame_.cursor_y)) {
+        set_open(true, "click");
+        toggled = true;
+    }
+    if (open_) {
+        ImGui::SetCurrentContext(static_cast<ImGuiContext*>(ctx_));
+        UiInput::feed(ImGui::GetIO(), frame_);
+    }
+    return open_ || toggled;
+}
+
+namespace {
+
+struct PanelCall {
+    const std::function<void()>* draw;
+    std::string what;
+};
+
+void call_panel(void* arg)
+{
+    auto* c = static_cast<PanelCall*>(arg);
+    try {
+        (*c->draw)();
+    } catch (const std::exception&) {
+        c->what = "exception";
+        throw;
+    }
+}
+
+} // namespace
+
+void Ui::draw_window_list()
+{
+    ImGui::SetNextWindowPos(ImVec2(20, 20), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(280, 0), ImGuiCond_FirstUseEver);
+    bool keep = true;
+    if (ImGui::Begin("gtasamf", &keep, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::Text("gtasamf %s", label_.c_str());
+        if (!info_.build.empty()) ImGui::TextDisabled("%s", info_.build.c_str());
+        ImGui::Separator();
+        for (Panel& p : panels_) {
+            ImGui::PushID(p.id);
+            if (!p.enabled) ImGui::BeginDisabled();
+            ImGui::Checkbox(p.title.c_str(), &p.shown);
+            if (!p.enabled) {
+                ImGui::SameLine();
+                ImGui::TextDisabled("(disabled: failed)");
+                ImGui::EndDisabled();
+            }
+            ImGui::PopID();
+        }
+        ImGui::Separator();
+        ImGui::TextDisabled("F10 to close");
+    }
+    ImGui::End();
+    if (!keep) set_open(false, "window");
+}
+
+void Ui::draw_panels()
+{
+    // A panel may be (un)registered from inside a draw: walk by id.
+    std::vector<int> ids;
+    for (const Panel& p : panels_) ids.push_back(p.id);
+    for (int id : ids) {
+        auto it = std::find_if(panels_.begin(), panels_.end(), [&](const Panel& p) { return p.id == id; });
+        if (it == panels_.end() || !it->enabled || !it->shown) continue;
+        const Draw draw = it->draw; // a copy: the panel may unregister itself
+        ImGuiErrorRecoveryState state;
+        ImGui::ErrorRecoveryStoreState(&state);
+        PanelCall call{&draw, {}};
+        unsigned long code = 0;
+        const int r = guard_(&call_panel, &call, &code);
+        if (r == 0) continue;
+        ImGui::ErrorRecoveryTryToRecoverState(&state);
+        it = std::find_if(panels_.begin(), panels_.end(), [&](const Panel& p) { return p.id == id; });
+        if (it == panels_.end()) continue;
+        it->enabled = false;
+        std::string fault = "exception";
+        if (r == 2) {
+            char buf[32];
+            std::snprintf(buf, sizeof buf, "seh 0x%08lx", code);
+            fault = buf;
+        }
+        log(LogLevel::Error, "UI_PANEL_FAULT",
+            "panel=\"" + it->title + "\" owner=" + it->owner + " fault=" + fault + " action=disabled");
+    }
+}
+
+void Ui::after_draw_menu(bool menu_active, std::uint32_t game_state)
+{
+    (void)game_state; // logged by the platform; both menus behave the same
+    if (!available_ || !menu_active) return;
+    menu_seen_ = true;
+    menu_frame_no_ = frame_no_;
+    ++stats_.menu_frames;
+    const std::uint64_t t0 = clock_ ? clock_() : 0;
+
+    ImGui::SetCurrentContext(static_cast<ImGuiContext*>(ctx_));
+    ImGuiIO& io = ImGui::GetIO();
+    io.DisplaySize = ImVec2(static_cast<float>(screen_w_), static_cast<float>(screen_h_));
+    float dt = t0 > last_us_ ? static_cast<float>(t0 - last_us_) / 1e6f : 0.0f;
+    if (dt <= 0.0f || dt > 0.25f) dt = 1.0f / 60;
+    io.DeltaTime = dt;
+    last_us_ = t0;
+    io.MouseDrawCursor = open_ && !game_cursor_;
+    ImGui::GetStyle().FontScaleMain = std::max(1.0f, static_cast<float>(screen_h_) / 1080.0f);
+
+    ImGui::NewFrame();
+
+    // the notice, bottom-left, shortened to fit its box
+    std::string text = notice_text(label_);
+    ImVec2 size = ImGui::CalcTextSize(text.c_str());
+    UiRect box = notice_rect(size.x, size.y, screen_w_, screen_h_);
+    const float pad = notice_pad(size.y);
+    if (size.x > box.w - 2 * pad) { // the hint goes first, then the label is shortened
+        text = "gtasamf " + label_;
+        size = ImGui::CalcTextSize(text.c_str());
+    }
+    if (size.x > box.w - 2 * pad) {
+        std::string l = label_;
+        while (!l.empty()) {
+            l.pop_back();
+            text = "gtasamf " + l + "...";
+            size = ImGui::CalcTextSize(text.c_str());
+            if (size.x <= box.w - 2 * pad) break;
+        }
+        if (size.x > box.w - 2 * pad) {
+            text = "gtasamf";
+            size = ImGui::CalcTextSize(text.c_str());
+        }
+    }
+    notice_ = box;
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    dl->PushClipRect(ImVec2(box.x, box.y), ImVec2(box.x + box.w, box.y + box.h));
+    dl->AddRectFilled(ImVec2(box.x, box.y), ImVec2(box.x + box.w, box.y + box.h),
+                      IM_COL32(0, 0, 0, 150), pad);
+    dl->AddText(ImVec2(box.x + pad, box.y + (box.h - size.y) / 2), IM_COL32(230, 230, 230, 255),
+                text.c_str());
+    dl->PopClipRect();
+
+    if (open_) {
+        ++stats_.ui_frames;
+        draw_window_list();
+        draw_panels();
+    }
+
+    ImGui::Render();
+    renderer_.render(ImGui::GetDrawData());
+    if (!renderer_.available()) {
+        available_ = false;
+        set_open(false, "window");
+        log(LogLevel::Warn, "UI", "state=unavailable reason=" + renderer_.reason());
+    } else {
+        ++stats_.notice_frames;
+    }
+
+    const std::uint64_t t1 = clock_ ? clock_() : t0;
+    const std::uint64_t us = t1 > t0 ? t1 - t0 : 0;
+    stats_.total_us += us;
+    stats_.max_us = std::max(stats_.max_us, us);
+}
+
+int Ui::register_panel(const std::string& owner, const std::string& title, Draw draw)
+{
+    Panel p;
+    p.id = next_panel_++;
+    p.owner = owner;
+    p.title = title;
+    p.draw = std::move(draw);
+    panels_.push_back(std::move(p));
+    return panels_.back().id;
+}
+
+void Ui::unregister_panel(int id)
+{
+    panels_.erase(std::remove_if(panels_.begin(), panels_.end(), [&](const Panel& p) { return p.id == id; }),
+                  panels_.end());
+}
+
+} // namespace gtasamf::ui

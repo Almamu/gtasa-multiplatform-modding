@@ -258,3 +258,22 @@ TEST_CASE("fired counts and times per target; disabled points; HOOK_REMOVED fiel
           std::string::npos);
     CHECK(format_hook_removed(r.targets()[0], 3).message.find("game_frames") == std::string::npos);
 }
+
+TEST_CASE("005: after hooks install like before hooks; the kind is recorded and logged")
+{
+    FakePatcher p = game();
+    p.put(0x53e530, {0x83, 0x3d, 0xa4, 0x67, 0xba, 0x00, 0x00}); // drawMenu's start (cmp [m_bMenuActive],0)
+    HookRegistry r(p);
+    auto s = specs();
+    s.push_back({HookPointId::GameInit, "?drawMenu@@YAXXZ", d(), &t0, HookKind::After});
+    auto m = found();
+    m["?drawMenu@@YAXXZ"] = {LookupStatus::Found, 0x53e530};
+    r.install_all(s, lookup_from(m));
+    REQUIRE(r.targets().size() == 5);
+    CHECK(r.targets()[4].state == TargetState::Installed);
+    CHECK(r.targets()[4].kind == HookKind::After);
+    CHECK(r.targets()[0].kind == HookKind::Before);
+    CHECK(format_hook_line(r.targets()[4]).message.find(" kind=after state=installed") !=
+          std::string::npos);
+    CHECK(format_hook_line(r.targets()[0]).message.find("kind=") == std::string::npos);
+}

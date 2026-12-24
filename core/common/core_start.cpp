@@ -6,6 +6,13 @@
 #ifndef GTASAMF_CORE_VERSION
 #define GTASAMF_CORE_VERSION "0.0.0"
 #endif
+#ifndef GTASAMF_CORE_REVISION
+#define GTASAMF_CORE_REVISION "unknown"
+#endif
+
+#if defined(GTASAMF_EMBEDDED)
+#include "common/ui/ui_embed.h"
+#endif
 
 namespace gtasamf {
 
@@ -95,6 +102,17 @@ gtasamf_i32 CoreSession::start(const gtasamf_loader_info* info)
         }
     }
 #endif
+#if defined(GTASAMF_EMBEDDED)
+    // 005: the UI, from the host's RenderWare table (contracts/embed-ui.md)
+    if (id.decision.outcome == CoreOutcome::Ready) {
+        const gtasamf_host_identity* h = info->host;
+        std::string build;
+        if (h) build = std::string(h->product ? h->product : "") + " " + (h->version ? h->version : "") +
+                       " (" + (h->target ? h->target : "") + ")";
+        ui::embed_start({GTASAMF_CORE_VERSION, GTASAMF_CORE_REVISION, build},
+                        [this](LogLevel l, const char* e, const std::string& m) { services_.write(l, e, m); });
+    }
+#endif
     if (id.decision.outcome == CoreOutcome::Ready)
         services_.write(LogLevel::Info, "STARTUP_OUTCOME", "ready");
     else
@@ -114,6 +132,9 @@ void CoreSession::stop()
 #if !defined(GTASAMF_EMBEDDED)
     // 004: every hook removed (and checked) before SHUTDOWN
     for (const HookLogLine& h : services_.remove_hooks()) services_.write(h.level, h.event, h.message);
+#endif
+#if defined(GTASAMF_EMBEDDED)
+    ui::embed_stop(); // UI_STATS before SHUTDOWN
 #endif
     services_.write(LogLevel::Info, "SHUTDOWN", std::string("state=") + to_string(state_.state()));
     state_.stop();

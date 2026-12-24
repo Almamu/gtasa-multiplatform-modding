@@ -3,6 +3,23 @@ project(gtasamf LANGUAGES C CXX)
 
 set(GTASAMF_LOADER_VERSION "0.3.0" CACHE STRING "Version of the entrypoints (gtasamf.asi, embed glue)")
 set(GTASAMF_CORE_VERSION "0.3.0" CACHE STRING "Version of the core")
+# The source commit, shown where no version is set (specs/005-pause-menu-ui research R8).
+set(GTASAMF_CORE_REVISION "unknown")
+find_package(Git QUIET)
+if(GIT_FOUND)
+  execute_process(COMMAND "${GIT_EXECUTABLE}" rev-parse --short=9 HEAD
+                  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" OUTPUT_VARIABLE _gtasamf_rev
+                  OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET RESULT_VARIABLE _gtasamf_rev_rc)
+  if(_gtasamf_rev_rc EQUAL 0 AND _gtasamf_rev)
+    set(GTASAMF_CORE_REVISION "${_gtasamf_rev}")
+    execute_process(COMMAND "${GIT_EXECUTABLE}" diff --quiet HEAD
+                    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" RESULT_VARIABLE _gtasamf_dirty
+                    ERROR_QUIET)
+    if(NOT _gtasamf_dirty EQUAL 0)
+      string(APPEND GTASAMF_CORE_REVISION "-dirty")
+    endif()
+  endif()
+endif()
 set(GTASAMF_CORE_ABI_MAJOR_OVERRIDE "" CACHE STRING
     "Test only: build the core reporting this ABI major (quickstart V6)")
 
@@ -15,6 +32,7 @@ set_property(CACHE GTASAMF_TEST_FAULT_ON_START PROPERTY STRINGS "" throw seh)
 option(GTASAMF_TEST_EMPTY_REVISION "Test only: the embed glue declares an empty revision" OFF)
 # Symbols file loading (specs/003-asi-symbol-loading).
 option(GTASAMF_TEST_SYMBOL_PROBE "Test only: the PC core reads three known game data after loading symbols" OFF)
+option(GTASAMF_TEST_UI_FAULT_PANELS "Test only: the PC core registers two UI panels that fail (one throws, one faults)" OFF)
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
   set(_gtasamf_target_is_pc ON)
