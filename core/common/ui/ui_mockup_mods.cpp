@@ -22,9 +22,9 @@ void MockupMods::toggle(std::size_t i)
     if (i < mods_.size()) mods_[i].enabled = !mods_[i].enabled;
 }
 
-void MockupMods::draw(const UiInfo& info, const std::string& label)
+void MockupMods::draw(const UiInfo& info, const std::string& label, float origin_x, float origin_y)
 {
-    ImGui::SetNextWindowPos(ImVec2(320, 20), ImGuiCond_FirstUseEver); // beside the window list
+    ImGui::SetNextWindowPos(ImVec2(origin_x + 320, origin_y + 20), ImGuiCond_FirstUseEver); // beside the window list
     ImGui::SetNextWindowSize(ImVec2(620, 300), ImGuiCond_FirstUseEver);
     if (!ImGui::Begin(kTitle)) {
         ImGui::End();

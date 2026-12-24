@@ -20,28 +20,36 @@ std::string notice_text(const std::string& label)
     return "gtasamf " + label + " - F10 or click to open"; // ASCII: ImGui's built-in font has no dash
 }
 
+UiRect notice_keep_out(const UiRect& area)
+{
+    return {area.x, area.y + area.h - 0.12f * area.h, 0.30f * area.w, 0.12f * area.h};
+}
+
 UiRect notice_keep_out(int screen_w, int screen_h)
 {
-    const float w = static_cast<float>(screen_w), h = static_cast<float>(screen_h);
-    return {0, h - 0.12f * h, 0.30f * w, 0.12f * h};
+    return notice_keep_out(UiRect{0, 0, static_cast<float>(screen_w), static_cast<float>(screen_h)});
 }
 
 namespace {
 float notice_pad(float text_h) { return 0.25f * text_h; }
 } // namespace
 
-UiRect notice_rect(float text_w, float text_h, int screen_w, int screen_h)
+UiRect notice_rect(float text_w, float text_h, const UiRect& area)
 {
-    const UiRect keep = notice_keep_out(screen_w, screen_h);
-    const float h = static_cast<float>(screen_h);
-    const float m = 0.015f * h;
+    const UiRect keep = notice_keep_out(area);
+    const float m = 0.015f * area.h;
     const float pad = notice_pad(text_h);
     UiRect r;
     r.w = std::min(text_w + 2 * pad, keep.w - m);
     r.h = std::min(text_h + 2 * pad, keep.h - m);
-    r.x = m;
-    r.y = h - m - r.h;
+    r.x = area.x + m;
+    r.y = area.y + area.h - m - r.h;
     return r;
+}
+
+UiRect notice_rect(float text_w, float text_h, int screen_w, int screen_h)
+{
+    return notice_rect(text_w, text_h, UiRect{0, 0, static_cast<float>(screen_w), static_cast<float>(screen_h)});
 }
 
 int default_guard(void (*fn)(void*), void* arg, unsigned long* code)
@@ -96,7 +104,8 @@ bool Ui::init(const UiRwApi& rw, const PadLayout& pads, const UiInfo& info, Log 
     if (previous) ImGui::SetCurrentContext(previous);
 
     mockup_ = std::make_unique<MockupMods>();
-    register_panel("core/mockup", MockupMods::kTitle, [this] { mockup_->draw(info_, label_); });
+    register_panel("core/mockup", MockupMods::kTitle, [this] { const UiRect a = menu_area();
+        mockup_->draw(info_, label_, a.x, a.y); });
 
     available_ = true;
     last_us_ = clock_ ? clock_() : 0;
@@ -131,6 +140,14 @@ void Ui::shutdown(bool release_rw)
     mockup_.reset();
 }
 
+UiRect Ui::menu_area() const
+{
+    const float sw = static_cast<float>(screen_w_), sh = static_cast<float>(screen_h_);
+    if (area_.w <= 0 || area_.h <= 0) return {0, 0, sw, sh};
+    const float x = std::clamp(area_.x, 0.0f, sw - 1), y = std::clamp(area_.y, 0.0f, sh - 1);
+    return {x, y, std::min(area_.w, sw - x), std::min(area_.h, sh - y)};
+}
+
 void Ui::set_open(bool open, const char* by)
 {
     if (open == open_) return;
@@ -146,6 +163,11 @@ bool Ui::after_update_pads(const void* new_kb, const void* old_kb, const void* n
     screen_w_ = std::max(screen_w, 1);
     screen_h_ = std::max(screen_h, 1);
     frame_ = input_.read(new_kb, old_kb, new_mouse, old_mouse, pads_, screen_w_, screen_h_);
+    {   // the game's cursor can't leave its menu's area: neither does the UI's
+        const UiRect a = menu_area();
+        frame_.cursor_x = std::clamp(frame_.cursor_x, a.x, a.x + a.w - 1);
+        frame_.cursor_y = std::clamp(frame_.cursor_y, a.y, a.y + a.h - 1);
+    }
     have_frame_ = true;
 
     // the game drew its menu on the last frame: it is on screen now
@@ -192,7 +214,8 @@ void call_panel(void* arg)
 
 void Ui::draw_window_list()
 {
-    ImGui::SetNextWindowPos(ImVec2(20, 20), ImGuiCond_FirstUseEver);
+    const UiRect a = menu_area();
+    ImGui::SetNextWindowPos(ImVec2(a.x + 20, a.y + 20), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(280, 0), ImGuiCond_FirstUseEver);
     bool keep = true;
     if (ImGui::Begin("gtasamf", &keep, ImGuiWindowFlags_AlwaysAutoResize)) {
@@ -263,7 +286,7 @@ void Ui::after_draw_menu(bool menu_active, std::uint32_t game_state)
     if (dt <= 0.0f || dt > 0.25f) dt = 1.0f / 60;
     io.DeltaTime = dt;
     last_us_ = t0;
-    io.MouseDrawCursor = open_ && !game_cursor_;
+    io.MouseDrawCursor = open_; // on top of the windows, where the game's cursor is (set_menu_cursor)
     ImGui::GetStyle().FontScaleMain = std::max(1.0f, static_cast<float>(screen_h_) / 1080.0f);
 
     ImGui::NewFrame();
@@ -271,7 +294,8 @@ void Ui::after_draw_menu(bool menu_active, std::uint32_t game_state)
     // the notice, bottom-left, shortened to fit its box
     std::string text = notice_text(label_);
     ImVec2 size = ImGui::CalcTextSize(text.c_str());
-    UiRect box = notice_rect(size.x, size.y, screen_w_, screen_h_);
+    const UiRect area = menu_area();
+    UiRect box = notice_rect(size.x, size.y, area);
     const float pad = notice_pad(size.y);
     if (size.x > box.w - 2 * pad) { // the hint goes first, then the label is shortened
         text = "gtasamf " + label_;

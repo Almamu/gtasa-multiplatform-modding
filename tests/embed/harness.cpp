@@ -401,7 +401,9 @@ int run_ui()
     gtasamf_embed_rw rw = fake_rw();
     gtasamf_embed_host h = host();
     h.rw = &rw;
+    gtasamf_embed_menu_area(80, 0, 480, 480); // before start: a no-op
     check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "start returns ready");
+    gtasamf_embed_menu_area(80, 0, 480, 480); // the menu in a box in the middle
     for (int i = 0; i < 3; ++i) {
         check(p.update(false) == 0, "closed: the game keeps its input");
         gtasamf_embed_after_draw_menu(1, 9);

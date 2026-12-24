@@ -113,3 +113,9 @@ extern "C" void GTASAMF_CDECL gtasamf_embed_after_draw_menu(gtasamf_i32 menu_act
     if (!g_ui || !g_ui->available()) return;
     g_ui->after_draw_menu(menu_active != 0, game_state);
 }
+
+extern "C" void GTASAMF_CDECL gtasamf_embed_menu_area(gtasamf_i32 x, gtasamf_i32 y, gtasamf_i32 w, gtasamf_i32 h)
+{
+    if (!g_ui) return;
+    g_ui->set_menu_area(static_cast<float>(x), static_cast<float>(y), static_cast<float>(w), static_cast<float>(h));
+}
