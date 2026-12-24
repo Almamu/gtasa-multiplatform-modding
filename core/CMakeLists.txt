@@ -29,6 +29,20 @@ set(GTASAMF_CORE_SYMBOLS
   common/symbol_table.cpp)
 set(GTASAMF_CORE_SYMBOLS_WIN32
   platform/windows/symbols_win32.cpp)
+# Entry hooks (specs/004-asi-symbol-hooks): the PC DLL only, never embedded. The registry is
+# platform-neutral (host-tested); MinHook, the patcher and the PC's hook points are the PC backend's.
+set(GTASAMF_CORE_HOOKS
+  common/hook_registry.cpp)
+set(GTASAMF_CORE_HOOKS_WIN32
+  platform/windows/hook_patch_win32.cpp
+  platform/windows/hook_dispatch.cpp
+  platform/windows/pc_hook_points.cpp)
+set(GTASAMF_MINHOOK_SOURCES
+  "${_root}/third_party/minhook/src/buffer.c"
+  "${_root}/third_party/minhook/src/hook.c"
+  "${_root}/third_party/minhook/src/trampoline.c"
+  "${_root}/third_party/minhook/src/hde/hde32.c"
+  "${_root}/third_party/minhook/src/hde/hde64.c")
 set(GTASAMF_CORE_DLL_BACKEND
   platform/windows/core_entry.cpp
   platform/windows/dllmain.cpp
@@ -59,7 +73,7 @@ list(APPEND GTASAMF_EMBED_GLUE
 # What each variant is made of, for the variant-source guard (tests/host, CTest).
 set(_variants_file "${gtasamf_BINARY_DIR}/gtasamf_variant_sources.cmake")
 file(WRITE "${_variants_file}"
-  "set(DLL_SOURCES \"${GTASAMF_CORE_SHARED};${GTASAMF_CORE_CATALOG};${GTASAMF_CORE_SYMBOLS};${GTASAMF_CORE_SYMBOLS_WIN32};${GTASAMF_CORE_DLL_BACKEND}\")\n"
+  "set(DLL_SOURCES \"${GTASAMF_CORE_SHARED};${GTASAMF_CORE_CATALOG};${GTASAMF_CORE_SYMBOLS};${GTASAMF_CORE_SYMBOLS_WIN32};${GTASAMF_CORE_HOOKS};${GTASAMF_CORE_HOOKS_WIN32};${GTASAMF_MINHOOK_SOURCES};${GTASAMF_CORE_DLL_BACKEND}\")\n"
   "set(EMBED_SOURCES \"${GTASAMF_CORE_SHARED};${GTASAMF_CORE_DECLARED};${GTASAMF_EMBED_BACKEND};${GTASAMF_EMBED_GLUE}\")\n")
 set(GTASAMF_VARIANT_SOURCES_FILE "${_variants_file}" CACHE INTERNAL "")
 
@@ -86,7 +100,7 @@ endif()
 if(GTASAMF_BUILD_HOST_TESTS)
   add_library(gtasamf_core_common STATIC
     ${GTASAMF_CORE_SHARED} ${GTASAMF_CORE_DECLARED} ${GTASAMF_CORE_CATALOG}
-    ${GTASAMF_CORE_SYMBOLS})
+    ${GTASAMF_CORE_SYMBOLS} ${GTASAMF_CORE_HOOKS})
   target_include_directories(gtasamf_core_common
     PUBLIC "${_root}/include" "${CMAKE_CURRENT_SOURCE_DIR}"
     PRIVATE "${_gen}")
@@ -98,9 +112,19 @@ endif()
 
 # --- PC DLL (ASI path) -------------------------------------------------------------------------
 if(GTASAMF_BUILD_PC AND GTASAMF_BUILD_CORE AND WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+  # MinHook v1.3.4 (third_party/minhook/README.md), vendored C, built as upstream ships it.
+  add_library(gtasamf_minhook STATIC ${GTASAMF_MINHOOK_SOURCES})
+  target_include_directories(gtasamf_minhook PUBLIC "${_root}/third_party/minhook/include")
+  if(MSVC)
+    target_compile_options(gtasamf_minhook PRIVATE /W0)
+  else()
+    target_compile_options(gtasamf_minhook PRIVATE -w)
+  endif()
+
   add_library(gtasamf-core SHARED
     ${GTASAMF_CORE_SHARED} ${GTASAMF_CORE_CATALOG} ${GTASAMF_CORE_DLL_BACKEND}
-    ${GTASAMF_CORE_SYMBOLS} ${GTASAMF_CORE_SYMBOLS_WIN32})
+    ${GTASAMF_CORE_SYMBOLS} ${GTASAMF_CORE_SYMBOLS_WIN32}
+    ${GTASAMF_CORE_HOOKS} ${GTASAMF_CORE_HOOKS_WIN32})
   if(GTASAMF_TEST_SYMBOL_PROBE)
     # Test only (quickstart S2, research R9): reads three known data after loading symbols.
     target_sources(gtasamf-core PRIVATE platform/windows/symbols_probe.cpp)
@@ -109,7 +133,7 @@ if(GTASAMF_BUILD_PC AND GTASAMF_BUILD_CORE AND WIN32 AND CMAKE_SIZEOF_VOID_P EQU
   target_include_directories(gtasamf-core PRIVATE
     "${_root}/include" "${CMAKE_CURRENT_SOURCE_DIR}" "${_gen}")
   target_compile_features(gtasamf-core PRIVATE cxx_std_20)
-  target_link_libraries(gtasamf-core PRIVATE kernel32)
+  target_link_libraries(gtasamf-core PRIVATE gtasamf_minhook kernel32 user32)
   target_compile_definitions(gtasamf-core PRIVATE GTASAMF_BUILDING_CORE ${_core_defs})
   target_compile_options(gtasamf-core PRIVATE /W4 /permissive- /EHsc)
   set_target_properties(gtasamf-core PROPERTIES

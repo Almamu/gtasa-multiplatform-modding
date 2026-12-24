@@ -1,12 +1,18 @@
-# CTest guard (T045, SC-003): until a later feature introduces the central hook registry, no
-# code under core/ or loader/ may use memory-patching APIs.
+# CTest guard (001 T045; 004 T006, SC-005): no code under core/ or loader/ may patch game memory,
+# except the hook registry's patcher, core/platform/windows/hook_patch_win32.cpp, the only caller
+# of MinHook (constitution Principle IV). third_party/ (MinHook itself) isn't scanned.
 # Usage: cmake -DROOT=<repo> -P CheckNoGameWrites.cmake
 
-set(_banned "VirtualProtect|VirtualProtectEx|WriteProcessMemory|FlushInstructionCache")
+set(_banned "VirtualProtect|VirtualProtectEx|WriteProcessMemory|FlushInstructionCache|MH_[A-Za-z]+")
+set(_allowed "core/platform/windows/hook_patch_win32.cpp")
 file(GLOB_RECURSE _files "${ROOT}/core/*.cpp" "${ROOT}/core/*.h"
                          "${ROOT}/loader/*.cpp" "${ROOT}/loader/*.h")
 set(_hits "")
 foreach(_f IN LISTS _files)
+  file(RELATIVE_PATH _relf "${ROOT}" "${_f}")
+  if(_relf STREQUAL _allowed)
+    continue()
+  endif()
   file(READ "${_f}" _text)
   string(REPLACE ";" "," _text "${_text}")   # ";" and brackets would split or join CMake list items
   string(REPLACE "[" "(" _text "${_text}")
