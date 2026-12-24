@@ -233,7 +233,7 @@ the menu while open.
   PC DLL; the other UI sources (`common/ui/*`) allowed in both.
 - [X] T032 Run 004's H1 and 003's S1 with this core on the laptop (no regression; the per-frame hook's
   cost unchanged while the UI is hidden) and record them in `docs/verification/pc-ui.md`.
-- [ ] T033 Build and test every preset (`host`, `embed-linux-x86_64`, MSVC x86/x64) and CI.
+- [X] T033 Build and test every preset (`host`, `embed-linux-x86_64`, MSVC x86/x64) and CI.
 
 ---
 
