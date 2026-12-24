@@ -43,11 +43,13 @@ const TOAST_SECONDS = 8;
 const ICONS = ["story", "body", "jobs", "money", "feat", "master", "locked"];
 
 const value = (f, fallback) => { try { return f(); } catch (e) { return fallback; } };
-const glob = (i) => value(() => g.script_global_i32(i), 0);
-const stat = (id) => value(() => g.stat_get(id), 0);
+// Plain calls, no closure and try for each (that allocated on every call): a check that fails
+// (an error thrown) counts as not done, in grant's value(), and the watch step has its own try.
+const glob = (i) => g.script_global_i32(i);
+const stat = (id) => g.stat_get(id);
 const flag = (i, at = 1) => glob(i) >= at;
-const money = () => value(() => g.player_money(), 0);
-const wanted = () => value(() => g.player_wanted_level(), 0);
+const money = () => g.player_money();
+const wanted = () => g.player_wanted_level();
 
 // what the stateful checks remember between checks (reset each game)
 let w = {};
@@ -259,7 +261,7 @@ export function on_frame(dt) {
   since += dt;
   if (since >= WATCH_EVERY) {
     since = 0;
-    watchStep(value(() => g.game_time_ms(), 0));
+    try { watchStep(g.game_time_ms()); } catch (e) { /* a value v1 can't give: next second */ }
   }
   roundRobin();
   if (dirty) {

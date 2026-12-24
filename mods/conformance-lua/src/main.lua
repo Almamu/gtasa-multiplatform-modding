@@ -152,11 +152,11 @@ function lua_errors()
     "lua.coroutine_error", v2)
   local w = coroutine.wrap(function() local okk = pcall(function() coroutine.yield("across") end); return okk end)
   check(w() == "across" and w() == true, "lua.yield_across_pcall", nil)
-  -- deep recursion is an ordinary, catchable error: a stack overflow, or the mod's memory limit
-  -- when that comes first (Lua's stack may grow to a million slots)
-  local function down(n) return down(n + 1) + 1 end
-  ok, e = pcall(down, 1)
-  check(not ok and (e:find("stack overflow") ~= nil or e:find("not enough memory") ~= nil), "lua.deep_recursion", e)
+  -- an error 10,000 Lua calls deep comes back to the pcall at the top. (Not recursing until the
+  -- stack overflows: Lua may grow its stack to a million slots first, which took a minute in game.)
+  local function down(n) if n == 0 then error("deep") end return down(n - 1) + 1 end
+  ok, e = pcall(down, 10000)
+  check(not ok and e:find("deep") ~= nil, "lua.deep_error", e)
   local function cdown(n) return pcall(cdown, n + 1) end
   ok = pcall(cdown, 1)
   check(ok, "lua.c_stack_overflow_caught", ok)
