@@ -60,7 +60,7 @@ void GTASAMF_CDECL gtasamf_embed_after_hud_draw(gtasamf_i32 screen_w, gtasamf_i3
 |---|---|---|
 | `gtasamf_embed_host.game` | the start call | the PC backend reads the same through the symbols file (research R7) |
 | `gtasamf_embed_game.gang_wars` | the start call | the same table, filled from the symbols file |
-| `gtasamf_embed_<function>` (the five) | the first statement of `CGangWars::AddKillToProvocation`, `PickZoneToAttack`, `StartOffensiveGangWar`, `UpdateTerritoryUnderControlPercentage` and `CTheZones::FillZonesWithGangColours`, returning when it answers 1 | replace hooks at the start of those five symbols, installed only while a mod's policy differs from the game's rules; the same reimplementation runs (research R9). `StartOffensiveGangWar` only when the symbols file names `CGangWars::pDriveByCar` |
+| `gtasamf_embed_<function>` (the five) | the first statement of `CGangWars::AddKillToProvocation`, `PickZoneToAttack`, `StartOffensiveGangWar`, `UpdateTerritoryUnderControlPercentage` and `CTheZones::FillZonesWithGangColours`, returning when it answers 1 | replace hooks at the start of those five symbols, installed only while a mod's policy differs from the game's rules; the same reimplementation runs (research R9) |
 | `gtasamf_embed_after_hud_draw` | after `CHud::Draw()` returns | after-hook on `?Draw@CHud@@SAXXZ` |
 
 Rules: as 005's embed calls. Main thread only; no-ops before start, after stop, and when the

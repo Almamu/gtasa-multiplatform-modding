@@ -2,8 +2,7 @@
 // core's five gang-war functions (common/mods/gang_wars) reach PC 1.0 through a
 // gtasamf_embed_gang_wars filled from the symbols file, and run as **replace** hooks at the start of
 // the game's five functions, installed while a mod's policy differs from the game's rules and removed
-// when it's back to them. Only function-start hooks and named data: StartOffensiveGangWar is replaced
-// only when the symbols file names CGangWars::pDriveByCar, which it resets. PC DLL only.
+// when it's back to them. Only function-start hooks and named data. PC DLL only.
 #pragma once
 
 #include <functional>
@@ -22,8 +21,7 @@ class PcGangWars {
 public:
     using Log = std::function<void(const HookLogLine&)>;
 
-    // Resolves the names; false (the gangs capability off) when one the four always-replaced
-    // functions need is missing.
+    // Resolves the names; false (the gangs capability off) when one is missing.
     bool init(const SymbolTable& table);
     bool available() const { return available_; }
     // Where the hooks go and where their HOOK lines are written; set once the patcher exists.
@@ -36,7 +34,6 @@ public:
 
 private:
     bool available_ = false;
-    bool start_war_ = false; // pDriveByCar is in the symbols file
     gtasamf_embed_gang_wars access_{};
     std::vector<std::pair<std::string, std::uint64_t>> functions_; // the five, by name
     CodePatcher* patcher_ = nullptr;

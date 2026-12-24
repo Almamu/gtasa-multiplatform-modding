@@ -229,9 +229,8 @@ decompilation's versions on random worlds. The policy as implemented:
 - defensive wars anywhere: PickZoneToAttack skips the home exclusion and the Families' strength test;
 - zone colour mode 1: every gang blends into a zone's colour (the game: the first three).
 
-Retail's StartOffensiveGangWar replace needs `CGangWars::pDriveByCar`, which PC 1.0's symbols file
-lacks: until it's added, retail keeps the game's own (wars start only against the Ballas and the
-Vagos), and the other four are replaced.
+StartOffensiveGangWar resets `pDriveByCar`, a file-scope global in gangwars.cpp (`?pDriveByCar@@3PAVCAutomobile@@A`
+in PC 1.0's symbols file), so all five are replaced on retail.
 
 **Rationale**: only whole functions have symbols. Rewriting them from the decomp is the
 constitution's way (VIII) and keeps the API semantic, so other gang mods can use it too.

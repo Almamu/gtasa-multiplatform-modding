@@ -342,7 +342,7 @@ Collectibles on Radar (Lua) and Achievements.SA (JavaScript) behave like the ori
     functions; `tests/host/test_gang_wars.cpp` checks them against the decomp's with the game's policy;
   - `core/platform/windows/pc_gang_wars.cpp`: the table from the symbols file, and **replace** hooks
     (T044a) at the start of `CGangWars::AddKillToProvocation`, `PickZoneToAttack`,
-    `StartOffensiveGangWar` (only with `pDriveByCar` in the symbols file),
+    `StartOffensiveGangWar`,
     `UpdateTerritoryUnderControlPercentage` and `CTheZones::FillZonesWithGangColours`;
   - installed through a registry of their own when a policy first differs from the default, removed
     when all fields are back at default.

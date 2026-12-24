@@ -86,7 +86,7 @@ bool PcGangWars::init(const SymbolTable& t)
     named(g.TimeStarted, "?TimeStarted@CGangWars@@2IA");
     named(g.WarFerocity, "?WarFerocity@CGangWars@@2HA");
     named(g.bTrainingMission, "?bTrainingMission@CGangWars@@2_NA");
-    named(g.pDriveByCar, "?pDriveByCar@CGangWars@@2PAVCAutomobile@@A", false); // not in PC 1.0's file
+    named(g.pDriveByCar, "?pDriveByCar@@3PAVCAutomobile@@A"); // a file-scope global in gangwars.cpp
     named(g.GangRatings, "?GangRatings@CGangWars@@2PAHA");
     named(g.GangRatingStrength, "?GangRatingStrength@CGangWars@@2PAHA");
     named(g.gaGangColoursR, "?gaGangColoursR@@3PAEA");
@@ -116,9 +116,8 @@ bool PcGangWars::init(const SymbolTable& t)
     for (const char* name : {kAddKill, kPickZone, kStartWar, kTerritory, kFillZones}) {
         LookupResult r = t.lookup(name);
         if (r.status == LookupStatus::Found) functions_.push_back({name, r.address});
-        else if (name != kStartWar) ok = false;
+        else ok = false;
     }
-    start_war_ = g.pDriveByCar != nullptr && t.lookup(kStartWar).status == LookupStatus::Found;
     available_ = ok;
     mods::gang_wars::set_access(ok ? &access_ : nullptr);
     return ok;
@@ -138,14 +137,10 @@ void PcGangWars::apply(const mods::GangPolicy& policy)
         std::vector<HookTargetSpec> specs = {
             {HookPointId::GangPolicy, kAddKill, reinterpret_cast<void*>(&add_kill_detour), &g_tramp[0], HookKind::Replace},
             {HookPointId::GangPolicy, kPickZone, reinterpret_cast<void*>(&pick_zone_detour), &g_tramp[1], HookKind::Replace},
+            {HookPointId::GangPolicy, kStartWar, reinterpret_cast<void*>(&start_war_detour), &g_tramp[2], HookKind::Replace},
             {HookPointId::GangPolicy, kTerritory, reinterpret_cast<void*>(&territory_detour), &g_tramp[3], HookKind::Replace},
             {HookPointId::GangPolicy, kFillZones, reinterpret_cast<void*>(&fill_zones_detour), &g_tramp[4], HookKind::Replace},
         };
-        // without pDriveByCar the game's own StartOffensiveGangWar stays (wars start only against the
-        // Ballas and the Vagos)
-        if (start_war_)
-            specs.push_back({HookPointId::GangPolicy, kStartWar, reinterpret_cast<void*>(&start_war_detour), &g_tramp[2],
-                             HookKind::Replace});
         registry_ = std::make_unique<HookRegistry>(*patcher_);
         auto lookup = [this](std::string_view n) {
             for (const auto& [name, address] : functions_)
