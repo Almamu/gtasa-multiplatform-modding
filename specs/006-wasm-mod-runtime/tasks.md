@@ -331,7 +331,7 @@ Collectibles on Radar (Lua) and Achievements.SA (JavaScript) behave like the ori
   - zones: `CTheZones::NavigationZoneArray`/`ZoneInfoArray`.
   Struct field offsets come from the decomp and stay in this file. A missing symbol makes its
   capability unavailable.
-- [ ] T044a [US4] Add a **replace** kind to 004's registry (`core/common/hook_registry.{h,cpp}`,
+- [X] T044a [US4] Add a **replace** kind to 004's registry (`core/common/hook_registry.{h,cpp}`,
   `HookKind::Replace`, logged `kind=replace`): the detour runs instead of the original and never
   calls the trampoline; installed and removed like before/after hooks, with the original bytes
   restored. Add cases to `tests/host/test_hook_registry.cpp` and `tests/pc/hooks_win32_test.cpp` (a
@@ -357,7 +357,7 @@ Collectibles on Radar (Lua) and Achievements.SA (JavaScript) behave like the ori
   table.
 - [X] T048 [US4] Document the additions in `docs/embedding.md`, with the retail equivalents
   (Principle VIII).
-- [ ] T049 [US4] sa_modern change (separate PR, branch `gtasamf-mods`):
+- [X] T049 [US4] sa_modern change (separate PR, branch `gtasamf-mods`):
   - `src/Game/Core/GtasamfGame.cpp` implementing `gtasamf_embed_game` from the game's own classes;
   - `GtasamfGame.cpp` also fills `gtasamf_embed_gang_wars` from the game's statics and functions;
   - `gtasamf_embed_<function>` as the first statement of the five gang-war functions (returning when
@@ -366,6 +366,8 @@ Collectibles on Radar (Lua) and Achievements.SA (JavaScript) behave like the ori
   - the game-start, frame and game-end calls (T022);
   - bump the `thirdparty/gtasamf` submodule; build files (Linux CMake include, `tools/windows.py`,
     VS project).
+  Merged as sa_modern #5885 (c105f07c5), the submodule at 9bc7377 on this branch: it moves to main's
+  commit when 006 merges.
 - [ ] T050 [P] [US4] Port ExGangWars in C++ in `mods/exgangwars/`: wars with every gang through the
   policy, defensive wars anywhere, density-blended colours. `mod.ini` credits Silent (MIT).
 - [ ] T051 [P] [US4] Port Collectibles on Radar in Lua in `mods/collectibles-on-radar/`: blips for

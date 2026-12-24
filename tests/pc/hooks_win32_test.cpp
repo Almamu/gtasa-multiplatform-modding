@@ -45,6 +45,10 @@ __declspec(allocate(".hktst")) unsigned char f_int3[16] = {
 // 005: an after-target, CGame::Process's start again, returning 43
 __declspec(allocate(".hktst")) unsigned char f_after[16] = {
     0x83, 0xec, 0x0c, 0x53, 0x56, 0x5e, 0x5b, 0x83, 0xc4, 0x0c, 0xb8, 0x2b, 0x00, 0x00, 0x00, 0xc3};
+// 006: a replace-target, CGangWars::AddKillToProvocation-like: push esi; mov esi,[esp+8] | then
+// mov eax,esi; inc eax; pop esi; ret (returns x+1)
+__declspec(allocate(".hktst")) unsigned char f_replace[16] = {
+    0x56, 0x8b, 0x74, 0x24, 0x08, 0x8b, 0xc6, 0x40, 0x5e, 0xc3, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90};
 
 volatile std::uint32_t g_data = 0; // in .data: not code
 volatile std::uint32_t g_frames = 100;
@@ -83,6 +87,7 @@ SymbolLookup lookup()
         if (n == "jmp") return {LookupStatus::Found, addr(f_jmp)};
         if (n == "int3") return {LookupStatus::Found, addr(f_int3)};
         if (n == "after") return {LookupStatus::Found, addr(f_after)};
+        if (n == "replace") return {LookupStatus::Found, addr(f_replace)};
         if (n == "data") return {LookupStatus::Found, addr(const_cast<std::uint32_t*>(&g_data))};
         return {LookupStatus::Missing, 0};
     };
@@ -347,4 +352,44 @@ TEST_CASE("005: a panel that faults (access violation) is contained by the SEH g
     CHECK(faults == 1);
     CHECK(u.available());
     u.shutdown();
+}
+
+// ---- 006 T044a ---------------------------------------------------------------------------------
+
+namespace {
+
+IntFn o_replace;          // filled by MinHook; a replace detour never calls it
+HookRegistry* g_replace_reg = nullptr;
+
+// Replace kind: the core's version runs instead of the game's (pc_gang_wars.cpp's detours)
+int __cdecl d_replace(int x)
+{
+    if (g_replace_reg) g_replace_reg->fired(0, 1);
+    return x * 100;
+}
+
+} // namespace
+
+TEST_CASE("006: a replace hook through MinHook runs instead of the original; removal restores it")
+{
+    const auto before = bytes(f_replace);
+    CHECK(reinterpret_cast<IntFn>(&f_replace[0])(4) == 5);
+    Win32CodePatcher patcher(GetCurrentThreadId());
+    HookRegistry reg(patcher);
+    g_replace_reg = &reg;
+    reg.install_all({{HookPointId::PerFrame, "replace", reinterpret_cast<void*>(&d_replace),
+                      reinterpret_cast<void**>(&o_replace), HookKind::Replace}},
+                    lookup());
+    REQUIRE(reg.targets()[0].state == TargetState::Installed);
+    CHECK(reg.targets()[0].kind == HookKind::Replace);
+    CHECK(format_hook_line(reg.targets()[0]).message.find("kind=replace") != std::string::npos);
+    CHECK(f_replace[0] == 0xe9);
+    CHECK(reinterpret_cast<IntFn>(&f_replace[0])(4) == 400); // the replacement's result
+    CHECK(reinterpret_cast<IntFn>(&f_replace[0])(7) == 700);
+    CHECK(reg.targets()[0].calls == 2);
+    reg.remove_all();
+    g_replace_reg = nullptr;
+    patcher.shutdown();
+    CHECK(bytes(f_replace) == before);
+    CHECK(reinterpret_cast<IntFn>(&f_replace[0])(4) == 5); // the original again
 }
