@@ -82,16 +82,16 @@ set(GTASAMF_IMGUI_SOURCES
   "${_root}/third_party/imgui/imgui_tables.cpp"
   "${_root}/third_party/imgui/imgui_widgets.cpp")
 set(GTASAMF_IMGUI_DEFS IMGUI_DISABLE_DEMO_WINDOWS IMGUI_DISABLE_OBSOLETE_FUNCTIONS)
-# WAMR 2.4.6 (third_party/wamr/README.md), vendored subset: the classic interpreter with legacy
-# exception handling and instruction metering, no AOT/JIT/WASI, software bounds checks only (no
-# signal or exception handlers in the game), the portable invokeNative (spec 006, research R1, R14).
+# WAMR 2.4.6 (third_party/wamr/README.md), vendored subset: the fast interpreter with instruction
+# metering, no exception handling, no AOT/JIT/WASI, software bounds checks only (no signal or
+# exception handlers in the game), the portable invokeNative (spec 006, research R1, R14, R17).
 set(_wamr "${_root}/third_party/wamr/core")
 file(GLOB GTASAMF_WAMR_SOURCES
   "${_wamr}/iwasm/common/*.c" "${_wamr}/shared/utils/*.c" "${_wamr}/shared/mem-alloc/*.c"
   "${_wamr}/shared/mem-alloc/ems/*.c")
 list(APPEND GTASAMF_WAMR_SOURCES
   "${_wamr}/iwasm/common/arch/invokeNative_general.c"
-  "${_wamr}/iwasm/interpreter/wasm_interp_classic.c"
+  "${_wamr}/iwasm/interpreter/wasm_interp_fast.c"
   "${_wamr}/iwasm/interpreter/wasm_loader.c"
   "${_wamr}/iwasm/interpreter/wasm_runtime.c")
 if(WIN32)
@@ -123,14 +123,13 @@ endif()
 list(APPEND GTASAMF_WAMR_SOURCES ${_wamr_platform_sources})
 list(APPEND GTASAMF_WAMR_DEFS
   "WASM_RUNTIME_API_EXTERN=" "WASM_API_EXTERN=" # static: no dllimport/dllexport (mods/wamr.h)
-  WASM_ENABLE_INTERP=1 WASM_ENABLE_FAST_INTERP=0 WASM_ENABLE_AOT=0 WASM_ENABLE_JIT=0
+  WASM_ENABLE_INTERP=1 WASM_ENABLE_FAST_INTERP=1 WASM_ENABLE_AOT=0 WASM_ENABLE_JIT=0
   WASM_ENABLE_FAST_JIT=0 WASM_ENABLE_LAZY_JIT=0 WASM_ENABLE_LIBC_BUILTIN=0 WASM_ENABLE_LIBC_WASI=0
-  WASM_ENABLE_EXCE_HANDLING=1 WASM_ENABLE_TAGS=1 WASM_ENABLE_INSTRUCTION_METERING=1
+  WASM_ENABLE_EXCE_HANDLING=0 WASM_ENABLE_TAGS=0 WASM_ENABLE_INSTRUCTION_METERING=1
   WASM_ENABLE_BULK_MEMORY=1 WASM_ENABLE_REF_TYPES=1 WASM_ENABLE_SIMD=0 WASM_ENABLE_MULTI_MODULE=0
   WASM_ENABLE_SHARED_MEMORY=0 WASM_ENABLE_THREAD_MGR=0 WASM_ENABLE_MINI_LOADER=0
   WASM_DISABLE_HW_BOUND_CHECK=1 WASM_DISABLE_STACK_HW_BOUND_CHECK=1
   WASM_DISABLE_WAKEUP_BLOCKING_OP=1 WASM_ENABLE_INVOKE_NATIVE_GENERAL=1
-  BLOCK_ADDR_CACHE_SIZE=1024 # 64 thrashes in the script runtimes' big interpreter loops: 25x slower (research R17)
   BH_MALLOC=wasm_runtime_malloc BH_FREE=wasm_runtime_free)
 set(GTASAMF_WAMR_INCLUDES
   "${_wamr}" "${_wamr}/iwasm/include" "${_wamr}/iwasm/common" "${_wamr}/iwasm/interpreter"

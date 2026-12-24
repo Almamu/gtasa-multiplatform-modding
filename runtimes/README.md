@@ -19,10 +19,14 @@ tests.
 
 | File | Built with | sha256 |
 |---|---|---|
-| `lua/lua.wasm` | Lua 5.5.1 + `lua/gtasamf_lua*.{c,h}`, clang 21.1.8 + wasi-libc 32 (nixpkgs `c555305170f8bdcc9d420912c04cdf3d6d61d08c`, `pkgsCross.wasi32`) | `66b99e4fd0b55a92a85cfa8d6f4394fb85e223bf5a2e3611b8cbedc84075c777` |
-| `js/javascript.wasm` | quickjs-ng 0.19.0 + `js/gtasamf_js*.{c,h}`, the same toolchain | `777d8bf02c3a9e75dad1d0582d31afac2384dc92ebd61a8fc849a4e27fae8a4f` |
+| `lua/lua.wasm` | Lua 5.5.1 + `lua/gtasamf_lua*.{c,h}` and `lua/shim/setjmp.h`, clang 21.1.8 + wasi-libc 32 (nixpkgs `c555305170f8bdcc9d420912c04cdf3d6d61d08c`, `pkgsCross.wasi32`), then Binaryen 133's `wasm-opt --asyncify` (research R18) | `dfc9dbff5439437f7e3d47e1799325e12cd60c991f1fe6aa10aedbd7ea6634c8` |
+| `js/javascript.wasm` | quickjs-ng 0.19.0 + `js/gtasamf_js*.{c,h}`, the same toolchain | `eb4f55624f1e170f4cb1bd00d38e71f4307ade266eca07c457bb66132fb9745e` |
 
-Rebuild with `cmake -S runtimes -B build/runtimes -DGTASAMF_WASI_CC=wasm32-unknown-wasip1-clang` and
-`cmake --build build/runtimes`; with the same toolchain the bytes are identical (CI job `runtimes`).
+Rebuild with `cmake -S runtimes -B build/runtimes -DGTASAMF_WASI_CC=wasm32-unknown-wasip1-clang
+-DGTASAMF_WASM_OPT=wasm-opt` and `cmake --build build/runtimes`; with the same toolchain the bytes are identical (CI job `runtimes`).
 Lua is built without `io`, `os` and `debug`; both get only gtasamf's WASI subset (research R14).
 The bindings `gtasamf_lua.c` and `gtasamf_js.c` are generated from `api/host-interface.json`.
+Neither module uses WebAssembly exception handling (gtasamf runs mods on WAMR's fast interpreter,
+research R17). Lua's errors are an Asyncify unwind instead of `longjmp`: `lua/gtasamf_lua_throw.{c,h}`
+replace its `LUAI_THROW` and `LUAI_TRY`, which Lua leaves to the build, so its sources stay
+unmodified (research R18).

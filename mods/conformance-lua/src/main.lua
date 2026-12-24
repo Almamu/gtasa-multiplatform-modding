@@ -106,7 +106,63 @@ function on_loaded(api_minor)
   cells.text.value = "changed"
   check(cells.text.value == "changed", "debug_text.set")
   is(g.OK, "debug_action", g.debug_action("press me", KS.action))
+  lua_errors()
   C.summary("on_loaded")
+end
+
+-- The language's own error handling (research R18: Lua's throw and try are an Asyncify unwind,
+-- not longjmp): every way a script raises and catches errors must still behave as in PUC Lua.
+function lua_errors()
+  local ok, e = pcall(error, "plain")
+  check(not ok and e == "plain", "lua.pcall_error", e)
+  ok, e = pcall(function() error({ code = 7 }) end)
+  check(not ok and type(e) == "table" and e.code == 7, "lua.error_table", e)
+  ok, e = pcall(function() error("with position") end)
+  check(not ok and e:find("main.lua:%d+: with position") ~= nil, "lua.error_position", e)
+  ok, e = pcall(function() error("level 2", 2) end)
+  check(not ok and e == "level 2" or (e and e:find("level 2")), "lua.error_level", e)
+  -- nested: the inner pcall catches, the outer one sees success, then its own error
+  local inner_ok, outer_ok, outer_e
+  outer_ok, outer_e = pcall(function()
+    inner_ok = pcall(error, "inner")
+    error("outer")
+  end)
+  check(inner_ok == false and not outer_ok and outer_e:find("outer") ~= nil, "lua.pcall_nested", outer_e)
+  -- runtime errors from the VM and from C functions
+  ok, e = pcall(function() local t = nil; return t.x end)
+  check(not ok and e:find("attempt to index") ~= nil, "lua.vm_error", e)
+  ok, e = pcall(string.rep)
+  check(not ok and e:find("bad argument") ~= nil, "lua.c_error", e)
+  ok, e = pcall(string.format, "%d", "x")
+  check(not ok and e:find("bad argument") ~= nil, "lua.format_error", e)
+  -- xpcall's handler runs with the error, and its result comes back
+  ok, e = xpcall(function() error("handled") end, function(m) return "handler: " .. m end)
+  check(not ok and e:find("^handler: .*handled") ~= nil, "lua.xpcall", e)
+  ok, e = xpcall(function() return 5 end, print)
+  check(ok and e == 5, "lua.xpcall_ok", e)
+  -- an error in a metamethod
+  local mt = setmetatable({}, { __add = function() error("no adding") end })
+  ok, e = pcall(function() return mt + 1 end)
+  check(not ok and e:find("no adding") ~= nil, "lua.metamethod_error", e)
+  -- coroutines: an error ends the coroutine and comes out of resume; yields cross pcall
+  local co = coroutine.create(function() coroutine.yield(1); error("in coroutine") end)
+  local r1, v1 = coroutine.resume(co)
+  local r2, v2 = coroutine.resume(co)
+  check(r1 and v1 == 1 and not r2 and v2:find("in coroutine") ~= nil and coroutine.status(co) == "dead",
+    "lua.coroutine_error", v2)
+  local w = coroutine.wrap(function() local okk = pcall(function() coroutine.yield("across") end); return okk end)
+  check(w() == "across" and w() == true, "lua.yield_across_pcall", nil)
+  -- deep recursion is an ordinary, catchable error: a stack overflow, or the mod's memory limit
+  -- when that comes first (Lua's stack may grow to a million slots)
+  local function down(n) return down(n + 1) + 1 end
+  ok, e = pcall(down, 1)
+  check(not ok and (e:find("stack overflow") ~= nil or e:find("not enough memory") ~= nil), "lua.deep_recursion", e)
+  local function cdown(n) return pcall(cdown, n + 1) end
+  ok = pcall(cdown, 1)
+  check(ok, "lua.c_stack_overflow_caught", ok)
+  -- and after all that, the state still works
+  ok, e = pcall(function() return ("%d-%s"):format(42, "ok") end)
+  check(ok and e == "42-ok", "lua.after_errors", e)
 end
 
 function on_game_start(mid_game)

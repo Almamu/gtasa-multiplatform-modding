@@ -1600,6 +1600,9 @@ wasm_interp_call_func_bytecode(WASMModuleInstance *module,
 #if WASM_CPU_SUPPORTS_UNALIGNED_ADDR_ACCESS == 0
         frame_ip++;
 #endif
+        /* gtasamf patch 0002: switch dispatch never checked the instruction limit (labels-as-values
+         * dispatch does it in FETCH_OPCODE_AND_DISPATCH), so a runaway module never stopped */
+        CHECK_INSTRUCTION_LIMIT();
         switch (opcode) {
 #else
     goto *handle_table[WASM_OP_IMPDEP];

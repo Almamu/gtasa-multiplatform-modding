@@ -45,8 +45,9 @@ wasm32. MVP plus mutable-globals, sign-extension, bulk-memory, non-trapping floa
 multi-value and reference types (Rust always links a `compiler_builtins` built with reference types,
 and clang ≥ 19 enables them by default; LLVM's sub-features `bulk-memory-opt` and
 `call-indirect-overlong` come with them). Not supported: threads, SIMD, exceptions, GC, memory64, tail calls, WASI. Imports only
-from module `gtasamf`. (gtasamf's own language runtimes also use legacy exception handling and an
-internal WASI subset, research R14; compiled mods can't.)
+from module `gtasamf`. (gtasamf's own language runtimes also use an internal WASI subset, research R14;
+compiled mods can't. Nothing uses exceptions: mods run on WAMR's fast interpreter, which has none,
+research R17 and R18.)
 
 ## State files
 

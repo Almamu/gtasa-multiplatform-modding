@@ -384,7 +384,7 @@ scanning the bytecode, and caches the answer in a table in the exec env of
 `JS_CallInternal` and Lua's `luaV_execute` enter hundreds of nested blocks per operation, so the
 table thrashes and nearly every block entry rescans part of a huge function.
 
-**Decision**: `BLOCK_ADDR_CACHE_SIZE=1024` (core/CMakeLists.txt, one of WAMR's PUBLIC definitions,
+**First decision** (superseded the same day, below): `BLOCK_ADDR_CACHE_SIZE=1024` (core/CMakeLists.txt, one of WAMR's PUBLIC definitions,
 so every unit that sees `WASMExecEnv` agrees). That's 48 KiB per instance on x64 and 24 KiB on x86.
 Measured on the same benchmark (average per frame, Release):
 
@@ -403,6 +403,80 @@ compare values over time. Collectibles on Radar scans one kind a frame (a refres
 Host tests: Achievements went from about 50 ms to 0.6 ms per frame, and Collectibles from 12 ms
 to 0.8 ms.
 
-**Still open**: a JavaScript loop iteration still costs about 28 µs. The fast interpreter
-precomputes branch targets but has no exception handling, and Lua's `setjmp` needs it (R14). A
-faster engine for script mods belongs with SC-002's measurement on the laptop (T061).
+**Then the real cause**: even with the cache, a JavaScript loop iteration cost about 28 µs. With
+WAMR counting instructions per wasm function, about 680,000 of a 100-iteration loop's instructions
+were in `JS_CallInternal`, about 6,800 per iteration. A C `switch` with a few hundred cases
+compiles to that many nested `block`s and a `br_table`. Native engines and JITs treat `block` as
+free, but the classic interpreter executes every one, on every bytecode the script runs. Lua's
+`luaV_execute` has the same shape.
+
+**Decision (2026-12-24, the user's choice)**: WAMR's **fast interpreter** (`WASM_ENABLE_FAST_INTERP=1`),
+which compiles blocks and branches away when it loads a module. The cache setting goes (the fast
+interpreter doesn't use it). Same JavaScript benchmark, Release:
+
+| JS frame | classic, cache 1024 | fast interpreter |
+|---|---|---|
+| empty `on_frame` | 46 µs | 3 µs |
+| 100-iteration loop | 2894 µs | 98 µs |
+| 100 host calls | 3705 µs | 198 µs |
+
+The fast interpreter has no exception handling (R14), which Lua's errors needed. R18 gives Lua
+another way to raise them. Instruction metering works the same, and so does the switch-dispatch
+build that MSVC uses (CI's `WASM_ENABLE_LABELS_AS_VALUES=0` job). The ports per frame in the host
+tests, Release: Achievements 118 µs on average (it was 611 µs with the cache, about 50 ms
+before it), Collectibles on Radar 445 µs (804 µs, 12 ms).
+
+## R18. Lua's errors without WebAssembly exception handling (2026-12-24)
+
+**Problem**: the fast interpreter (R17) has no exception handling, and no WAMR release adds it to
+the fast interpreter (issues #3435 and #3753 are open, with no work under way). PUC Lua raises
+errors with `longjmp`, which wasi-sdk builds on wasm exceptions. The same goes for every Lua
+written in C and every wrapper of one (mlua's wasm builds need wasm exceptions; Luau uses C++
+exceptions or `longjmp`).
+
+**Alternatives looked at**: Rust implementations whose errors are `Result` values. omniLua (a port
+of PUC 5.4 and 5.5, MIT) has the right semantics and built-in limits, but it's young, has one
+maintainer, and the binding would have to be rewritten in Rust. piccolo lacks most of the string
+library and `xpcall`. rilua is Lua 5.1. Go implementations (golua, gopher-lua) make modules of
+several MB that run slowly under an interpreter. Keeping the classic interpreter for every mod
+loses R17's gain.
+
+**Decision**: PUC Lua 5.5.1, unmodified, with its throw and try replaced through the hooks Lua
+provides (`LUAI_THROW`, `LUAI_TRY` in `ldo.c`), implemented on Binaryen's Asyncify:
+- `runtimes/lua/gtasamf_lua_throw.h`, force-included: `LUAI_THROW` calls `gtasamf_lua_throw()`,
+  which sets a flag and starts an Asyncify unwind. Every instrumented frame then returns at once,
+  saving its locals to a buffer (256 KiB; Lua's C stack is bounded by `LUAI_MAXCCALLS`).
+- `LUAI_TRY` calls `gtasamf_lua_try(f, L, ud)`, which Asyncify leaves alone
+  (`asyncify-removelist`). When `f` returns during an unwind, it stops the unwind and returns
+  normally, and Lua carries on with the status `luaD_throw` set, exactly as after a `longjmp`.
+  Nothing is ever rewound, so a protected call costs nothing until something throws.
+- `runtimes/lua/shim/setjmp.h`: an empty `<setjmp.h>` (with a placeholder `jmp_buf`), because
+  `ldo.c` includes it whatever `LUAI_THROW` is, and wasi-libc's refuses to compile without wasm
+  exceptions.
+- `lua.wasm` is linked as before (without exception handling) and goes through
+  `wasm-opt --asyncify --pass-arg=asyncify-removelist@gtasamf_lua_try -O2`.
+
+**The rule it adds**: an unwind can't cross a host frame. Lua never calls back into the module from
+inside a host call, so this holds. It's the same rule `longjmp` had, but now a break traps instead
+of silently working.
+
+**Checked**: the host tests pass under the fast interpreter, including `fault-lua-error`, developer
+mode, and new error-semantics checks in `conformance-lua`: `error` with strings, tables and levels,
+nested `pcall`, VM and C-function errors, `xpcall` with a handler, errors in metamethods, an error
+ending a coroutine, `yield` across `pcall`, deep recursion, a C-stack overflow (`pcall` nested 200
+deep), and the state still working afterwards.
+
+**Cost**: `lua.wasm` grows from 334 KB to 530 KB. Lua on the fast interpreter, Release, per frame:
+
+| Lua frame | with Asyncify | without (no errors possible) |
+|---|---|---|
+| empty `on_frame` | 6 µs | 3 µs |
+| 1000-iteration loop | 272 µs | 227 µs |
+| 100 `stat_get` | 129 µs | 77 µs |
+| 100 small tables | 799 µs | 475 µs |
+| 100 `collectible_get` | 1520 µs | 970 µs |
+
+What remains is allocation: a table costs about 4 µs interpreted, and the binding returns each
+structure as a table (`collectible_get` makes two). Lua's generational collector doesn't help, so
+the cost is the allocation itself. Ways to cut it, still to decide: a binding change for structures (multiple
+return values instead of tables), or a JIT.
