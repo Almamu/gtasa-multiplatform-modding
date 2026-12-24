@@ -429,6 +429,18 @@ build that MSVC uses (CI's `WASM_ENABLE_LABELS_AS_VALUES=0` job). The ports per 
 tests, Release: Achievements 118 µs on average (it was 611 µs with the cache, about 50 ms
 before it), Collectibles on Radar 445 µs (804 µs, 12 ms).
 
+**Dispatch**: WAMR enables computed-goto dispatch only under `__GNUC__`, which clang-cl doesn't
+define, so the clang-cl cores (retail's) used switch dispatch, about 1.4 times slower on the
+script runtimes. `core/CMakeLists.txt` now turns it on for any Clang; only MSVC's cl (sa_modern's
+Windows build) keeps the switch.
+
+**What script mods should avoid** (found tuning Collectibles on Radar): host calls in a loop over
+things that don't change (it now reads each collectible's position once per game and re-reads the
+collected flags 8 a frame), and turning numbers into strings in a hot loop (Lua and QuickJS
+format numbers through the C library's printf, which costs microseconds interpreted). Its steady
+state on a game-sized world (320 collectibles), Release: 208 µs a frame, now 90 µs; Achievements
+52 µs.
+
 ## R18. Lua's errors without WebAssembly exception handling (2026-12-24)
 
 **Problem**: the fast interpreter (R17) has no exception handling, and no WAMR release adds it to

@@ -131,6 +131,13 @@ list(APPEND GTASAMF_WAMR_DEFS
   WASM_DISABLE_HW_BOUND_CHECK=1 WASM_DISABLE_STACK_HW_BOUND_CHECK=1
   WASM_DISABLE_WAKEUP_BLOCKING_OP=1 WASM_ENABLE_INVOKE_NATIVE_GENERAL=1
   BH_MALLOC=wasm_runtime_malloc BH_FREE=wasm_runtime_free)
+# WAMR enables labels-as-values dispatch only for __GNUC__, which clang-cl doesn't define, so the
+# clang-cl cores (the retail core, the Windows embed presets) ran the slower switch dispatch (about
+# 1.4x on the script runtimes, research R17). Any Clang has the extension; only MSVC's cl lacks it.
+# CI's switch-dispatch job forces 0 through CMAKE_C_FLAGS, which wins.
+if(CMAKE_C_COMPILER_ID STREQUAL "Clang" AND NOT CMAKE_C_FLAGS MATCHES "WASM_ENABLE_LABELS_AS_VALUES")
+  list(APPEND GTASAMF_WAMR_DEFS WASM_ENABLE_LABELS_AS_VALUES=1)
+endif()
 set(GTASAMF_WAMR_INCLUDES
   "${_wamr}" "${_wamr}/iwasm/include" "${_wamr}/iwasm/common" "${_wamr}/iwasm/interpreter"
   "${_wamr}/shared/utils" "${_wamr}/shared/mem-alloc" "${_wamr}/shared/platform/include"

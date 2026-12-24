@@ -143,7 +143,7 @@ TEST_CASE("Collectibles on Radar (Lua): blips near the player, the nearest of a 
     collectibles_world(f.game);
     REQUIRE(f.start());
     REQUIRE(f.has("MOD_LOADED", "id=collectibles-on-radar"));
-    f.run_frames(5); // a scan: one kind a frame
+    f.run_frames(12); // loading the positions, then a scan (one kind a frame)
 
     const std::uint32_t tag = 0x55FF55FF, oyster = 0xFFFF99FF, usj = 0xCC99FFFF;
     CHECK(count_blips(f.game, tag, false) == 1);    // the uncollected tag 10 m away, not the collected one
@@ -156,13 +156,13 @@ TEST_CASE("Collectibles on Radar (Lua): blips near the player, the nearest of a 
 
     // the tag gets sprayed: its blip goes at the next refresh, and the far one becomes the nearest
     f.game.collectibles[static_cast<int>(CollectibleKind::Tag)][0].collected = true;
-    f.run_frames(20); // > 0.5 s
+    f.run_frames(30); // a refresh (0.5 s) and its scan
     CHECK(count_blips(f.game, tag, false) == 0);
     CHECK(count_blips(f.game, tag, true) == 1);
 
     // the player walks to the oysters: in range now, so no longer forced to the edge
     f.game.position = Vec3{700, 0, 0};
-    f.run_frames(20);
+    f.run_frames(30);
     CHECK(count_blips(f.game, oyster, false) == 2);
     CHECK(count_blips(f.game, oyster, true) == 0);
 
@@ -189,7 +189,7 @@ TEST_CASE("Collectibles on Radar (Lua): the original's settings, written on firs
     std::ofstream(dir / "settings.ini") << "show_usjs=0\nshow_nearest=0\ncolor_tag=#112233\ncolor_oyster=nonsense\n";
     collectibles_world(f.game);
     REQUIRE(f.start());
-    f.run_frames(5); // a scan: one kind a frame
+    f.run_frames(12); // loading the positions, then a scan (one kind a frame)
     CHECK(count_blips(f.game, 0x112233FF, false) == 1);
     CHECK(count_blips(f.game, 0xCC99FFFF, false) == 0); // jumps off
     CHECK(count_blips(f.game, 0xFFFF99FF, true) == 0);  // no nearest

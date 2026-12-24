@@ -3,7 +3,7 @@
 --
 -- The uncollected tags, snapshots, horseshoes, oysters and unique stunt jumps within `range` of
 -- the player get a radar blip in their kind's colour; a kind with none in range shows its nearest
--- at the radar's edge (show_nearest). Collected ones lose their blip at the next refresh.
+-- at the radar's edge (show_nearest). Collected ones lose their blip within about a second.
 --
 -- The settings mirror CollectiblesOnRadar.SA.ini's [MAIN] and [COLORS] (same names, same
 -- defaults), in gtasamf/mod-data/collectibles-on-radar/settings.ini, written on the first start:
@@ -66,32 +66,95 @@ local function read_settings()
   settings.range = range
 end
 
--- A scan reads one kind a frame, so a refresh never costs a frame all 320 collectibles.
+-- The collectibles never move, so each one's position is read once per game, LOAD_PER_FRAME a
+-- frame, into `cache`. After that only whether each is collected is re-read, POLL_PER_FRAME a
+-- frame in the background (a full round of the ~320 in about 40 frames), and the blips are worked
+-- out from the cache, one kind a frame, with no host calls.
+local LOAD_PER_FRAME = 40
+local POLL_PER_FRAME = 8
+local cache = nil     -- this game's: cache[k] = { n =, x = {}, y = {}, z = {}, got = {} }; .ready
+local cursor = nil    -- the next item to load, then to poll: { k =, i = }
+local available = false
 
--- Only a candidate gets a table (in range, or nearer than the kind's nearest so far).
+local function next_item(c)
+  c.i = c.i + 1
+  while c.i >= cache[c.k].n do
+    c.k, c.i = c.k % #KINDS + 1, 0
+    if c.k == 1 then return true end -- went round
+  end
+  return false
+end
+
+local function start_cache()
+  cache = {}
+  for k, kind in ipairs(KINDS) do
+    cache[k] = { n = g.collectible_count(kind.id) or 0, x = {}, y = {}, z = {}, got = {} }
+  end
+  cursor = { k = 1, i = -1 }
+  if next_item(cursor) then cache.ready = true end -- nothing to load
+end
+
+local function load_step()
+  for _ = 1, LOAD_PER_FRAME do
+    local c, k = cache[cursor.k], cursor.k
+    local x, y, z, got = g.collectible_get(KINDS[k].id, cursor.i)
+    c.x[cursor.i], c.y[cursor.i], c.z[cursor.i], c.got[cursor.i] = x or 0, y or 0, z or 0, got == true
+    if next_item(cursor) then
+      cache.ready = true
+      return
+    end
+  end
+end
+
+-- An item collected since it was last read loses its blip at once.
+local function poll_step()
+  for _ = 1, POLL_PER_FRAME do
+    local k, i = cursor.k, cursor.i
+    local x, _, _, got = g.collectible_get(KINDS[k].id, i)
+    if x and got and not cache[k].got[i] then
+      cache[k].got[i] = true
+      local key = k * 10000 + i
+      local b = blips[key]
+      if b then
+        g.blip_remove(b.handle)
+        blips[key] = nil
+      end
+    end
+    next_item(cursor)
+  end
+end
+
+-- A candidate blip: { key = kind * 10000 + index (a number: turning an index into text goes
+-- through the C library's formatting, which costs far more than the scan), kind =, x =, y =, z =, d2 = }.
+local function candidate(k, i, d2)
+  local c = cache[k]
+  return { key = k * 10000 + i, kind = KINDS[k], x = c.x[i], y = c.y[i], z = c.z[i], d2 = d2 }
+end
+
+-- Only an item in range gets a table during the loop; the kind's nearest is kept as an index.
 local function scan_kind(s, k)
-  local px, py, near, nearest = s.x, s.y, s.near, s.nearest
+  local kind, c = KINDS[k], cache[k]
+  local px, py, near = s.x, s.y, s.near
   local range2 = settings.range * settings.range
-  local n = g.collectible_count(k.id) or 0
+  local xs, ys, got = c.x, c.y, c.got
   local collected_count = 0
-  local show = settings[k.show]
-  for i = 0, n - 1 do
-    local x, y, z, collected = g.collectible_get(k.id, i)
-    if x then
-      if collected then
-        collected_count = collected_count + 1
-      elseif show then
-        local dx, dy = x - px, y - py
-        local d2 = dx * dx + dy * dy
-        if d2 <= range2 then
-          near[#near + 1] = { key = k.key .. ":" .. i, kind = k, x = x, y = y, z = z, d2 = d2 }
-        elseif not nearest[k.id] or d2 < nearest[k.id].d2 then
-          nearest[k.id] = { key = k.key .. ":" .. i, kind = k, x = x, y = y, z = z, d2 = d2 }
-        end
+  local show = settings[kind.show]
+  local best_i, best_d2 = nil, math.huge
+  for i = 0, c.n - 1 do
+    if got[i] then
+      collected_count = collected_count + 1
+    elseif show then
+      local dx, dy = xs[i] - px, ys[i] - py
+      local d2 = dx * dx + dy * dy
+      if d2 <= range2 then
+        near[#near + 1] = candidate(k, i, d2)
+      elseif d2 < best_d2 then
+        best_i, best_d2 = i, d2
       end
     end
   end
-  counts[k.id] = { total = n, collected = collected_count }
+  if best_i then s.nearest[kind.id] = candidate(k, best_i, best_d2) end
+  counts[kind.id] = { total = c.n, collected = collected_count }
 end
 
 -- What should have a blip now: { key, kind, position, always } sorted nearest first.
@@ -176,30 +239,36 @@ end
 
 function on_game_start()
   blips = {} -- a new game: the core removed the last one's
-  scan = nil
+  scan, cache, cursor = nil, nil, nil
   since, since_page = REFRESH, PAGE_EVERY
+  available = g.capability(g.CAP_COLLECTIBLES) == 1 and g.capability(g.CAP_BLIPS) == 1
 end
 
 function on_frame(dt)
-  if g.capability(g.CAP_COLLECTIBLES) == 0 or g.capability(g.CAP_BLIPS) == 0 then
+  since_page = since_page + dt
+  if not available then
     if since_page >= PAGE_EVERY then update_page(true); since_page = 0 end
-    since_page = since_page + dt
+    return
+  end
+  if not cache then start_cache() end
+  if not cache.ready then
+    load_step()
     return
   end
   since = since + dt
-  since_page = since_page + dt
-  if not scan and since >= REFRESH then
-    local px, py = g.player_position()
-    if px then scan = { x = px, y = py, near = {}, nearest = {}, kind = 1 } end
-    since = 0
-  end
   if scan then
-    scan_kind(scan, KINDS[scan.kind])
+    scan_kind(scan, scan.kind)
     scan.kind = scan.kind + 1
     if scan.kind > #KINDS then
       apply(choose(scan))
       scan = nil
     end
+  elseif since >= REFRESH then
+    local px, py = g.player_position()
+    if px then scan = { x = px, y = py, near = {}, nearest = {}, kind = 1 } end
+    since = 0
+  else
+    poll_step()
   end
   if since_page >= PAGE_EVERY then
     since_page = 0
@@ -209,6 +278,6 @@ end
 
 function on_game_end()
   blips = {} -- the core removes a mod's blips when the game ends
-  scan = nil
+  scan, cache, cursor = nil, nil, nil
   update_page(false)
 end
