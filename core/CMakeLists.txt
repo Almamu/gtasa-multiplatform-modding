@@ -43,6 +43,43 @@ set(GTASAMF_MINHOOK_SOURCES
   "${_root}/third_party/minhook/src/trampoline.c"
   "${_root}/third_party/minhook/src/hde/hde32.c"
   "${_root}/third_party/minhook/src/hde/hde64.c")
+# The framework's UI (specs/005-pause-menu-ui): platform-neutral, in the PC DLL and the embedded
+# core alike; pc_ui is the PC backend's (symbols, RW 3.6), ui_embed the embedded core's (embed.h).
+set(GTASAMF_CORE_UI
+  common/ui/ui.cpp
+  common/ui/ui_renderer.cpp
+  common/ui/ui_input.cpp
+  common/ui/ui_mockup_mods.cpp)
+set(GTASAMF_CORE_UI_PC
+  platform/windows/pc_ui.cpp
+  platform/windows/ui_guard_win32.cpp)
+set(GTASAMF_CORE_UI_EMBED
+  common/ui/ui_embed.cpp)
+if(WIN32)
+  list(APPEND GTASAMF_CORE_UI_EMBED platform/windows/ui_guard_win32.cpp) # SEH for panels (T023)
+endif()
+# Dear ImGui v1.93.1 (third_party/imgui/README.md), vendored, no backends.
+set(GTASAMF_IMGUI_SOURCES
+  "${_root}/third_party/imgui/imgui.cpp"
+  "${_root}/third_party/imgui/imgui_demo.cpp"
+  "${_root}/third_party/imgui/imgui_draw.cpp"
+  "${_root}/third_party/imgui/imgui_tables.cpp"
+  "${_root}/third_party/imgui/imgui_widgets.cpp")
+set(GTASAMF_IMGUI_DEFS IMGUI_DISABLE_DEMO_WINDOWS IMGUI_DISABLE_OBSOLETE_FUNCTIONS)
+# gtasamf_add_imgui(<name> [compile options...]): ImGui as an object library, so each variant gets
+# its own flags (a host's architecture flags for the embedded core).
+function(gtasamf_add_imgui name)
+  add_library(${name} OBJECT ${GTASAMF_IMGUI_SOURCES})
+  target_include_directories(${name} PUBLIC "${_root}/third_party/imgui")
+  target_compile_definitions(${name} PUBLIC ${GTASAMF_IMGUI_DEFS})
+  target_compile_features(${name} PRIVATE cxx_std_11)
+  if(MSVC)
+    target_compile_options(${name} PRIVATE /W0)
+  else()
+    target_compile_options(${name} PRIVATE -w)
+  endif()
+  target_compile_options(${name} PRIVATE ${ARGN})
+endfunction()
 set(GTASAMF_CORE_DLL_BACKEND
   platform/windows/core_entry.cpp
   platform/windows/dllmain.cpp
@@ -73,8 +110,8 @@ list(APPEND GTASAMF_EMBED_GLUE
 # What each variant is made of, for the variant-source guard (tests/host, CTest).
 set(_variants_file "${gtasamf_BINARY_DIR}/gtasamf_variant_sources.cmake")
 file(WRITE "${_variants_file}"
-  "set(DLL_SOURCES \"${GTASAMF_CORE_SHARED};${GTASAMF_CORE_CATALOG};${GTASAMF_CORE_SYMBOLS};${GTASAMF_CORE_SYMBOLS_WIN32};${GTASAMF_CORE_HOOKS};${GTASAMF_CORE_HOOKS_WIN32};${GTASAMF_MINHOOK_SOURCES};${GTASAMF_CORE_DLL_BACKEND}\")\n"
-  "set(EMBED_SOURCES \"${GTASAMF_CORE_SHARED};${GTASAMF_CORE_DECLARED};${GTASAMF_EMBED_BACKEND};${GTASAMF_EMBED_GLUE}\")\n")
+  "set(DLL_SOURCES \"${GTASAMF_CORE_SHARED};${GTASAMF_CORE_CATALOG};${GTASAMF_CORE_SYMBOLS};${GTASAMF_CORE_SYMBOLS_WIN32};${GTASAMF_CORE_UI};${GTASAMF_CORE_UI_PC};${GTASAMF_CORE_HOOKS};${GTASAMF_CORE_HOOKS_WIN32};${GTASAMF_MINHOOK_SOURCES};${GTASAMF_CORE_DLL_BACKEND}\")\n"
+  "set(EMBED_SOURCES \"${GTASAMF_CORE_SHARED};${GTASAMF_CORE_DECLARED};${GTASAMF_EMBED_BACKEND};${GTASAMF_CORE_UI};${GTASAMF_CORE_UI_EMBED};${GTASAMF_EMBED_GLUE}\")\n")
 set(GTASAMF_VARIANT_SOURCES_FILE "${_variants_file}" CACHE INTERNAL "")
 
 set(GTASAMF_BUILD_CATALOG "${_root}/data/builds/pc.tsv" CACHE FILEPATH
@@ -88,7 +125,8 @@ add_custom_command(
   COMMENT "Generating build catalog from data/builds/pc.tsv"
   VERBATIM)
 
-set(_core_defs "GTASAMF_CORE_VERSION=\"${GTASAMF_CORE_VERSION}\"")
+set(_core_defs "GTASAMF_CORE_VERSION=\"${GTASAMF_CORE_VERSION}\""
+               "GTASAMF_CORE_REVISION=\"${GTASAMF_CORE_REVISION}\"")
 if(NOT GTASAMF_CORE_ABI_MAJOR_OVERRIDE STREQUAL "")
   list(APPEND _core_defs "GTASAMF_ABI_MAJOR=${GTASAMF_CORE_ABI_MAJOR_OVERRIDE}")
 endif()
@@ -98,9 +136,12 @@ endif()
 
 # --- Host tests: everything platform-neutral ---------------------------------------------------
 if(GTASAMF_BUILD_HOST_TESTS)
+  gtasamf_add_imgui(gtasamf_imgui_host)
   add_library(gtasamf_core_common STATIC
     ${GTASAMF_CORE_SHARED} ${GTASAMF_CORE_DECLARED} ${GTASAMF_CORE_CATALOG}
-    ${GTASAMF_CORE_SYMBOLS} ${GTASAMF_CORE_HOOKS})
+    ${GTASAMF_CORE_SYMBOLS} ${GTASAMF_CORE_HOOKS}
+    ${GTASAMF_CORE_UI})
+  target_link_libraries(gtasamf_core_common PUBLIC gtasamf_imgui_host)
   target_include_directories(gtasamf_core_common
     PUBLIC "${_root}/include" "${CMAKE_CURRENT_SOURCE_DIR}"
     PRIVATE "${_gen}")
@@ -121,14 +162,22 @@ if(GTASAMF_BUILD_PC AND GTASAMF_BUILD_CORE AND WIN32 AND CMAKE_SIZEOF_VOID_P EQU
     target_compile_options(gtasamf_minhook PRIVATE -w)
   endif()
 
+  gtasamf_add_imgui(gtasamf_imgui_pc)
   add_library(gtasamf-core SHARED
     ${GTASAMF_CORE_SHARED} ${GTASAMF_CORE_CATALOG} ${GTASAMF_CORE_DLL_BACKEND}
     ${GTASAMF_CORE_SYMBOLS} ${GTASAMF_CORE_SYMBOLS_WIN32}
-    ${GTASAMF_CORE_HOOKS} ${GTASAMF_CORE_HOOKS_WIN32})
+    ${GTASAMF_CORE_HOOKS} ${GTASAMF_CORE_HOOKS_WIN32}
+    ${GTASAMF_CORE_UI} ${GTASAMF_CORE_UI_PC} $<TARGET_OBJECTS:gtasamf_imgui_pc>)
+  target_include_directories(gtasamf-core PRIVATE "${_root}/third_party/imgui")
+  target_compile_definitions(gtasamf-core PRIVATE ${GTASAMF_IMGUI_DEFS})
   if(GTASAMF_TEST_SYMBOL_PROBE)
     # Test only (quickstart S2, research R9): reads three known data after loading symbols.
     target_sources(gtasamf-core PRIVATE platform/windows/symbols_probe.cpp)
     target_compile_definitions(gtasamf-core PRIVATE GTASAMF_TEST_SYMBOL_PROBE)
+  endif()
+  if(GTASAMF_TEST_UI_FAULT_PANELS)
+    # Test only (005 quickstart P6): two panels whose draw fails, to see them contained in game.
+    target_compile_definitions(gtasamf-core PRIVATE GTASAMF_TEST_UI_FAULT_PANELS)
   endif()
   target_include_directories(gtasamf-core PRIVATE
     "${_root}/include" "${CMAKE_CURRENT_SOURCE_DIR}" "${_gen}")
@@ -177,10 +226,13 @@ function(gtasamf_add_embed name)
   endif()
 
   # The embedded core: C++20, exceptions on.
+  gtasamf_add_imgui(${name}_imgui ${GTASAMF_EMBED_COMPILE_OPTIONS})
   add_library(${name}_core OBJECT
-    ${GTASAMF_CORE_SHARED} ${GTASAMF_CORE_DECLARED} ${GTASAMF_EMBED_BACKEND})
+    ${GTASAMF_CORE_SHARED} ${GTASAMF_CORE_DECLARED} ${GTASAMF_EMBED_BACKEND}
+    ${GTASAMF_CORE_UI} ${GTASAMF_CORE_UI_EMBED})
   target_include_directories(${name}_core PRIVATE
-    "${_root}/include" "${CMAKE_CURRENT_SOURCE_DIR}")
+    "${_root}/include" "${CMAKE_CURRENT_SOURCE_DIR}" "${_root}/third_party/imgui")
+  target_compile_definitions(${name}_core PRIVATE ${GTASAMF_IMGUI_DEFS})
   target_compile_features(${name}_core PRIVATE cxx_std_20)
   set_target_properties(${name}_core PROPERTIES CXX_EXTENSIONS OFF)
   target_compile_definitions(${name}_core PRIVATE
@@ -195,7 +247,8 @@ function(gtasamf_add_embed name)
     target_compile_definitions(${name}_core PRIVATE GTASAMF_TEST_FAULT_SEH)
   endif()
 
-  add_library(${name} STATIC $<TARGET_OBJECTS:${name}_glue> $<TARGET_OBJECTS:${name}_core>)
+  add_library(${name} STATIC $<TARGET_OBJECTS:${name}_glue> $<TARGET_OBJECTS:${name}_core>
+    $<TARGET_OBJECTS:${name}_imgui>)
   target_include_directories(${name} INTERFACE "${_root}/include")
   target_link_libraries(${name} INTERFACE Threads::Threads) # the session log's writer thread
   if(WIN32)

@@ -10,6 +10,8 @@ const char* to_string(HookPointId id)
     case HookPointId::GameInit: return "game-init";
     case HookPointId::PerFrame: return "per-frame";
     case HookPointId::GameShutdown: return "game-shutdown";
+    case HookPointId::Menu: return "menu";
+    case HookPointId::Input: return "input";
     }
     return "?";
 }
@@ -75,6 +77,7 @@ void HookRegistry::install_all(const std::vector<HookTargetSpec>& specs, const S
     for (const HookTargetSpec& spec : specs) {
         HookTarget t;
         t.point = spec.point;
+        t.kind = spec.kind;
         t.name = spec.name;
         t.owner = std::string("core/") + to_string(spec.point);
         std::string reason = check(spec, t, lookup);
@@ -150,7 +153,8 @@ HookLogLine format_hook_line(const HookTarget& t)
 {
     if (t.state == TargetState::Installed)
         return {LogLevel::Info, "HOOK",
-                head(t) + " address=" + hex_address(t.address) + " state=installed"};
+                head(t) + " address=" + hex_address(t.address) +
+                    (t.kind == HookKind::After ? " kind=after" : "") + " state=installed"};
     return {LogLevel::Warn, "HOOK", head(t) + " state=refused reason=" + t.reason};
 }
 

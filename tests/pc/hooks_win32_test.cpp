@@ -11,8 +11,11 @@
 #include <vector>
 #include <windows.h>
 
+#include "common/ui/ui.h"
 #include "hook_dispatch.h"
 #include "hook_patch_win32.h"
+#include "imgui.h"
+#include "ui_guard_win32.h"
 
 using namespace gtasamf;
 using namespace gtasamf::pc;
@@ -39,6 +42,9 @@ __declspec(allocate(".hktst")) unsigned char f_jmp[16] = {
     0xe9, 0x00, 0x00, 0x00, 0x00, 0xb8, 0x05, 0x00, 0x00, 0x00, 0xc3, 0x90, 0x90, 0x90, 0x90, 0x90};
 __declspec(allocate(".hktst")) unsigned char f_int3[16] = {
     0xcc, 0xc3, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90};
+// 005: an after-target, CGame::Process's start again, returning 43
+__declspec(allocate(".hktst")) unsigned char f_after[16] = {
+    0x83, 0xec, 0x0c, 0x53, 0x56, 0x5e, 0x5b, 0x83, 0xc4, 0x0c, 0xb8, 0x2b, 0x00, 0x00, 0x00, 0xc3};
 
 volatile std::uint32_t g_data = 0; // in .data: not code
 volatile std::uint32_t g_frames = 100;
@@ -76,6 +82,7 @@ SymbolLookup lookup()
         if (n == "restart") return {LookupStatus::Found, addr(f_restart)};
         if (n == "jmp") return {LookupStatus::Found, addr(f_jmp)};
         if (n == "int3") return {LookupStatus::Found, addr(f_int3)};
+        if (n == "after") return {LookupStatus::Found, addr(f_after)};
         if (n == "data") return {LookupStatus::Found, addr(const_cast<std::uint32_t*>(&g_data))};
         return {LookupStatus::Missing, 0};
     };
@@ -222,4 +229,122 @@ TEST_CASE("removal restores the first bytes exactly and the detour no longer run
     reg.remove_all(); // idempotent
     set_dispatch(nullptr);
     patcher.shutdown();
+}
+
+// ---- 005 T022 ----------------------------------------------------------------------------------
+
+namespace {
+
+VoidIntFn o_after;
+volatile int g_after_result = 0; // what the original returned, set by the detour before dispatch
+int g_seen_by_work = -1;
+
+// After kind: the game's function first, then the core (pc_hook_points.cpp's menu and input detours)
+int __cdecl d_after()
+{
+    const int r = o_after();
+    g_after_result = r;
+    dispatch(0);
+    return r;
+}
+
+void after_work(HookPointId, std::size_t, void*) { g_seen_by_work = g_after_result; }
+
+} // namespace
+
+TEST_CASE("005: an after-hook through MinHook runs the original before the core's work")
+{
+    Win32CodePatcher patcher(GetCurrentThreadId());
+    HookRegistry reg(patcher);
+    DispatchContext ctx{&reg, &after_work, nullptr, nullptr, nullptr};
+    set_dispatch(&ctx);
+    reg.install_all({{HookPointId::Menu, "after", reinterpret_cast<void*>(&d_after),
+                      reinterpret_cast<void**>(&o_after), HookKind::After}},
+                    lookup());
+    REQUIRE(reg.targets()[0].state == TargetState::Installed);
+    CHECK(reg.targets()[0].kind == HookKind::After);
+    CHECK(format_hook_line(reg.targets()[0]).message.find("kind=after") != std::string::npos);
+    g_after_result = 0;
+    CHECK(reinterpret_cast<VoidIntFn>(&f_after[0])() == 43);
+    CHECK(g_seen_by_work == 43); // the original had run when the work ran
+    CHECK(reg.targets()[0].calls == 1);
+    reg.remove_all();
+    set_dispatch(nullptr);
+    patcher.shutdown();
+    CHECK(f_after[0] == 0x83);
+}
+
+namespace {
+
+// A fake RenderWare for the UI: rasters in memory, draws counted.
+std::vector<unsigned char> g_pixels;
+int g_draws = 0;
+void* rw_create(int w, int h, int, int)
+{
+    g_pixels.assign(static_cast<std::size_t>(w) * h * 4, 0);
+    return &g_pixels;
+}
+unsigned char* rw_lock(void*, int, int) { return g_pixels.data(); }
+void rw_unlock(void*) {}
+void rw_destroy(void*) {}
+int rw_stride(void*) { return 0; }
+int rw_set(int, void*) { return 1; }
+int rw_draw(int, void*, int, unsigned short*, int) { return ++g_draws, 1; }
+float rw_one() { return 1.0f; }
+void rw_write(void*, float, float, float, float, std::uint32_t, float, float) {}
+
+} // namespace
+
+TEST_CASE("005: a panel that faults (access violation) is contained by the SEH guard, disabled, logged once")
+{
+    ui::UiRwApi api;
+    api.raster_create = &rw_create;
+    api.raster_lock = &rw_lock;
+    api.raster_unlock = &rw_unlock;
+    api.raster_destroy = &rw_destroy;
+    api.raster_stride = &rw_stride;
+    api.render_state_set = &rw_set;
+    api.im2d_render_indexed = &rw_draw;
+    api.near_screen_z = &rw_one;
+    api.recip_near_z = &rw_one;
+    api.vertex_size = 28;
+    api.write_vertex = &rw_write;
+
+    const ui::PadLayout L = ui::PadLayout::pc_lineage();
+    std::vector<unsigned char> kb(L.kb_size), old_kb(L.kb_size), mouse(L.mouse_size), old_mouse(L.mouse_size);
+    std::vector<std::string> log;
+    std::uint64_t now = 0;
+    ui::Ui u;
+    REQUIRE(u.init(
+        api, L, {"0.3.0", "abc", "test"},
+        [&](LogLevel, const char* e, const std::string& m) { log.push_back(std::string(e) + ": " + m); },
+        [&] { return now += 100; }, &seh_guard));
+    int good = 0, bad = 0;
+    u.register_panel("core/test", "Faults", [&] {
+        ++bad;
+        ImGui::Begin("faulting");
+        *static_cast<volatile int*>(nullptr) = 1;
+    });
+    u.register_panel("core/test", "Good", [&] { ++good; });
+
+    auto frame = [&](bool f10) {
+        old_kb = kb;
+        const std::int16_t v = f10 ? 255 : 0;
+        std::memcpy(kb.data() + L.f1 + 9 * 2, &v, 2);
+        u.after_update_pads(kb.data(), old_kb.data(), mouse.data(), old_mouse.data(), 640, 480);
+        u.after_draw_menu(true, 9);
+    };
+    frame(false);
+    frame(true); // opens
+    frame(false);
+    frame(false);
+    REQUIRE(u.open());
+    CHECK(bad == 1);
+    CHECK(good >= 2);
+    int faults = 0;
+    for (const auto& l : log)
+        faults += l == "UI_PANEL_FAULT: panel=\"Faults\" owner=core/test fault=seh 0xc0000005 action=disabled";
+    CHECK(faults == 1);
+    CHECK(u.available());
+    u.shutdown();
 }

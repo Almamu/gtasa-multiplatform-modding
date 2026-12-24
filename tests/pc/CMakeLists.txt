@@ -24,6 +24,11 @@ add_test(NAME symbols_win32 COMMAND symbols_win32_test)
 add_executable(hooks_win32_test
   hooks_win32_test.cpp
   "${gtasamf_SOURCE_DIR}/core/common/hook_registry.cpp"
+  "${gtasamf_SOURCE_DIR}/core/common/ui/ui.cpp"
+  "${gtasamf_SOURCE_DIR}/core/common/ui/ui_renderer.cpp"
+  "${gtasamf_SOURCE_DIR}/core/common/ui/ui_input.cpp"
+  "${gtasamf_SOURCE_DIR}/core/common/ui/ui_mockup_mods.cpp"
+  "${gtasamf_SOURCE_DIR}/core/platform/windows/ui_guard_win32.cpp"
   "${gtasamf_SOURCE_DIR}/core/platform/windows/hook_patch_win32.cpp"
   "${gtasamf_SOURCE_DIR}/core/platform/windows/hook_dispatch.cpp")
 target_include_directories(hooks_win32_test PRIVATE
@@ -35,5 +40,5 @@ if(MSVC)
   # /EHsc as the core: catch(...) leaves SEH faults to the dispatcher's __try (research R7)
   target_compile_options(hooks_win32_test PRIVATE /EHsc)
 endif()
-target_link_libraries(hooks_win32_test PRIVATE gtasamf_minhook kernel32 user32)
+target_link_libraries(hooks_win32_test PRIVATE gtasamf_minhook gtasamf_imgui_pc kernel32 user32)
 add_test(NAME hooks_win32 COMMAND hooks_win32_test)

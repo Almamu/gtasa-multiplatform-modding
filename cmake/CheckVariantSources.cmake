@@ -2,7 +2,8 @@
 # build catalog or the symbols code (002 research R5, 003 R8), and the PC DLL never contains the
 # declared-identity code, so no ASI can reach a path that trusts a declaration (002 research R3,
 # FR-009). Also checks that
-# identify_declared is only called from code compiled for the embedded core.
+# identify_declared is only called from code compiled for the embedded core. 005 (T031): the UI's PC
+# backend (pc_ui) never in gtasamf_embed, its embed API (ui_embed) never in the DLL; common/ui/* in both.
 # Usage: cmake -DROOT=<repo> -DVARIANTS=<build>/gtasamf_variant_sources.cmake -P CheckVariantSources.cmake
 
 include("${VARIANTS}")
@@ -19,10 +20,18 @@ foreach(_src IN LISTS EMBED_SOURCES)
   if(_src MATCHES "(hook_registry|hook_patch_win32|hook_dispatch|pc_hook_points|third_party/minhook)")
     list(APPEND _errors "gtasamf_embed contains ${_src} (hooks are the PC DLL's only)")
   endif()
+  # 005: the PC backend of the UI reads the game by symbol; the embedded core gets the host's table
+  if(_src MATCHES "pc_ui")
+    list(APPEND _errors "gtasamf_embed contains ${_src} (the UI's PC backend is the PC DLL's only)")
+  endif()
 endforeach()
 foreach(_src IN LISTS DLL_SOURCES)
   if(_src MATCHES "declared_build")
     list(APPEND _errors "gtasamf-core (DLL) contains ${_src}")
+  endif()
+  # 005: the embed API's per-frame calls exist only in the embedded core
+  if(_src MATCHES "ui_embed")
+    list(APPEND _errors "gtasamf-core (DLL) contains ${_src} (the embed API's UI is the embedded core's only)")
   endif()
 endforeach()
 

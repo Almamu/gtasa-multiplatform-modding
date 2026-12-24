@@ -19,6 +19,9 @@ add_executable(gtasamf_host_tests
   test_core_state.cpp
   test_declared_build.cpp
   test_hook_registry.cpp
+  test_ui.cpp
+  test_ui_input.cpp
+  test_ui_renderer.cpp
   test_log_line.cpp
   test_log_rotation.cpp
   test_session_log.cpp

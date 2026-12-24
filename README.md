@@ -54,6 +54,7 @@ Details: [specs/001-pc-bootstrap/quickstart.md](specs/001-pc-bootstrap/quickstar
 | `core/common/` | platform-neutral core logic (start sequence, identification, the session log and its writer thread) |
 | `core/platform/windows/`, `core/platform/posix/` | the core's backends |
 | `third_party/minhook/` | MinHook v1.3.4 (BSD-2), the PC core's hooking library ([spec 004](specs/004-asi-symbol-hooks/spec.md)) |
+| `third_party/imgui/` | Dear ImGui v1.93.1 (MIT), the framework's UI, drawn through the game's RenderWare ([spec 005](specs/005-pause-menu-ui/spec.md)) |
 | `tests/host/`, `tests/embed/` | unit tests and the embed harness |
 
 ## Installing (PC)
@@ -72,6 +73,11 @@ The core uses it only if its first line names your exact exe (by SHA-256); witho
 wrong or damaged one, the framework still starts and the log's `SYMBOLS` line says why symbols are
 unavailable. With symbols, the core hooks the game's lifecycle functions (game-init, per-frame,
 game-shutdown; [spec 004](specs/004-asi-symbol-hooks/spec.md)) and removes the hooks when the game exits.
+
+**The menu notice and UI** ([spec 005](specs/005-pause-menu-ui/spec.md)): with symbols, the pause
+menu and the start-up menu show `gtasamf <version> - F10 or click to open` bottom-left. F10 or a
+click on it opens the framework's window (for now a preview Mods list with made-up mods); F10 again,
+the close button, or leaving the menu closes it. While it's open the menu gets no input.
 
 ## Legal
 

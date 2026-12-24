@@ -61,6 +61,11 @@ Since 004, that build also logs one `HOOK` line per lifecycle hook after `SYMBOL
 the game reaches game-init, per-frame (first call) and game-shutdown, and one `HOOK_REMOVED` line per
 hook before `SHUTDOWN`. See [004's additions](../../004-asi-symbol-hooks/contracts/log-format-delta.md).
 
+Since 005, a session also logs one `UI` line (the menu notice and UI available, or why not): on the
+ASI path after the `HOOK` lines, on sa_modern before `STARTUP_OUTCOME`; then `UI_OPEN`, `UI_CLOSE`
+and `UI_PANEL_FAULT` as they happen, and `UI_STATS` before `SHUTDOWN`. See
+[005's additions](../../005-pause-menu-ui/contracts/log-format-delta.md).
+
 ```text
 2026-12-01T19:25:03.120 INFO  [loader] SESSION_START: loader=0.1.0 abi=1.0 entrypoint=asi target=pc-win32-x86 exe=C:\Games\GTASA\gta_sa.exe pid=4120
 2026-12-01T19:25:03.124 INFO  [loader] HANDSHAKE: loader_abi=1.0 core_abi=1.0 core=0.1.0 result=ok

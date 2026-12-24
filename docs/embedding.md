@@ -54,9 +54,10 @@ gtasamf_embed_stop();         /* at exit; also registered with atexit() */
 - **`user_dir`**: the per-user data folder, where the session log goes on Linux and macOS. It is
   ignored on Windows.
 - **`log`, `log_user`** (since 0.3, optional): the host's own logger. See [Logs](#logs).
+- **`rw`** (since 0.3, optional): the host's RenderWare, for the UI. See [The UI](#the-ui).
 - **Older headers**: the struct only grows at its end. A host built with an older `embed.h`
   passes a smaller `struct_size`, and gtasamf never reads the fields past it (`log` was added in
-  0.3, `GTASAMF_EMBED_HOST_V2_SIZE`).
+  0.3, `GTASAMF_EMBED_HOST_V2_SIZE`; `rw` in 0.3 too, `GTASAMF_EMBED_HOST_V3_SIZE`).
 
 ## Logs
 
@@ -127,6 +128,31 @@ that logs never waits on the disk (gtasamf#4):
   aside.
 - **Failures** are silent, and nothing throws, as before.
 
+## The UI
+
+The framework shows a notice in the game's menus (the pause menu and the start-up menu),
+bottom-left: `gtasamf <version> - F10 or click to open`. F10, or a click on the notice, opens its
+window (Dear ImGui, drawn through the game's own RenderWare Im2D). For that the host gives three
+things:
+
+1. **At start**, `gtasamf_embed_host.rw`: a `gtasamf_embed_rw` table of the host's RenderWare
+   functions (raster create, lock, unlock, destroy and stride; `RwRenderStateSet` and, optionally,
+   `RwRenderStateGet`; `RwIm2DRenderIndexedPrimitive`; the 2D z and 1/w; a writer for the target's
+   `RwIm2DVertex`; the 8888 raster format and its byte order). The core copies it. Without it the UI
+   is unavailable (`UI: state=unavailable reason=rw-table-missing`) and the game runs unchanged.
+2. **After `CPad::UpdatePads()` returns**: `gtasamf_embed_after_update_pads(&NewKeyState,
+   &OldKeyState, &NewMouseControllerState, &OldMouseControllerState, width, height, cursor_x,
+   cursor_y)`, with the menu's cursor (`WinMousePosX/Y`) or -1. When it returns 1 the UI took the
+   frame's input and the core has already copied the old states over the new ones.
+3. **Inside `drawMenu()`, after `FrontEndMenuManager.DrawFrontEnd()` returns**:
+   `gtasamf_embed_after_draw_menu(m_bMenuActive, gGameState)`.
+
+All three calls are on the main thread, and the two per-frame calls are no-ops before start, after
+stop, and while the UI is unavailable. Each call has a retail equivalent (constitution VIII): the PC
+DLL fills the same table from the symbols file and `RwEngineInstance`, and puts after-hooks on
+`CPad::UpdatePads` and `CMenuManager::DrawFrontEnd` (in PC 1.0 `drawMenu()` is inlined). Details:
+[specs/005-pause-menu-ui/contracts/embed-ui.md](../specs/005-pause-menu-ui/contracts/embed-ui.md).
+
 ## Windows: when gtasamf.asi is also installed
 
 The glue exports `gtasamf_embed_note_entrypoint` from the game executable. A `gtasamf.asi` of ABI
@@ -138,7 +164,8 @@ first.
 
 - **No addresses**: it uses no game addresses, address files or symbols files. In an embedding
   game, the game calls the framework rather than the framework hooking the game.
-- **No patching**: it never patches memory.
+- **No patching**: it never patches memory. The UI writes only the four pad states the host passes
+  it, and only when it returns 1 to say so.
 - **No hashing**: it doesn't hash the executable. Only the PC DLL does that, for retail
   executables.
 - **No signal handlers** on Linux and macOS: the host owns its crash handling.

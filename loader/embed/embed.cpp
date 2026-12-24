@@ -21,6 +21,10 @@ enum embed_state { EMBED_IDLE, EMBED_RUNNING, EMBED_STOPPED };
 static embed_state g_state = EMBED_IDLE;
 static gtasamf_i32 g_result = GTASAMF_START_FAILED;
 static const gtasamf_core_api* g_api = 0; // set once start() was called
+
+// 005: the host's RenderWare table, handed to the embedded core (core/common/ui/ui_embed.cpp) before
+// it starts; the loader <-> core boundary is unchanged.
+extern "C" void gtasamf_ui_embed_set_rw(const gtasamf_embed_rw* rw);
 static bool g_log_open = false;
 static gtasamf_host_log_fn g_host_log = 0; // the host's logger (1.2), from start to the end of stop
 static void* g_host_log_user = 0;
@@ -195,6 +199,7 @@ extern "C" gtasamf_i32 GTASAMF_CDECL gtasamf_embed_start(const gtasamf_embed_hos
     info.host_log = g_host_log;
     info.host_log_user = g_host_log_user;
 
+    gtasamf_ui_embed_set_rw(host && host->struct_size >= GTASAMF_EMBED_HOST_V3_SIZE ? host->rw : 0);
     g_api = api;
     gtasamf_i32 rc = api->start(&info);
 

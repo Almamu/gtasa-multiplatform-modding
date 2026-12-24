@@ -18,9 +18,14 @@
 namespace gtasamf {
 
 // The lifecycle phases this feature hooks (spec FR-003).
-enum class HookPointId : std::uint8_t { GameInit, PerFrame, GameShutdown };
-inline constexpr std::size_t kHookPointCount = 3;
-const char* to_string(HookPointId id); // "game-init", "per-frame", "game-shutdown"
+// Menu and Input (005): after drawMenu and after CPad::UpdatePads, for the UI.
+enum class HookPointId : std::uint8_t { GameInit, PerFrame, GameShutdown, Menu, Input };
+inline constexpr std::size_t kHookPointCount = 5;
+const char* to_string(HookPointId id); // "game-init", "per-frame", "game-shutdown", "menu", "input"
+
+// Before: the core runs, then the game's function (004). After: the game's function, then the core
+// (005: the menu drawn, the pads read). The detour decides the order; the registry records it.
+enum class HookKind : std::uint8_t { Before, After };
 
 enum class TargetState { Pending, Installed, Refused, Removed, RestoreFailed };
 const char* to_string(TargetState s);
@@ -31,6 +36,7 @@ struct HookTargetSpec {
     const char* name;  // linker name, as the symbols file spells it
     void* detour;      // the function MinHook jumps to
     void** trampoline; // where MinHook puts the way back into the original
+    HookKind kind = HookKind::Before;
 };
 
 inline constexpr std::size_t kHookOriginalBytes = 16;
@@ -39,6 +45,7 @@ inline constexpr std::size_t kHookOriginalBytes = 16;
 struct HookTarget {
     HookPointId point = HookPointId::GameInit;
     std::string name;
+    HookKind kind = HookKind::Before;
     std::string owner;          // who installed it (Principle IV): "core/<point id>" here
     std::uint64_t address = 0;  // only from a `found` lookup
     std::array<std::uint8_t, kHookOriginalBytes> original{}; // read before hooking

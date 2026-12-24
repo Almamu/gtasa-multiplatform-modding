@@ -27,10 +27,14 @@
 
 #include "hook_dispatch.h"
 #include "hook_patch_win32.h"
+#include "pc_ui.h"
 #endif
 
 #ifndef GTASAMF_CORE_VERSION
 #define GTASAMF_CORE_VERSION "0.0.0"
+#endif
+#ifndef GTASAMF_CORE_REVISION
+#define GTASAMF_CORE_REVISION "unknown"
 #endif
 
 namespace gtasamf::pc {
@@ -55,7 +59,7 @@ std::string utf8(const wchar_t* w)
 }
 
 // The PC DLL: SHA-256 of the running exe against the build catalog (001).
-Identification identify_exe(std::optional<Sha256Digest>& exe_sha)
+Identification identify_exe(std::optional<Sha256Digest>& exe_sha, std::string& build_name)
 {
     std::string error;
     std::optional<Fingerprint> fp = fingerprint_game_exe(error);
@@ -68,6 +72,7 @@ Identification identify_exe(std::optional<Sha256Digest>& exe_sha)
     std::string detected = std::string("source=exe-hash platform=") + to_string(fp->platform) +
                            " sha256=" + to_hex(fp->sha256) + " class=" + to_string(match.kind);
     if (match.entry) detected += std::string(" name=\"") + match.entry->name + "\"";
+    if (match.entry) build_name = match.entry->name;
     detected += " pe_timestamp=" + hex32(fp->pe_timestamp) +
                 " image_size=" + std::to_string(fp->image_size) +
                 " hash_ms=" + std::to_string(fp->hash_ms) + " exe=" + utf8(fp->exe_path.c_str());
@@ -105,7 +110,7 @@ public:
         return identify_declared(info);
 #else
         (void)info; // the DLL never trusts a declaration (FR-009)
-        return identify_exe(exe_sha_);
+        return identify_exe(exe_sha_, build_name_);
 #endif
     }
 #if !defined(GTASAMF_EMBEDDED)
@@ -137,6 +142,12 @@ public:
                                [&table](std::string_view n) { return table.lookup(n); });
         std::vector<HookLogLine> lines;
         for (const HookTarget& t : registry_->targets()) lines.push_back(format_hook_line(t));
+        // 005: the UI, once both of its after-hooks are in
+        std::string refused;
+        for (HookPointId p : {HookPointId::Menu, HookPointId::Input})
+            if (refused.empty() && registry_->point_state(p) != PointState::Installed) refused = to_string(p);
+        ui_.init(table, refused.empty(), refused, {GTASAMF_CORE_VERSION, GTASAMF_CORE_REVISION, build_name_},
+                 [this](LogLevel l, const char* e, const std::string& m) { write(l, e, m); }, lines);
         return lines;
     }
     std::vector<HookLogLine> remove_hooks() override
@@ -145,6 +156,7 @@ public:
         registry_->remove_all();
         const long long frames = game_frames();
         set_dispatch(nullptr);
+        ui_.shutdown(false); // RW is gone by now if CGame::Shutdown didn't run first
         patcher_->shutdown();
         std::vector<HookLogLine> lines;
         for (const HookTarget& t : registry_->targets())
@@ -157,9 +169,13 @@ public:
 private:
 #if !defined(GTASAMF_EMBEDDED)
     // research R6: what each phase does in this feature (logged off the game's thread, async)
-    static void phase_work(HookPointId point, std::size_t, void* user)
+    static void phase_work(HookPointId point, std::size_t target, void* user)
     {
         auto* self = static_cast<Win32Services*>(user);
+        if (point == HookPointId::Input) return self->ui_.after_update_pads();
+        if (point == HookPointId::Menu) return self->ui_.after_draw_menu();
+        // CGame::Shutdown (not ShutDownForRestart): free the UI's rasters while RW is still open
+        if (point == HookPointId::GameShutdown && target == 2) self->ui_.shutdown(true);
         if (point == HookPointId::PerFrame) {
             if (self->per_frame_seen_) return;
             self->per_frame_seen_ = true;
@@ -183,6 +199,8 @@ private:
     std::unique_ptr<HookRegistry> registry_;
     DispatchContext dispatch_;
     bool per_frame_seen_ = false;
+    std::string build_name_;
+    PcUi ui_;
 #endif
 };
 

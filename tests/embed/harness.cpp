@@ -337,6 +337,117 @@ int run_mutex_held()
 }
 #endif
 
+// ---- 005 T025: the UI through the embed API ------------------------------------------------
+
+std::vector<unsigned char> g_pixels;
+int g_draws = 0, g_rasters = 0;
+void* fake_create(int w, int h, int, int)
+{
+    ++g_rasters;
+    g_pixels.assign(static_cast<std::size_t>(w) * h * 4, 0);
+    return &g_pixels;
+}
+unsigned char* fake_lock(void*, int, int) { return g_pixels.data(); }
+void fake_unlock(void*) {}
+void fake_destroy(void*) {}
+int fake_stride(void*) { return 0; }
+int fake_set(int, void*) { return 1; }
+int fake_draw(int, void*, int, unsigned short*, int) { return ++g_draws, 1; }
+float fake_one() { return 1.0f; }
+void fake_write(void*, float, float, float, float, gtasamf_u32, float, float) {}
+
+gtasamf_embed_rw fake_rw()
+{
+    gtasamf_embed_rw rw{};
+    rw.struct_size = sizeof(rw);
+    rw.raster_create = &fake_create;
+    rw.raster_lock = &fake_lock;
+    rw.raster_unlock = &fake_unlock;
+    rw.raster_destroy = &fake_destroy;
+    rw.raster_stride = &fake_stride;
+    rw.render_state_set = &fake_set;
+    rw.im2d_render_indexed = &fake_draw;
+    rw.near_screen_z = &fake_one;
+    rw.recip_near_z = &fake_one;
+    rw.vertex_size = 28;
+    rw.write_vertex = &fake_write;
+    rw.raster_format = 0x500;
+    return rw;
+}
+
+// CPad's four states (CKeyboardState 0x270 bytes, CMouseControllerState 20), as the game has them
+struct Pads {
+    std::vector<unsigned char> kb = std::vector<unsigned char>(0x270), old_kb = kb;
+    std::vector<unsigned char> mouse = std::vector<unsigned char>(20), old_mouse = mouse;
+    // one game frame: CPad::UpdatePads (old = last new), then the call; returns its result
+    int update(bool f10)
+    {
+        old_kb = kb;
+        old_mouse = mouse;
+        kb[18] = f10 ? 0xff : 0; // kFunc[9], F10
+        kb[0x18 + 2 * 'W'] = 0xff; // a key held, which a swallow must hide
+        return gtasamf_embed_after_update_pads(kb.data(), old_kb.data(), mouse.data(), old_mouse.data(),
+                                               640, 480, 100, 100);
+    }
+};
+
+int run_ui()
+{
+    Pads p;
+    check(p.update(false) == 0, "before start: no-op");
+    gtasamf_embed_after_draw_menu(1, 9);
+    check(g_draws == 0, "before start: nothing drawn");
+
+    gtasamf_embed_rw rw = fake_rw();
+    gtasamf_embed_host h = host();
+    h.rw = &rw;
+    check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "start returns ready");
+    for (int i = 0; i < 3; ++i) {
+        check(p.update(false) == 0, "closed: the game keeps its input");
+        gtasamf_embed_after_draw_menu(1, 9);
+    }
+    check(g_draws > 0, "the notice is drawn through the host's Im2D");
+    check(g_rasters == 1, "one raster: the font atlas");
+    check(p.update(true) == 1, "F10 in the menu: swallowed (opens)");
+    gtasamf_embed_after_draw_menu(1, 9);
+    check(p.update(false) == 1, "open: swallowed");
+    check(p.kb == p.old_kb, "swallowed: new keyboard = old");
+    gtasamf_embed_after_draw_menu(1, 9);
+    p.update(false);
+    gtasamf_embed_after_draw_menu(0, 9); // the menu closed
+    p.update(false);
+    gtasamf_embed_stop();
+    const int draws = g_draws;
+    check(p.update(true) == 0, "after stop: no-op");
+    gtasamf_embed_after_draw_menu(1, 9);
+    check(g_draws == draws, "after stop: nothing drawn");
+
+    auto ev = session();
+    expect_ready_session(ev);
+    expect_order(ev, {"BUILD_DETECTED:", "UI: state=available renderer=rw-im2d label=",
+                      "STARTUP_OUTCOME: ready", "UI_OPEN: by=key", "UI_CLOSE: by=menu-closed",
+                      "UI_STATS: menu_frames=5 notice_frames=5 ui_frames=2 ", "SHUTDOWN: state=ready"});
+    if (g_failures) dump(ev);
+    return 0;
+}
+
+int run_ui_none()
+{
+    Pads p;
+    gtasamf_embed_host h = host(); // rw NULL
+    check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "start returns ready");
+    gtasamf_embed_after_draw_menu(1, 9);
+    check(p.update(true) == 0, "no table: no-op");
+    gtasamf_embed_after_draw_menu(1, 9);
+    gtasamf_embed_stop();
+    auto ev = session();
+    expect_order(ev, {"UI: state=unavailable reason=rw-table-missing", "STARTUP_OUTCOME: ready"});
+    check(count(ev, "UI_OPEN") == 0, "never opens");
+    check(g_draws == 0, "nothing drawn");
+    if (g_failures) dump(ev);
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -362,6 +473,8 @@ int main(int argc, char** argv)
     else if (c == "fault") run_fault("(exception: test fault)");
     else if (c == "host_log") run_host_log();
     else if (c == "host_log_v1") run_host_log_v1();
+    else if (c == "ui") run_ui();
+    else if (c == "ui_none") run_ui_none();
 #if !defined(_WIN32)
     else if (c == "no_user_dir") run_no_user_dir();
     else if (c == "host_log_no_file") run_host_log_no_file();
