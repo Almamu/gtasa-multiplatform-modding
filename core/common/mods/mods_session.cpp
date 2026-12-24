@@ -4,6 +4,9 @@
 #include <chrono>
 
 #include "common/ui/ui_mods_window.h"
+#if defined(_WIN32)
+#include "platform/windows/ui_guard_win32.h"
+#endif
 
 namespace gtasamf::mods::session {
 
@@ -29,6 +32,9 @@ void start(const StoragePaths& paths, bool dev_mode, GameBackend* backend, ModLo
 {
     State& s = state();
     if (s.manager) return;
+#if defined(_WIN32)
+    set_native_guard(&pc::seh_guard); // native faults in host functions: the calling mod's (T038)
+#endif
     s.backend = backend ? backend : &s.lifecycle;
     s.manager = std::make_unique<ModManager>(*s.backend, std::move(log));
     ModManagerConfig cfg;

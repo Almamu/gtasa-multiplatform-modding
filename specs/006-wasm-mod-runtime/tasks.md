@@ -262,7 +262,7 @@ on.
 **Independent Test**: `test-faults` with a working mod, 10 runs, no crash, each fault reported
 (quickstart W3, SC-003).
 
-- [ ] T036 [P] [US3] Write `mods/test-faults/` (several mods):
+- [X] T036 [P] [US3] Write `mods/test-faults/` (several mods):
   - `not-a-module` (garbage bytes);
   - `wrong-major` (`gtasamf.api` 2.0);
   - `bad-import` (an unknown import);
@@ -273,17 +273,17 @@ on.
   - `bad-handle`;
   - `lua-error` (a Lua runtime error in a handler);
   - `js-throw` (an uncaught JavaScript exception).
-- [ ] T037 [P] [US3] Write `tests/host/test_mods_faults.cpp` with `test-faults` and one working mod:
+- [X] T037 [P] [US3] Write `tests/host/test_mods_faults.cpp` with `test-faults` and one working mod:
   - rejections are `MOD_REJECTED` with their reasons;
   - faults are a single `MOD_FAULT id=… in=… fault=… action=disabled` each;
   - a faulted mod is cleaned up (FR-012) and the working mod keeps running;
   - `bad-handle` gets `GTASAMF_E_HANDLE` without being stopped;
   - script errors in a handler are faults of that mod.
-- [ ] T038 [US3] Implement containment in `core/common/mods/mod_manager.cpp` and `runtime.cpp`
+- [X] T038 [US3] Implement containment in `core/common/mods/mod_manager.cpp` and `runtime.cpp`
   (research R2): fault attribution, a single log line per mod, disabling for the session, cleanup.
   Native faults inside host functions are caught by a C++/SEH guard (`ui_guard_win32` on Windows, as
   005) and attributed to the calling mod.
-- [ ] T039 [US3] Add a `tests/pc` case: a host function that faults natively while serving a mod is
+- [X] T039 [US3] Add a `tests/pc` case: a host function that faults natively while serving a mod is
   contained by the SEH guard and reported as that mod's fault.
 - [ ] T040 [US3] Run quickstart W3 ten times on retail and once per sa_modern target; record.
 

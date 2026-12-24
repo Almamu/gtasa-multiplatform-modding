@@ -28,12 +28,15 @@ inline constexpr std::int32_t kOk = 0, kOverridden = 1, kEPhase = -1, kEHandle =
 
 // The instance context of every mod: what a host function knows about its caller.
 struct ModContext final : WasiSink {
+    static constexpr std::uint32_t kMagic = 0x4D4F4443; // "MODC": a context the manager made
+    std::uint32_t magic = kMagic;
     ModManager* manager = nullptr;
     ModRecord* record = nullptr;
     OwnerId owner = -1;
     Instance* instance = nullptr;
     Phase phase = PhaseMenu;
     const char* current = nullptr; // the export being called (MOD_FAULT in=)
+    const char* host_fn = nullptr; // the host function last entered (a native fault's in=)
 
     // gtasamf_log: 100 lines a second per mod
     std::int64_t log_window_ms = 0;

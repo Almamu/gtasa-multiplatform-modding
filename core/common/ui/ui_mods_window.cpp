@@ -57,7 +57,7 @@ std::vector<ModRow> mods_rows(const mods::ModManager& manager)
 void draw_mods_window(mods::ModManager* manager, const UiInfo& info, const std::string& label, UiRect area)
 {
     ImGui::SetNextWindowPos(ImVec2(area.x + 320, area.y + 20), ImGuiCond_FirstUseEver); // beside the window list
-    ImGui::SetNextWindowSize(ImVec2(720, 360), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(800, 480), ImGuiCond_FirstUseEver);
     if (!ImGui::Begin(kModsWindowTitle)) {
         ImGui::End();
         return;

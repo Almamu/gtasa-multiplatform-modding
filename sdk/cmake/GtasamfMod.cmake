@@ -1,6 +1,6 @@
 # Building gtasamf mods (spec 006, research R3, R15, R16). Include this file from a CMake project, then:
 #
-#   gtasamf_add_compiled_mod(<id> INI <mod.ini> SOURCES <.c/.cpp...> [ASSETS <dir>])
+#   gtasamf_add_compiled_mod(<id> INI <mod.ini> SOURCES <.c/.cpp...> [ASSETS <dir>] [NO_RUNTIME])
 #   gtasamf_add_rust_mod(<id> INI <mod.ini> CRATE <dir with Cargo.toml> [ASSETS <dir>])
 #   gtasamf_add_script_mod(<id> INI <mod.ini> LANGUAGE lua|javascript ENTRY <path> DIR <scripts dir>
 #                          [ASSETS <dir>])
@@ -56,13 +56,16 @@ function(_gtasamf_copy_common id ini assets)
 endfunction()
 
 function(gtasamf_add_compiled_mod id)
-  cmake_parse_arguments(A "" "INI;ASSETS" "SOURCES" ${ARGN})
+  cmake_parse_arguments(A "NO_RUNTIME" "INI;ASSETS" "SOURCES" ${ARGN})
   if(NOT GTASAMF_WASM_CLANG OR NOT GTASAMF_WASM_LD)
     message(FATAL_ERROR "gtasamf_add_compiled_mod(${id}): needs clang with the wasm32 target and wasm-ld")
   endif()
   set(dir "${GTASAMF_MODS_OUTPUT}/${id}")
   set(objs "")
-  set(srcs ${A_SOURCES} "${GTASAMF_ROOT}/sdk/runtime/gtasamf_rt.c")
+  set(srcs ${A_SOURCES})
+  if(NOT A_NO_RUNTIME) # NO_RUNTIME: a mod that needs no malloc, printf or gtasamf_alloc
+    list(APPEND srcs "${GTASAMF_ROOT}/sdk/runtime/gtasamf_rt.c")
+  endif()
   foreach(src ${srcs})
     get_filename_component(abs "${src}" ABSOLUTE)
     get_filename_component(name "${src}" NAME)

@@ -347,3 +347,39 @@ bool register_wasi_subset(Runtime& rt)
 }
 
 } // namespace gtasamf::mods
+
+// --- native faults in host functions (T038) ---
+
+namespace gtasamf::mods {
+namespace {
+
+int cpp_guard(void (*fn)(void*), void* arg, unsigned long*)
+{
+    try {
+        fn(arg);
+        return 0;
+    } catch (...) {
+        return 1;
+    }
+}
+
+NativeGuard g_guard = &cpp_guard;
+NativeFaultHandler g_fault_handler = nullptr;
+
+} // namespace
+
+void set_native_guard(NativeGuard guard) { g_guard = guard ? guard : &cpp_guard; }
+void set_native_fault_handler(NativeFaultHandler h) { g_fault_handler = h; }
+
+int guarded_native(void (*fn)(void*), void* arg, void* exec_env)
+{
+    unsigned long code = 0;
+    int r = g_guard(fn, arg, &code);
+    if (r != 0) {
+        if (g_fault_handler) g_fault_handler(exec_env, r, code);
+        else if (Instance* inst = Runtime::instance_of(exec_env)) inst->terminate("a host function faulted");
+    }
+    return r;
+}
+
+} // namespace gtasamf::mods

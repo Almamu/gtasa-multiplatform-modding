@@ -2,6 +2,7 @@
 // calls, traps, the instruction limit, host functions with context, bounds checks, the WASI subset.
 #include "doctest.h"
 
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -153,4 +154,33 @@ TEST_CASE("engine: a failed bounds check doesn't poison the next call")
     Fixture f;
     CHECK_FALSE(f.inst->valid(0xFFFFFFF0u, 32));
     CHECK(f.inst->call("answer", {}, 1, kEventInstructions).status == CallResult::Ok);
+}
+
+namespace {
+std::int32_t host_throws(void*, std::int32_t) { throw std::runtime_error("boom"); }
+NativeFunction g_throwing[] = {{"throws", raw_native<&host_throws>(), "(i)i", nullptr}};
+} // namespace
+
+TEST_CASE("engine: a host function that throws ends the call as a fault, not the process")
+{
+    // (wat2wasm of: (import "t2" "throws" (func $t (param i32) (result i32)))
+    //               (func (export "go") (result i32) i32.const 1 call $t))
+    const std::vector<std::uint8_t> mod = {0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x0a, 0x02, 0x60, 0x01,
+                                           0x7f, 0x01, 0x7f, 0x60, 0x00, 0x01, 0x7f, 0x02, 0x0d, 0x01, 0x02, 0x74, 0x32,
+                                           0x06, 0x74, 0x68, 0x72, 0x6f, 0x77, 0x73, 0x00, 0x00, 0x03, 0x02, 0x01, 0x01,
+                                           0x07, 0x06, 0x01, 0x02, 0x67, 0x6f, 0x00, 0x01, 0x0a, 0x08, 0x01, 0x06, 0x00,
+                                           0x41, 0x01, 0x10, 0x00, 0x0b};
+    std::string err;
+    auto rt = Runtime::create(&err);
+    REQUIRE(rt);
+    REQUIRE(rt->register_natives("t2", g_throwing, 1));
+    auto m = rt->load(mod, &err);
+    REQUIRE_MESSAGE(m, err);
+    auto inst = m->instantiate(InstanceLimits{}, &err);
+    REQUIRE(inst);
+    Ctx ctx; // not a mod's context: the generic message
+    inst->set_context(&ctx);
+    auto r = inst->call("go", {}, 1, kEventInstructions);
+    CHECK(r.status == CallResult::Trap);
+    CHECK_FALSE(r.message.empty());
 }

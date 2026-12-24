@@ -41,3 +41,19 @@ if(MSVC)
 endif()
 target_link_libraries(hooks_win32_test PRIVATE gtasamf_minhook gtasamf_imgui_pc kernel32 user32)
 add_test(NAME hooks_win32 COMMAND hooks_win32_test)
+
+# 006 T039: a native fault in a host function, contained by the SEH guard (no game needed).
+add_executable(mods_seh_test
+  mods_seh_test.cpp
+  "${gtasamf_SOURCE_DIR}/core/common/mods/runtime.cpp"
+  "${gtasamf_SOURCE_DIR}/core/platform/windows/ui_guard_win32.cpp")
+target_include_directories(mods_seh_test PRIVATE
+  "${gtasamf_SOURCE_DIR}/include" "${gtasamf_SOURCE_DIR}/core"
+  "${gtasamf_SOURCE_DIR}/core/platform/windows" "${gtasamf_SOURCE_DIR}/third_party/doctest")
+target_compile_features(mods_seh_test PRIVATE cxx_std_20)
+target_compile_definitions(mods_seh_test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+if(MSVC)
+  target_compile_options(mods_seh_test PRIVATE /EHsc) # as the core: SEH is left to the guard's __try
+endif()
+target_link_libraries(mods_seh_test PRIVATE gtasamf_wamr_pc kernel32)
+add_test(NAME mods_seh COMMAND mods_seh_test)

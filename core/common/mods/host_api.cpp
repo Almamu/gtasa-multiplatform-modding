@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <climits>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <ctime>
 #include <filesystem>
@@ -104,6 +105,7 @@ std::int32_t gate(ModContext* c, int index)
     static constexpr int kIndex = index_of(nm);                                                              \
     static_assert(kIndex >= 0, "not in the host interface: " nm);                                            \
     ModContext* c = ctx_of(env);                                                                             \
+    if (c) c->host_fn = "gtasamf_" nm;                                                                       \
     if (std::int32_t gated = gate(c, kIndex); gated != kOk) return gated;                                    \
     const char* const fn_name = "gtasamf_" nm;                                                               \
     (void)fn_name
@@ -200,8 +202,25 @@ std::optional<std::string> host_signature(std::string_view name)
     return std::nullopt;
 }
 
+namespace {
+
+// A host function threw or faulted natively while serving a mod (T038): that mod's fault.
+void on_native_fault(void* env, int kind, unsigned long code)
+{
+    ModContext* c = ctx_of(static_cast<wasm_exec_env_t>(env));
+    char what[96];
+    if (kind == 1) std::snprintf(what, sizeof what, "the host function threw an exception");
+    else std::snprintf(what, sizeof what, "the host function faulted natively (code 0x%08lx)", code);
+    if (c && c->magic == ModContext::kMagic && c->manager)
+        c->manager->fault_in_call(*c, c->host_fn ? c->host_fn : "a host function", what);
+    else if (Instance* inst = Runtime::instance_of(env)) inst->terminate(what);
+}
+
+} // namespace
+
 bool register_host_api(Runtime& rt)
 {
+    set_native_fault_handler(&on_native_fault);
     static bool filled = (fill_natives(), true);
     (void)filled;
     return rt.register_natives("gtasamf", g_natives, kCount);

@@ -28,6 +28,16 @@ struct NativeFunction {
     void* attachment;
 };
 
+// Native faults inside host functions (task T038): every host function runs inside a guard (by
+// default C++ exceptions only; on Windows the SEH guard of 005, set with set_native_guard). A fault
+// goes to the handler, which ends the call as the calling mod's fault. Guard results: 0 ran,
+// 1 threw (C++), 2 faulted (SEH, *code = the exception code), as ui::UiGuard.
+using NativeGuard = int (*)(void (*fn)(void*), void* arg, unsigned long* code);
+using NativeFaultHandler = void (*)(void* exec_env, int kind, unsigned long code);
+void set_native_guard(NativeGuard guard);           // nullptr: the default (C++ only)
+void set_native_fault_handler(NativeFaultHandler h); // nullptr: terminate with a generic message
+int guarded_native(void (*fn)(void*), void* arg, void* exec_env);
+
 namespace detail {
 template <typename T>
 T from_slot(const std::uint64_t& slot)
@@ -50,7 +60,20 @@ struct RawThunk<F> {
             std::memcpy(&args[0], &r, sizeof r);
         }
     }
-    static void entry(void* env, std::uint64_t* args) { call(env, args, std::index_sequence_for<A...>{}); }
+    struct Call {
+        void* env;
+        std::uint64_t* args;
+    };
+    static void run(void* p)
+    {
+        auto* c = static_cast<Call*>(p);
+        call(c->env, c->args, std::index_sequence_for<A...>{});
+    }
+    static void entry(void* env, std::uint64_t* args)
+    {
+        Call c{env, args};
+        if (guarded_native(&run, &c, env) != 0) std::memset(&args[0], 0, sizeof args[0]); // ends as a fault
+    }
 };
 } // namespace detail
 
