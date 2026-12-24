@@ -53,6 +53,7 @@ Details: [specs/001-pc-bootstrap/quickstart.md](specs/001-pc-bootstrap/quickstar
 | `loader/common/`, `loader/win32/` | entrypoint code shared by both |
 | `core/common/` | platform-neutral core logic (start sequence, identification, the session log and its writer thread) |
 | `core/platform/windows/`, `core/platform/posix/` | the core's backends |
+| `third_party/minhook/` | MinHook v1.3.4 (BSD-2), the PC core's hooking library ([spec 004](specs/004-asi-symbol-hooks/spec.md)) |
 | `tests/host/`, `tests/embed/` | unit tests and the embed harness |
 
 ## Installing (PC)
@@ -69,7 +70,8 @@ one: it comes from the game's build. For retail 1.0 (compact), download the deco
 <https://github.com/Almamu/gtasa-windows-matching/releases/download/symbols/gta_sa.symbols.txt>.
 The core uses it only if its first line names your exact exe (by SHA-256); without it, or with a
 wrong or damaged one, the framework still starts and the log's `SYMBOLS` line says why symbols are
-unavailable.
+unavailable. With symbols, the core hooks the game's lifecycle functions (game-init, per-frame,
+game-shutdown; [spec 004](specs/004-asi-symbol-hooks/spec.md)) and removes the hooks when the game exits.
 
 ## Legal
 
