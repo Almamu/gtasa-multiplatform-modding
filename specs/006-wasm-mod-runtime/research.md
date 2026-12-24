@@ -372,3 +372,37 @@ editable scripts, and authors still get a fast edit-reload loop.
 **Alternatives**: scripts as a data segment of a real module (needs clang to build, which the tool
 avoids); one module per mod that contains the runtime too (each mod would carry the interpreter
 again, which R13 rejected); bytecode (fragile across runtime updates).
+
+## R17. The classic interpreter's block cache, and script mods' frame time (2026-12-24)
+
+**Finding**: porting Achievements.SA (T052) showed script mods far over SC-002. In Release, an
+empty JavaScript `on_frame` cost 1.3 ms, and a 100-iteration loop 67 ms. WAMR itself was fast
+(a C loop ran about 5M instructions in 8 ms). The JavaScript runtime's code ran about 700 times
+slower per instruction. The cause: the classic interpreter finds a `block`'s or `if`'s end by
+scanning the bytecode, and caches the answer in a table in the exec env of
+`BLOCK_ADDR_CACHE_SIZE` (64) × 2 entries, indexed by the block's address. QuickJS's
+`JS_CallInternal` and Lua's `luaV_execute` enter hundreds of nested blocks per operation, so the
+table thrashes and nearly every block entry rescans part of a huge function.
+
+**Decision**: `BLOCK_ADDR_CACHE_SIZE=1024` (core/CMakeLists.txt, one of WAMR's PUBLIC definitions,
+so every unit that sees `WASMExecEnv` agrees). That's 48 KiB per instance on x64 and 24 KiB on x86.
+Measured on the same benchmark (average per frame, Release):
+
+| JS frame | 64 (WAMR's default) | 1024 | 4096 |
+|---|---|---|---|
+| empty `on_frame` | 1291 µs | 46 µs | 47 µs |
+| 100-iteration loop | 67358 µs | 2894 µs | 2617 µs |
+| 100 host calls | 145541 µs | 3705 µs | 3250 µs |
+| 1000-iteration loop | 661212 µs | 28633 µs | 27769 µs |
+
+Past 1024 the gain is within noise. Compiled mods are unaffected: their functions are small.
+
+**And the mods**: script mods should still spread their per-frame work. The ports do:
+Achievements checks one achievement a frame (round-robin), plus once a second the checks that
+compare values over time. Collectibles on Radar scans one kind a frame (a refresh every 0.5 s).
+Host tests: Achievements went from about 50 ms to 0.6 ms per frame, and Collectibles from 12 ms
+to 0.8 ms.
+
+**Still open**: a JavaScript loop iteration still costs about 28 µs. The fast interpreter
+precomputes branch targets but has no exception handling, and Lua's `setjmp` needs it (R14). A
+faster engine for script mods belongs with SC-002's measurement on the laptop (T061).

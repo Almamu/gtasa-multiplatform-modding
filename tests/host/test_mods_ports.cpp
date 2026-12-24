@@ -2,6 +2,7 @@
 // backend: what each one sets in the game, its settings and its page.
 #include "doctest.h"
 
+#include <algorithm>
 #include <fstream>
 #include <sstream>
 
@@ -142,7 +143,7 @@ TEST_CASE("Collectibles on Radar (Lua): blips near the player, the nearest of a 
     collectibles_world(f.game);
     REQUIRE(f.start());
     REQUIRE(f.has("MOD_LOADED", "id=collectibles-on-radar"));
-    f.run_frames(1);
+    f.run_frames(5); // a scan: one kind a frame
 
     const std::uint32_t tag = 0x55FF55FF, oyster = 0xFFFF99FF, usj = 0xCC99FFFF;
     CHECK(count_blips(f.game, tag, false) == 1);    // the uncollected tag 10 m away, not the collected one
@@ -188,7 +189,7 @@ TEST_CASE("Collectibles on Radar (Lua): the original's settings, written on firs
     std::ofstream(dir / "settings.ini") << "show_usjs=0\nshow_nearest=0\ncolor_tag=#112233\ncolor_oyster=nonsense\n";
     collectibles_world(f.game);
     REQUIRE(f.start());
-    f.run_frames(1);
+    f.run_frames(5); // a scan: one kind a frame
     CHECK(count_blips(f.game, 0x112233FF, false) == 1);
     CHECK(count_blips(f.game, 0xCC99FFFF, false) == 0); // jumps off
     CHECK(count_blips(f.game, 0xFFFF99FF, true) == 0);  // no nearest
@@ -199,4 +200,131 @@ TEST_CASE("Collectibles on Radar (Lua): the original's settings, written on firs
                           "color_tag", "color_snapshot", "color_horseshoe", "color_oyster", "color_usj", "range"})
         CHECK_MESSAGE(ini.find(std::string(k) + "=") != std::string::npos, k);
     CHECK(ini.find("color_oyster=#FFFF99") != std::string::npos);
+}
+
+// ---- Achievements (JavaScript, T052) ----------------------------------------------------------
+
+namespace {
+
+std::vector<std::string> toasts(ModManager& m)
+{
+    std::vector<std::string> out;
+    for (const Notification& n : m.notifications()) out.push_back(n.text);
+    return out;
+}
+
+// a game has every script global and stat (0 until set); the fake has only what a test sets
+void every_global_and_stat(FakeGameBackend& g)
+{
+    for (int i = 0; i < 10000; ++i) g.globals[i] = 0;
+    for (int i = 0; i < 344; ++i) g.stats[i] = 0;
+}
+
+void achievements_world(FakeGameBackend& g)
+{
+    every_global_and_stat(g);
+    g.status = PlayerStatus{100, 0, 500, 0};
+    g.globals[448] = 1; // "Big Smoke" done before the game was loaded
+}
+
+} // namespace
+
+TEST_CASE("Achievements (JS): done before the game is granted quietly; new ones notify, show and stay")
+{
+    ModsFixture f;
+    f.install("achievements");
+    achievements_world(f.game);
+    REQUIRE(f.start());
+    REQUIRE(f.has("MOD_LOADED", "id=achievements"));
+    f.run_frames(30); // the first round of checks, silent
+    CHECK(f.has("MOD_LOG", "unlocked ACH01 Getting Started (already done when the game started)"));
+    CHECK(toasts(f.manager).empty());
+
+    // a stat and a global reach their thresholds while playing
+    f.game.stats[21] = 1000;   // maximum weight
+    f.game.globals[1487] = 1;  // Paramedic
+    f.run_frames(40);
+    auto t = toasts(f.manager);
+    CHECK(std::find(t.begin(), t.end(), "Achievement Unlocked: I'll Have Two Number 9s") != t.end());
+    CHECK(std::find(t.begin(), t.end(), "Achievement Unlocked: Saviour") != t.end());
+    for (const Notification& n : f.manager.notifications()) CHECK(n.texture != 0); // with its icon
+
+    // Pay 'n' Spray: the resprays stat rises while wanted
+    f.game.status->wanted = 2;
+    f.run_frames(40);
+    f.game.stats[138] = 1;
+    f.game.status->wanted = 0;
+    f.run_frames(40);
+    CHECK(f.has("MOD_LOG", "unlocked ACH08"));
+
+    // a respray with no wanted level doesn't count twice or wrongly: nothing else unlocked
+    CHECK_FALSE(f.has("MOD_LOG", "unlocked ACH30"));
+    f.game.status->wanted = 6;
+    f.run_frames(40);
+    CHECK(f.has("MOD_LOG", "unlocked ACH30 Public Enemy No. 1"));
+
+    std::string title;
+    auto lines = page_lines(f.manager, &title);
+    CHECK(title == "Achievements");
+    CHECK(any_contains(lines, "Unlocked: 5 of 28"));
+    CHECK(any_contains(lines, "Saviour: Complete 12 levels of Paramedic."));
+    CHECK_FALSE(f.has("MOD_FAULT", "achievements"));
+    f.manager.game_end();
+    f.manager.stop();
+
+    // the progress is the mod's saved data: a new session starts with the five unlocked
+    ModsFixture g2;
+    fs::create_directories(g2.root / "gtasamf" / "mod-data");
+    fs::copy(f.root / "gtasamf" / "mod-data" / "achievements", g2.root / "gtasamf" / "mod-data" / "achievements",
+             fs::copy_options::recursive);
+    g2.install("achievements");
+    g2.game.status = PlayerStatus{100, 0, 0, 0};
+    every_global_and_stat(g2.game);
+    REQUIRE(g2.start());
+    CHECK(any_contains(page_lines(g2.manager), "Unlocked: 5 of 28"));
+    g2.run_frames(40);
+    CHECK(toasts(g2.manager).empty());
+}
+
+TEST_CASE("Achievements (JS): a clean day, Toreno's shortcut, the Wheel of Fortune, every turf")
+{
+    ModsFixture f;
+    f.install("achievements");
+    f.game.status = PlayerStatus{100, 0, 0, 0};
+    every_global_and_stat(f.game);
+    REQUIRE(f.start());
+    f.run_frames(30); // the first round of checks, silent
+
+    // 24 game hours (24 minutes of play) with no wanted level or kill; a kill restarts the count
+    f.run_frames(2 * 12, 30.0f); // 12 minutes, in 30-second frames
+    f.game.stats[121] = 1;
+    f.run_frames(2 * 20, 30.0f); // 20 more: not 24 since the kill
+    CHECK_FALSE(f.has("MOD_LOG", "unlocked ACH29"));
+    f.run_frames(2 * 5, 30.0f);
+    CHECK(f.has("MOD_LOG", "unlocked ACH29 Today Was a Good Day"));
+
+    // Toreno: the counter from 4 straight to 24
+    f.game.globals[7321] = 4;
+    f.run_frames(40);
+    f.game.globals[7321] = 24;
+    f.run_frames(40);
+    CHECK(f.has("MOD_LOG", "unlocked ACH10"));
+
+    // the Wheel of Fortune: $1,500 won in one spin, with a stake and no refund
+    f.game.globals[9438] = 100;
+    f.game.stats[37] = 1500;
+    f.run_frames(40);
+    CHECK(f.has("MOD_LOG", "unlocked ACH21 Lucky Spinner"));
+
+    // every turf, every property and a million
+    ZoneInfo grove;
+    grove.owner = 1;
+    grove.densities[1] = 40;
+    f.game.zones = {grove, grove, ZoneInfo{}};
+    for (int i = 3; i <= 31; ++i) f.game.globals[1621 + i] = 1;
+    f.game.status->money = 1000000;
+    f.run_frames(30 * 6);
+    CHECK(f.has("MOD_LOG", "unlocked ACH32"));
+    CHECK_FALSE(f.has("MOD_FAULT", "achievements"));
+    CHECK_FALSE(f.has("MOD_LOG", "lines dropped"));
 }

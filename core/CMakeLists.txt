@@ -130,6 +130,7 @@ list(APPEND GTASAMF_WAMR_DEFS
   WASM_ENABLE_SHARED_MEMORY=0 WASM_ENABLE_THREAD_MGR=0 WASM_ENABLE_MINI_LOADER=0
   WASM_DISABLE_HW_BOUND_CHECK=1 WASM_DISABLE_STACK_HW_BOUND_CHECK=1
   WASM_DISABLE_WAKEUP_BLOCKING_OP=1 WASM_ENABLE_INVOKE_NATIVE_GENERAL=1
+  BLOCK_ADDR_CACHE_SIZE=1024 # 64 thrashes in the script runtimes' big interpreter loops: 25x slower (research R17)
   BH_MALLOC=wasm_runtime_malloc BH_FREE=wasm_runtime_free)
 set(GTASAMF_WAMR_INCLUDES
   "${_wamr}" "${_wamr}/iwasm/include" "${_wamr}/iwasm/common" "${_wamr}/iwasm/interpreter"

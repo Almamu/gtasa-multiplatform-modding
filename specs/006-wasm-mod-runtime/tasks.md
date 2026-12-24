@@ -379,11 +379,16 @@ Collectibles on Radar (Lua) and Achievements.SA (JavaScript) behave like the ori
   Its settings are CollectiblesOnRadar.SA.ini's [MAIN] and [COLORS] keys, plus `range` (v1's blips
   aren't the radar's traces; 64 per mod: the nearest first, room kept for one nearest per kind).
   The on/off key is the Mods window; [EXTRA]'s street pickups aren't in v1.
-- [ ] T052 [P] [US4] Port Achievements.SA in JavaScript in `mods/achievements/`:
+- [X] T052 [P] [US4] Port Achievements.SA in JavaScript in `mods/achievements/`:
   - the Steam and RetroAchievements lists, tracked through script globals and stats;
   - unlock notifications with its icons as PNG textures;
   - its page in gtasamf's window, and progress in saved data.
   Credits elcascavel (MIT).
+  The Steam list: 28 of its 34 achievements with v1 (script globals, stats, money, wanted level,
+  zones; "I Ain't No Buster" asks for the other 27); the six that need mission locals, interiors, the ped
+  pool or the completion percentage, and the RetroAchievements list, wait for issue #12. Icons are
+  gtasamf's own (`tools/make_icons.c`). Progress is one set per profile, not per save. It led to
+  research R17 (the interpreter's block cache, and spreading script mods' per-frame work).
 - [ ] T053 [US4] Run quickstart W5–W7 and W9 on retail and M2 on sa_modern (Linux x86-64, Windows
   x64); record, with the conformance results per capability.
 

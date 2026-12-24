@@ -22,7 +22,7 @@ local KINDS = {
   { id = g.COLLECTIBLE_UNIQUE_JUMP, key = "usj", show = "show_usjs", name = "Unique stunt jumps", verb = "done", colour = "#CC99FF" },
 }
 local MAX_BLIPS = 64 -- the host's limit per mod
-local REFRESH = 0.5  -- seconds between blip updates
+local REFRESH = 0.5  -- seconds between blip updates (each a scan over five frames)
 local PAGE_EVERY = 5.0
 
 local settings = {}
@@ -30,6 +30,7 @@ local blips = {}      -- "<kind>:<index>" -> { handle =, always = }
 local since, since_page = REFRESH, PAGE_EVERY
 local page = nil
 local counts = {}     -- kind id -> { total =, collected = }
+local scan = nil      -- the refresh under way: { player =, near =, nearest =, kind = next kind's index }
 
 -- "#RRGGBB" (opaque) or "#RRGGBBAA" -> 0xRRGGBBAA, or nil
 local function parse_colour(s)
@@ -65,11 +66,12 @@ local function read_settings()
   settings.range = range
 end
 
--- What should have a blip now: { key, kind, position, always } sorted nearest first.
-local function wanted(player)
-  local near, nearest = {}, {}
+-- A scan reads one kind a frame, so a refresh never costs a frame all 320 collectibles.
+
+local function scan_kind(s, k)
+  local player, near, nearest = s.player, s.near, s.nearest
   local range2 = settings.range * settings.range
-  for _, k in ipairs(KINDS) do
+  do
     local n = g.collectible_count(k.id) or 0
     local c = { total = n, collected = 0 }
     counts[k.id] = c
@@ -91,6 +93,11 @@ local function wanted(player)
       end
     end
   end
+end
+
+-- What should have a blip now: { key, kind, position, always } sorted nearest first.
+local function choose(s)
+  local near, nearest = s.near, s.nearest
   table.sort(near, function(a, b) return a.d2 < b.d2 end)
   -- room for one nearest per kind; the rest, nearest first
   local out, has_near = {}, {}
@@ -111,10 +118,7 @@ local function wanted(player)
   return out
 end
 
-local function refresh()
-  local player = g.player_position()
-  if not player then return end
-  local want = wanted(player)
+local function apply(want)
   local keep = {}
   for _, w in ipairs(want) do keep[w.key] = w end
   for key, b in pairs(blips) do
@@ -173,6 +177,7 @@ end
 
 function on_game_start()
   blips = {} -- a new game: the core removed the last one's
+  scan = nil
   since, since_page = REFRESH, PAGE_EVERY
 end
 
@@ -184,9 +189,18 @@ function on_frame(dt)
   end
   since = since + dt
   since_page = since_page + dt
-  if since >= REFRESH then
+  if not scan and since >= REFRESH then
+    local player = g.player_position()
+    if player then scan = { player = player, near = {}, nearest = {}, kind = 1 } end
     since = 0
-    refresh()
+  end
+  if scan then
+    scan_kind(scan, KINDS[scan.kind])
+    scan.kind = scan.kind + 1
+    if scan.kind > #KINDS then
+      apply(choose(scan))
+      scan = nil
+    end
   end
   if since_page >= PAGE_EVERY then
     since_page = 0
@@ -196,5 +210,6 @@ end
 
 function on_game_end()
   blips = {} -- the core removes a mod's blips when the game ends
+  scan = nil
   update_page(false)
 end
