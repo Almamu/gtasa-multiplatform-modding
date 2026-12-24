@@ -305,3 +305,19 @@ TEST_CASE("F10 held for several frames while swallowed toggles once")
     CHECK(s.count("UI_OPEN: by=key") == 1);
     CHECK(s.count("UI_CLOSE: by=key") == 0);
 }
+
+TEST_CASE("with the game's cursor, the open UI still draws its own on top, at that position")
+{
+    Session s;
+    s.ui.set_menu_cursor(300, 200);
+    s.frame(true);
+    CHECK_FALSE(ImGui::GetIO().MouseDrawCursor); // closed: the game's cursor is enough
+    s.ui.set_menu_cursor(300, 200);
+    s.press_f10();
+    s.ui.set_menu_cursor(310, 220);
+    s.frame(true);
+    REQUIRE(s.ui.open());
+    CHECK(ImGui::GetIO().MouseDrawCursor); // the windows cover the game's cursor
+    CHECK(ImGui::GetIO().MousePos.x == 310);
+    CHECK(ImGui::GetIO().MousePos.y == 220);
+}

@@ -263,7 +263,7 @@ void Ui::after_draw_menu(bool menu_active, std::uint32_t game_state)
     if (dt <= 0.0f || dt > 0.25f) dt = 1.0f / 60;
     io.DeltaTime = dt;
     last_us_ = t0;
-    io.MouseDrawCursor = open_ && !game_cursor_;
+    io.MouseDrawCursor = open_; // on top of the windows, where the game's cursor is (set_menu_cursor)
     ImGui::GetStyle().FontScaleMain = std::max(1.0f, static_cast<float>(screen_h_) / 1080.0f);
 
     ImGui::NewFrame();

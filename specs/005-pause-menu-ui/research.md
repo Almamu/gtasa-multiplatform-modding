@@ -92,8 +92,9 @@ named keys after) and `CPad::NewMouseControllerState` (`CMouseControllerState`: 
 `m_AmountMoved`), into a neutral `UiInput` (contracts/ui-renderer.md). The cursor is the game's own
 where the platform has one: on PC the menu's cursor follows the Windows cursor
 (`CMenuManager::WinMousePosX/Y`, +0xe0/+0xe4, set from `WM_MOUSEMOVE`, so it keeps moving while the
-pads are swallowed), and the UI uses it and draws no cursor of its own. Without one it is the sum of
-`m_AmountMoved`, clamped to the screen, drawn by ImGui (`MouseDrawCursor`). F10 and text count as
+pads are swallowed), and the UI uses it. Without one it is the sum of `m_AmountMoved`, clamped to the screen. Either way,
+while the UI is open ImGui draws the cursor (`MouseDrawCursor`) on top of its windows: the game draws
+its own inside `DrawFrontEnd`, before the UI, so the windows would cover it (found in manual testing). F10 and text count as
 newly pressed only when up in both the game's previous state and the UI's own last frame (the
 swallow leaves the game's previous state stale). Text comes from
 `kAscii` key presses (English UI). While the UI is open the core then copies the previous states

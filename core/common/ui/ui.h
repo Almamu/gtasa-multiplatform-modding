@@ -86,14 +86,10 @@ public:
     // itself (Begin/End). A panel that throws or faults is disabled and logged once.
     int register_panel(const std::string& owner, const std::string& title, Draw draw);
     void unregister_panel(int id);
-    // The game's own cursor (screen pixels) for the next after_update_pads. With it the UI uses that
-    // cursor and doesn't draw its own; without it the UI follows the mouse's movement from the centre
-    // and draws a cursor.
-    void set_menu_cursor(float x, float y)
-    {
-        input_.set_cursor(x, y);
-        game_cursor_ = true;
-    }
+    // The game's own cursor (screen pixels) for the next after_update_pads; without it the UI follows
+    // the mouse's movement from the centre. Either way, while open the UI draws its cursor there, on top
+    // of its windows: the game draws its own with the menu, before the UI, so the windows cover it.
+    void set_menu_cursor(float x, float y) { input_.set_cursor(x, y); }
 
     bool available() const { return available_; }
     bool open() const { return open_; }
@@ -137,7 +133,6 @@ private:
     std::string label_;
     std::unique_ptr<MockupMods> mockup_;
     bool stats_logged_ = false;
-    bool game_cursor_ = false;
 };
 
 } // namespace gtasamf::ui

@@ -42,8 +42,8 @@ The RW offsets behind `RwEngineInstance` are RW 3.6's and live in the PC backend
 | `mouse_buttons` | left, right, middle |
 | `keys` | `CKeyboardState`: `kFunc[12]`, `kAscii[256]`, Esc, Enter, Backspace, Tab, arrows, Home/End, Delete, Shift/Ctrl/Alt |
 
-- With the game's cursor the UI draws none; otherwise the cursor is the running sum of the deltas,
-  clamped to the screen, and ImGui draws it.
+- The cursor is the game's where it has one, otherwise the running sum of the deltas, clamped to the
+  screen. While the UI is open ImGui draws it on top of the windows (the game's own is drawn under them).
 - Text: a key newly down in `kAscii` (with Shift applied) is one character.
 - Swallow: while the UI is open, after reading, the new keyboard and mouse states are replaced by the
   previous ones (retail: the core writes them; sa_modern: the call returns 1 and the game does it),
