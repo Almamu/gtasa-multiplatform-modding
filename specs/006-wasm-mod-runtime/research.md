@@ -1,0 +1,345 @@
+# Research: WebAssembly Mod Runtime and the First Modding API
+
+## R1. The WebAssembly engine
+
+**Decision**: **WAMR** (WebAssembly Micro Runtime, Bytecode Alliance) **2.4.6** (2026-11-17),
+Apache-2.0 with LLVM exception, vendored in `third_party/wamr` as a source subset. Build options:
+the classic interpreter (`WAMR_BUILD_INTERP=1`, `WAMR_BUILD_FAST_INTERP=0`,
+`WAMR_BUILD_EXCE_HANDLING=1`: Lua's errors need exception handling, which WAMR has only in the
+classic interpreter; see R14), `WAMR_BUILD_AOT=0`,
+`WAMR_BUILD_JIT=0`, `WAMR_BUILD_LIBC_WASI=0`, `WAMR_BUILD_LIBC_BUILTIN=0`), instruction metering on
+(`WAMR_BUILD_INSTRUCTION_METERING=1`), and platform layers `windows`, `linux` and `darwin` only.
+
+**Rationale**:
+- **Builds everywhere we need**: WAMR's build scripts list `X86_32`, `X86_64`, `AARCH64` and
+  others as targets, and it has a Windows platform layer (`core/shared/platform/windows`) built
+  with MSVC, so 32-bit Windows (retail) works along with every sa_modern target. Its target list
+  also includes ARM, MIPS and RISC-V for the later Android and PS2 work.
+- **No JIT needed**: WAMR's interpreters (fast and classic; v1 uses the classic one, R14) are fully
+  portable (no executable memory), which consoles
+  and some mobile platforms forbid anyway. Mods in v1 do little per frame (SC-002 budget), so an
+  interpreter fits.
+- **Containment controls**: `wasm_runtime_set_instruction_count_limit(exec_env, n)` ends execution
+  when the count is reached. Both the classic and the fast interpreter implement the metering.
+  `wasm_runtime_terminate(module_inst)` makes an instance fail as if it trapped, from another
+  thread. Traps come back as an exception string (`wasm_runtime_get_exception`).
+- **Native imports** are registered per module name with signatures
+  (`wasm_runtime_register_natives`), which the generator can emit as a table (R4).
+- **Active**: last release 2026-11, pushed daily, about 6,300 stars.
+
+**JIT, decided 2026-12-24 (revisit later)**: the interpreter for v1, with the engine behind its own
+interface in the core, so a JIT can be turned on per platform later without changing mods (a `.wasm`
+is portable whatever runs it; a JIT only changes speed). Findings that keep the JIT out of v1:
+WAMR's Fast JIT generates x86-64 code only (`core/iwasm/fast-jit/cg/x86-64`), so retail's 32-bit
+x86 can't use it; the LLVM JIT links all of LLVM into the core; neither JIT implements instruction
+metering (a JIT needs a watchdog thread calling `wasm_runtime_terminate` instead); and some later
+targets forbid generating code at run time. Candidates when it is revisited: Fast JIT on the 64-bit
+sa_modern builds (with the watchdog), or compiling each mod in advance on first run and caching it
+(AOT with WAMR's LLVM-based compiler), measured against the per-mod times the session log reports.
+
+**Alternatives**:
+- **wasm3**: tiny and portable, but in "minimal maintenance" (no release since 2021) and with no
+  built-in way to stop a running loop.
+- **wasmi, tinywasm** (Rust): good interpreters, but they would add a Rust toolchain to every core
+  build, including MSVC x86 and later PS2.
+- **Wasmtime, Wasmer**: JIT runtimes; heavy, and no JIT is allowed on some targets.
+
+## R2. Containment: time, memory, traps
+
+**Decision**:
+- **Time**: each callback (and each host-initiated call into a mod) runs with an instruction limit:
+  5,000,000 for per-frame callbacks and 50,000,000 for `loaded`. Reaching it is a fault. The core
+  also measures each call's time for the statistics (FR-022).
+- **Memory**: each mod's linear memory is capped at 16 MiB (256 pages) at instantiation; the
+  WAMR stack is 64 KiB per mod. A module that declares a larger minimum is rejected at load time.
+- **Traps** (unreachable, out-of-bounds, division by zero, stack overflow, instruction limit):
+  caught by WAMR. The core logs `MOD_FAULT` once and disables the mod for the session, removing its
+  blips, page, debug entries and textures and closing its handles. The game and other mods
+  continue.
+- **Invalid arguments** from a mod (a bad handle, a pointer or length out of the mod's memory, a
+  string without its terminator in range) return a defined error code, except where the contract
+  marks them fatal (a pointer outside linear memory): those terminate the mod as a fault.
+- **Native faults inside the core** while serving a mod (shouldn't happen, but host functions touch
+  game memory) are caught by the same C++/SEH guard as 004's dispatcher and 005's panels, and
+  attributed to the mod whose call it was.
+
+**Rationale**: instruction metering is deterministic and needs no watchdog thread. The thread-safety
+rules stay simple (Principle IV: callbacks on the main thread only). The numbers allow about 1 ms of
+interpreted work per mod per frame on the reference laptop, with plenty of margin for `loaded`.
+
+**Alternatives**: a watchdog thread calling `wasm_runtime_terminate` after a deadline (kept in
+reserve for host functions that block, which v1 doesn't have); wall-clock limits only
+(non-deterministic across machines).
+
+## R3. Guest toolchain and the binding
+
+**Decision**:
+- Mods are built with **clang/LLVM for `wasm32-unknown-unknown`**, linked with `wasm-ld
+  --no-entry`, exporting their callbacks, importing the host functions from module `"gtasamf"`.
+- **The C/C++ binding**: the generated header `include/gtasamf/mod/gtasamf.h` (imports with
+  `import_module`/`import_name` attributes, constants, event signatures, and the version custom
+  section, R5), plus `sdk/runtime`: a freestanding runtime with `malloc`/`free` over the module's
+  heap, `mem*`, `str*` and a small `snprintf`. No WASI, no libc++. C++ mods use
+  `-fno-exceptions -fno-rtti` and the freestanding headers.
+- `sdk/cmake/GtasamfMod.cmake` builds a mod folder (`mod.wasm`, `mod.ini`, assets) from sources.
+  The repository's CMake builds the reference mods when a wasm-capable clang is found; otherwise
+  the host tests use pre-built test modules checked in under `tests/host/mods/` (small, rebuilt by
+  a CI job that has clang).
+
+**Rationale**: clang ships the wasm32 target everywhere (nix, Homebrew, MSVC's clang, official LLVM
+builds). A freestanding runtime keeps mods small and free of WASI imports the host doesn't offer
+(Principle VII: no ambient access).
+
+**Alternatives**: wasi-sdk with wasi-libc (needs the WASI imports, or stubs that would pretend
+there's a file system); Emscripten (JavaScript glue, not suited); Rust and AssemblyScript (welcome
+later as guest languages, but the constitution's minimum is C/C++).
+
+## R4. The single host-interface definition
+
+**Decision**: `api/host-interface.json` lists the interface version, types, constants (error
+codes, icons, gangs, collectible kinds, capabilities), functions (name, parameters with WASM types
+and meaning, result, valid phases, threading, fatal argument rules, capability, doc text) and events
+(name, arguments, phases). `cmake/GenerateHostInterface.cmake`, using CMake's built-in JSON parser
+(`string(JSON)`, CMake ≥ 3.19), generates:
+- `include/gtasamf/mod/gtasamf.h`: the guest header;
+- `core/common/mods/host_api_table.inc`: the core's native-symbol table, with WAMR signature strings
+  pointing to `host_api.cpp` implementations;
+- `docs/api/host-interface-v1.md`: the reference (Principle V).
+
+The outputs are committed. A CTest regenerates them into the build tree and fails if they differ
+(the same pattern as 002's variant check).
+
+**Rationale**: the constitution asks for one machine-readable definition with generated bindings
+(II). CMake is already required everywhere, including the laptop's MSVC builds, so no Python or
+other tool is added.
+
+**Alternatives**: WIT and the component model (WAMR doesn't support components; overkill for a C
+ABI); witx (deprecated); hand-written headers (forbidden unless kept in sync, II).
+
+## R5. The mod package
+
+**Decision**: a mod is a folder `mods/<id>/` with:
+- `mod.wasm`: the module;
+- `mod.ini`: `id`, `name`, `author`, `version`, `description`, optional `homepage`;
+- `assets/` (optional): its own files, readable by the mod through host functions only.
+
+The targeted host-interface version is **not** in `mod.ini`. The guest header writes it into a
+custom section `gtasamf.api` (`"1.0"`) via clang's `.custom_section.` section attribute, so the
+version is exactly the header the mod was compiled with. The core reads it before instantiating:
+compatible means the same major and a minor ≤ the core's.
+
+`id`: lowercase letters, digits, `-`, `_`, `.`, 1–64 characters, and it must match the folder name.
+Two folders can't share an id. The mods folder is `<game dir>\mods\` on retail and `<user dir>/mods/` on
+sa_modern (user decision 2026-12-24: where players look, not inside gtasamf's folder). gtasamf only
+reads it, so it needs no fallback; gtasamf's own files (`gtasamf\mods.ini`, `gtasamf\mod-data\`) keep
+001's fallback to `%LOCALAPPDATA%\gtasamf\` when the game folder isn't writable.
+
+**Rationale**: one folder per mod is what players already know from Mod Loader. A text `mod.ini`
+can be edited and read without tools. The version in the binary is authoritative (Principle V).
+
+## R6. State, settings and saved data
+
+**Decision**:
+- `gtasamf/mods.ini`: `[mods] <id> = enabled|disabled`, written when the player toggles. A mod
+  without an entry is enabled (FR-009).
+- `gtasamf/mod-data/<id>/settings.ini`: the mod's named settings (`gtasamf_setting_get_int/
+  set_int`, float, bool, string), saved when changed and at unload.
+- `gtasamf/mod-data/<id>/data.bin`: one blob up to 1 MiB (`gtasamf_data_read/write`). A damaged file
+  (a bad header or checksum) is renamed `data.bin.bad-<time>` and the mod reads "empty".
+- Every write goes through a temporary file and a rename.
+
+**Rationale**: per-mod data outside the mod's own folder survives updating the mod. Atomic writes
+protect against a crash mid-write.
+
+## R7. The game backend
+
+**Decision**: `GameBackend` is an abstract C++ interface in `core/common/mods/game_backend.h`, with
+build-independent types (positions in metres, health as floats, gangs and collectible kinds as
+enums). Each capability can report itself unavailable. Implementations:
+- **PC** (`pc_game_backend.cpp`): symbols from 003's table. The player through `FindPlayerPed` and
+  `CWorld::Players`. Script globals through `CTheScripts::ScriptSpace`. Stats through
+  `CStats::GetStatValue`. Blips through `CRadar::SetCoordBlip`, `ChangeBlipDisplay`,
+  `SetBlipSprite` and `ClearBlip`. Notifications through `CHud::SetHelpMessage`. Collectibles
+  through `CTagManager` (tags), `CPickups::aPickUps` (snapshots, horseshoes and oysters, by model)
+  and the `CStuntJump` pool (unique jumps). Zones through `CTheZones::NavigationZoneArray` and
+  `ZoneInfoArray`. All of them were checked present in the published PC 1.0 symbols file
+  (2026-12-24). Struct fields the backend reads (a ped's health, a pickup's model and position)
+  come from the decomp's layouts, kept in the PC backend only (Principle III).
+- **sa_modern** (`ui_embed.cpp`): forwards each call to the `gtasamf_embed_game` table the game
+  passes at start (R8). A NULL entry makes that capability unavailable.
+- **Fake** (`fake_game_backend.cpp`, tests): scriptable state.
+
+**Rationale**: the host interface stays the same on every build, and each backend is the only place
+that knows its build (Principle III).
+
+## R8. sa_modern's side
+
+**Decision**: `gtasamf_embed_host` gains `const gtasamf_embed_game* game`
+(`GTASAMF_EMBED_HOST_V4_SIZE`), a table of C functions sa_modern implements in a new
+`src/Game/Core/GtasamfGame.cpp` using its own classes (the same game code as retail). The gang-war
+policy is the one place the game must ask gtasamf: sa_modern consults the policy (`gtasamf_embed_gang_policy`)
+in the same five functions retail's detours replace (R9), so both builds do the same (Principle VIII). Details in contracts/embed-game.md.
+
+## R9. Gang-war policy without mid-function patches
+
+**Decision**: v1 exposes ExGangWars' behaviour as a **policy**, not as patches:
+- `gtasamf_gangs_set_fightable(gang, bool)`: which gangs can be provoked into, and attack in, wars;
+- `gtasamf_gangs_set_defensive_wars_anywhere(bool)`;
+- `gtasamf_gangs_set_zone_colour_mode(GTASAMF_ZONE_COLOUR_OWNER | ..._DENSITY_BLEND)`;
+- reads: each zone's gang densities and the territory counts.
+
+Every one of ExGangWars' patches falls inside a function the PC 1.0 symbols file names (checked
+2026-12-24): the provoke check in `CGangWars::AddKillToProvocation` (0x443950), the defensive-war
+choice in `CGangWars::PickZoneToAttack` (0x443b00), the attacking gang in
+`CGangWars::StartOffensiveGangWar` (0x446050), the territory count in
+`CGangWars::UpdateTerritoryUnderControlPercentage` (0x443de0), and the map colours in
+`CTheZones::FillZonesWithGangColours` (0x572440).
+
+**The rule (FR-023)**: hooks only at function starts, never inside a body. These five are
+**replace** hooks: the detour runs a reimplementation and doesn't call the original. 004's registry
+gains that kind next to before and after; it records the kind and removes the hook like any other.
+
+Retail: when any policy differs from the game's default, the core replaces the whole affected
+functions by symbol with reimplementations from the decomp that consult the policy. These are
+004-registry detours, removed when the last mod using the policy unloads. ExGangWars' instruction
+patches (`Nop`, byte patches at fixed addresses) aren't reproduced. Their effect is part of the
+reimplemented functions. sa_modern: the same functions in source ask the policy (R8).
+
+**Rationale**: only whole functions have symbols. Rewriting them from the decomp is the
+constitution's way (VIII) and keeps the API semantic, so other gang mods can use it too.
+
+## R10. Textures, mod pages, notifications
+
+**Decision**:
+- **Textures**: `gtasamf_texture_load("assets/x.png")` decodes a PNG with stb_image in the core
+  (dimensions ≤ 1024, RGBA8) into a raster through 005's `UiRwApi`, on the main thread at the next
+  frame the UI draws, and returns a handle. Limit 32 per mod.
+- **Mod pages**: each mod may create one page in gtasamf's window (title, up to 64 lines of text,
+  optional icons using its textures), shown as a tab of the Mods window. Answer to the plan
+  question (2026-12-24): a page in the game's own front-end menu comes later.
+- **Notifications**: `gtasamf_notify(text, texture, seconds)` queues a toast that the core draws at
+  the top right with ImGui. Unlike the window it also shows in play, through a per-frame draw hook
+  in play: retail after-hook on `CHud::Draw`, sa_modern a new embed call at the same place
+  (contracts/embed-game.md). The game's own help box (`CHud::SetHelpMessage`) stays available as
+  `gtasamf_help_message(text)`.
+
+**Rationale**: the window and toasts reuse 005's renderer, which works on every renderer.
+Notifications must be visible in play (achievements unlock while driving), hence the HUD hook.
+
+## R11. The debug menu
+
+**Decision**: a built-in panel in gtasamf's window. Mods register entries with
+`gtasamf_debug_int(name, ptr, min, max)`, `_float`, `_bool`, `_text` and `_action(name, id)`, where
+`ptr` is an offset into the mod's memory that the core reads and writes between frames (checked on
+every access). Actions raise the `on_debug_action(id)` event. Entries are grouped by mod and removed
+at unload. A framework section shows each mod's state and time per frame (FR-020).
+
+## R12. Enabling and disabling during play
+
+**Decision** (spec clarification A): disabling calls `on_unloading`, then tears down the instance
+and everything it registered (blips, page, debug entries, textures, gang policies, handles).
+Enabling instantiates the mod, calls `on_loaded`, and, when a game is running, `on_game_start` with
+`started_mid_game = 1`. A mod disabled after a fault stays disabled until the player re-enables it.
+
+**Rationale**: cleanup is already required (FR-012); mid-game start is one flag the mod can check.
+
+## R13. Languages for v1 (decided 2026-12-24, constitution v2.4.0)
+
+**Decision**: compiled mods in **C, C++ and Rust**; script mods in **Lua and JavaScript**, run by
+language runtimes that gtasamf ships as WebAssembly modules (constitution I and VII). Each script mod
+gets its own instance of its language's runtime, so its memory, limits, fault containment and host
+interface are the same as for a compiled mod. Not native interpreters in the core (the alternative
+weighed with the user: faster, but outside the sandbox, three bindings in the core, and a larger
+amendment).
+
+## R14. The language runtimes
+
+**Decision**:
+- **Lua 5.5.1** (MIT; the latest release, 2026) and **quickjs-ng 0.19.0** (MIT; 2026-12-23,
+  the actively maintained QuickJS fork), each compiled to one `.wasm` with **wasi-sdk** (clang +
+  wasi-libc), plus the generated binding (R15) that exposes the host interface as a `gtasamf` Lua
+  table and a `gtasamf` JavaScript module, and a small loader that runs the mod's entry script
+  (`main.lua` or `main.js`) and dispatches the events to the script's handlers.
+- **Lua's errors** use `setjmp`/`longjmp`. In WebAssembly that needs exception handling
+  (`-mllvm -wasm-enable-sjlj`). WAMR supports only the **legacy** exception-handling proposal, and
+  only in its **classic** interpreter (its build documentation, checked 2026-12-24). So the core
+  uses WAMR's classic interpreter with `WAMR_BUILD_EXCE_HANDLING=1` (this replaces R1's fast
+  interpreter). Instruction metering works in the classic interpreter too (R1). Cost: the classic
+  interpreter is slower than the fast one. To be measured against SC-002, and to revisit when WAMR's
+  fast interpreter or a JIT gains exception handling (R1's JIT note).
+- **The C library's system calls**: wasi-libc imports a few WASI functions. The core implements a
+  minimal internal subset **for language runtimes only**: `fd_write` (stdout and stderr go to the
+  mod's `MOD_LOG`), `clock_time_get` (game time), `random_get`, `proc_exit` (ends the mod as a
+  fault), and empty `args`/`environ`. There are no files, sockets or other calls, and compiled mods
+  can't import them (constitution VII: no ambient access; the subset is documented).
+- **Shipped inside the core**: the two runtime `.wasm` files are embedded in the core binary as
+  data (about 0.3 MB for Lua and 1.5 MB for QuickJS), so a runtime can never be missing or the wrong
+  version. They're built by a CMake target that needs wasi-sdk; the built files are committed with
+  their provenance (versions, wasi-sdk version, sha256) in `runtimes/README.md`, and a CI job
+  rebuilds them and checks they match, so MSVC-only builds (the laptop) don't need wasi-sdk.
+- **Loading**: each runtime module is parsed once; each script mod instantiates it. Limits for
+  script mods are those of R2 times 10 for instructions (an interpreter running an interpreter) and
+  32 MiB of memory, documented.
+- **Script mod package**: `mod.ini` adds `language = lua|javascript`, `entry = main.lua` and
+  `api = 1.0` (a script has no module to carry R5's custom section, so the version lives in the
+  metadata, constitution V v2.4.0). Scripts may `require` or `import` other scripts in the mod's
+  folder only, through the runtime's loader, which reads them with the host's file functions.
+
+**Alternatives**: the fast interpreter with Lua's errors rebuilt without `longjmp` (a deep change
+to Lua); Lua compiled as C++ with exceptions (needs exception handling too); asyncify-based
+`setjmp` (whole-program instrumentation, slow); native interpreters (rejected, R13).
+
+## R15. Bindings for every language from the one definition
+
+**Decision**: `cmake/GenerateHostInterface.cmake` (R4) also generates:
+- **Rust**: a crate `sdk/rust/gtasamf` (`#![no_std]` + `alloc`, `extern "C"` blocks with
+  `#[link(wasm_import_module = "gtasamf")]`, safe wrappers that return `Result`, the version
+  custom section via `#[link_section = "gtasamf.api"]`), built with the `wasm32-unknown-unknown`
+  target;
+- **Lua**: `runtimes/lua/gtasamf_lua.c`, registering one Lua function per host function into the
+  `gtasamf` table (numbers, strings, tables for vectors and structures; errors as `nil, code`);
+- **JavaScript**: `runtimes/js/gtasamf_js.c`, a QuickJS native module `gtasamf` with the same
+  functions (exceptions are thrown as `GtasamfError` with the code);
+- **C/C++**: the header (R3).
+
+Each binding is a mechanical mapping. None adds behaviour (constitution II and VII). Each language
+has a conformance reference mod that calls every function and checks every event: `conformance-c`,
+`conformance-cpp`, `conformance-rust`, `conformance-lua`, `conformance-js`.
+
+**The ports in several languages**: to exercise the languages on real mods, ExGangWars is ported
+in C++, Collectibles on Radar in Lua, and Achievements.SA in JavaScript.
+
+## R16. Script mods are packed into their module; developer mode
+
+**Decision** (2026-12-24):
+- **The package**: a script mod's `mod.wasm` is a valid WebAssembly module with no functions,
+  only custom sections: `gtasamf.api` (the version, as compiled mods have it), `gtasamf.script`
+  (`language`, `entry`), and `gtasamf.files` (a table of path, length and UTF-8 source for every
+  script). The core reads the scripts from the module and passes them to the language runtime's
+  loader (`require` and `import` resolve inside the table). Loose scripts on disk are never read
+  outside developer mode. `mod.ini` keeps only the display fields (name, author, version,
+  description). The API version and language come from the module (constitution V), so this
+  supersedes R14's `api =`/`language =`/`entry =` keys, which apply only to loose scripts in
+  developer mode.
+- **Source, not bytecode**: Lua and QuickJS bytecode is tied to the exact interpreter build, and a
+  runtime update within a major version must not break script mods (constitution VII v2.4.0), so
+  the source is packed. The runtime compiles it when the mod loads.
+- **The tool**: `gtasamf-pack`, a small portable C++ command-line tool in `sdk/pack/`
+  (`gtasamf-pack <folder> -o mod.wasm`). It validates `mod.ini`, writes the sections, and refuses
+  files outside the folder. It's built with the host compiler and has no dependencies, so script
+  authors don't need clang or a wasm toolchain. `sdk/cmake/GtasamfMod.cmake` uses it for script
+  mods. The format is documented in contracts/mod-package.md.
+- **Developer mode**: off by default. It's turned on by `dev_mode = 1` in `gtasamf/gtasamf.ini` or
+  `GTASAMF_DEVMODE=1` in the environment. In it, a script mod folder's `src/` scripts (with
+  `language`/`entry`/`api` in `mod.ini`) override the packed ones, and a folder with `src/` but no
+  `mod.wasm` loads from `src/`. Disabling and re-enabling the mod in the Mods window reloads its
+  scripts. The session log writes `MODS dev_mode=on` (WARN) and `MOD_LOADED … source=loose` per
+  mod, and the Mods window shows a "developer mode" banner and a marker on those mods. Compiled
+  mods aren't affected: their code is always the module.
+
+**Rationale**: one file per mod, as for compiled mods. Nothing a player installs is a pile of
+editable scripts, and authors still get a fast edit-reload loop.
+
+**Alternatives**: scripts as a data segment of a real module (needs clang to build, which the tool
+avoids); one module per mod that contains the runtime too (each mod would carry the interpreter
+again, which R13 rejected); bytecode (fragile across runtime updates).

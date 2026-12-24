@@ -7,18 +7,24 @@
 The project exists to give mod authors a single, common API for Grand Theft Auto: San Andreas on
 every platform the game ships on (PC, Android, PS2, and any other supported build).
 
-- Mods are distributed as WebAssembly (WASM) modules. A mod compiled once against the host API
-  MUST run **unmodified, as the same .wasm binary**, on every supported platform.
-- Mods MAY be written in any language that can target WASM and the host ABI (e.g. C, C++,
-  JavaScript, Rust). The project MUST NOT make any one source language a requirement for mod
-  authors.
+- A mod is either a **compiled mod**, a WebAssembly (WASM) module, or a **script mod**: scripts in
+  a scripting language (such as Lua or JavaScript) run by a **language runtime** that gtasamf
+  itself provides as a WASM module (Principle VII).
+- A compiled mod built once against the host API MUST run **unmodified, as the same .wasm
+  binary**, on every supported platform. A script mod MUST run **unmodified, as the same scripts**,
+  on every supported platform.
+- Mods MAY be written in any language that can target WASM and the host ABI (e.g. C, C++, Rust),
+  or in any scripting language gtasamf ships a language runtime for. The project MUST NOT make any
+  one source language a requirement for mod authors.
 - The host API MUST NOT expose raw addresses, platform-specific calling conventions,
   platform-specific struct layouts, or platform-specific types.
 - A feature MUST NOT enter the host API if its semantics cannot be defined independently of a
   single platform. If a feature only exists on some platforms, it follows Principle III.
 
 **Rationale**: Portability is the product. WASM goes beyond source portability: a mod author
-ships one artifact, in the language they prefer, and it runs on PC, Android and PS2 alike.
+ships one artifact, in the language they prefer, and it runs on PC, Android and PS2 alike. Language
+runtimes shipped with gtasamf extend that to scripting languages without each mod carrying its own
+interpreter, and without leaving the sandbox.
 
 ### II. Strict Layering (Entrypoint → Core → Standard Library)
 
@@ -94,8 +100,10 @@ platform coverage grow as those projects progress.
 
 ### IV. Hook Safety & Deterministic Lifecycle
 
-- Every hook and memory patch MUST go through a central registry in the core. The registry
-  records the original bytes or trampoline, the owner, and how to remove it.
+- Every hook and memory write MUST go through the core. Hooks go through a central registry in the
+  core; on builds without source access they are only function-start hooks (VIII), never patches
+  inside a function body. The registry records the original bytes or trampoline, the owner, and
+  how to remove it.
 - Mods MUST NOT install hooks or patch memory themselves. They subscribe to events and call
   host functions; the core installs and owns every hook on their behalf.
 - The core MUST define documented lifecycle phases (e.g. load, game-init, per-frame, shutdown).
@@ -118,8 +126,8 @@ reproducible and attributable.
   change that breaks existing compiled .wasm mods (removed or re-signatured imports, changed
   memory/data layout contracts, changed callback semantics) requires a MAJOR bump of the host
   interface.
-- Every mod MUST declare the host interface version it targets in its module metadata. The core
-  MUST validate it at load time and reject mods that target an incompatible version, with a
+- Every mod MUST declare the host interface version it targets in its metadata: a compiled mod in
+  its module, a script mod in its package metadata. The core MUST validate it at load time and reject mods that target an incompatible version, with a
   clear diagnostic.
 - Public APIs MUST be marked deprecated for at least one MINOR release before removal, with a
   documented replacement.
@@ -152,8 +160,15 @@ can. Reference mods prove the "same .wasm everywhere" promise on every target.
 
 ### VII. WebAssembly Mod Sandbox
 
-- Mods execute only inside the core's embedded WASM runtime. The core MUST NOT load native mod
-  code.
+- Mods execute only inside the core's embedded WASM runtime: a compiled mod as its own module, a
+  script mod inside an instance of a language runtime. The core MUST NOT load native mod code, and
+  MUST NOT run mod scripts natively.
+- **Language runtimes** (the interpreters for script mods) MUST be WASM modules that gtasamf ships
+  and versions itself. Each script mod MUST run in its own instance, with its own memory, under the
+  same limits, fault containment and host interface as a compiled mod. A language runtime reaches
+  the game only through the host interface; its bindings for the scripting language MUST NOT add
+  semantics the host interface does not define (Principle II). A runtime update MUST NOT break
+  existing script mods within the same host interface MAJOR version.
 - A mod's only access to the game is the host interface. Mods MUST NOT receive raw host pointers
   or game addresses. Game entities MUST be exposed as opaque handles (or values copied into the
   mod's linear memory) that the core validates on every use.
@@ -167,7 +182,8 @@ can. Reference mods prove the "same .wasm everywhere" promise on every target.
   default. Any such access MUST go through explicit, documented host functions.
 
 **Rationale**: WASM gives language freedom and binary portability, and its sandbox turns mod
-bugs into catchable traps instead of game crashes. Opaque handles also avoid the
+bugs into catchable traps instead of game crashes. Running script languages as WASM runtimes keeps one
+sandbox and one host interface implementation for every language. Opaque handles also avoid the
 pointer-width mismatch between wasm32 mods and 64-bit hosts (e.g. arm64 Android).
 
 ### VIII. Game-Source Changes Reproducible as Hooks
@@ -176,6 +192,15 @@ Some builds let the project change the game's own source code (e.g. sa_modern, w
 core). Most others don't: there, the core reaches the game only through hooks placed at
 addresses from the build's address file (III, IV). The two paths MUST stay equivalent.
 
+- **On builds without source access** (e.g. retail executables), everything the core needs from
+  the game MUST be achievable with:
+  - hooks at the **start of functions named in the address file**, which run the core before the
+    function, after it returns, or instead of it with a reimplementation taken from the
+    decompilation; and
+  - reads and writes of **data named in the address file**.
+  The core MUST NOT patch instructions inside a function body, MUST NOT change any other code
+  bytes, and MUST NOT use fixed addresses outside the address file. A capability that would need
+  any of these MUST be reported as unavailable instead (III).
 - Any change to a game's source code that the framework needs MUST be easy to reproduce, on a
   build without source access, as a memory hook that uses only the addresses that build's address
   file exports (III).
@@ -300,4 +325,4 @@ and calling them straight from the game's source makes embedding simpler.
 - **Compliance review**: Every spec, plan, and pull request MUST be checked against these
   principles. Non-compliance MUST be fixed or explicitly justified before merge.
 
-**Version**: 2.3.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-23
+**Version**: 2.4.1 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-24
