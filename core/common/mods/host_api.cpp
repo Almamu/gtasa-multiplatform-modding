@@ -10,7 +10,7 @@
 #include <sstream>
 
 #include "common/mods/mod_manager.h"
-#include "wasm_export.h"
+#include "common/mods/wamr.h"
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_PNG

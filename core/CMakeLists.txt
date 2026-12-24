@@ -95,8 +95,10 @@ if(WIN32)
   set(_wamr_platform windows)
   file(GLOB _wamr_platform_sources "${_wamr}/shared/platform/windows/*.c" "${_wamr}/shared/platform/windows/*.cpp")
   list(REMOVE_ITEM _wamr_platform_sources "${_wamr}/shared/platform/windows/win_file.c"
-       "${_wamr}/shared/platform/windows/win_socket.c")
-  list(APPEND _wamr_platform_sources "${_wamr}/shared/platform/common/memory/mremap.c")
+       "${_wamr}/shared/platform/windows/win_socket.c"
+       "${_wamr}/shared/platform/windows/win_clock.c") # sockets, files and clocks: WASI's only
+  list(APPEND _wamr_platform_sources "${_wamr}/shared/platform/common/memory/mremap.c"
+       "${CMAKE_CURRENT_SOURCE_DIR}/common/mods/wamr_win_stubs.c") # no ws2_32 in the game
   set(GTASAMF_WAMR_DEFS BH_PLATFORM_WINDOWS HAVE_STRUCT_TIMESPEC _WINSOCK_DEPRECATED_NO_WARNINGS)
 else()
   if(APPLE)
@@ -117,6 +119,7 @@ else()
 endif()
 list(APPEND GTASAMF_WAMR_SOURCES ${_wamr_platform_sources})
 list(APPEND GTASAMF_WAMR_DEFS
+  "WASM_RUNTIME_API_EXTERN=" "WASM_API_EXTERN=" # static: no dllimport/dllexport (mods/wamr.h)
   WASM_ENABLE_INTERP=1 WASM_ENABLE_FAST_INTERP=0 WASM_ENABLE_AOT=0 WASM_ENABLE_JIT=0
   WASM_ENABLE_FAST_JIT=0 WASM_ENABLE_LAZY_JIT=0 WASM_ENABLE_LIBC_BUILTIN=0 WASM_ENABLE_LIBC_WASI=0
   WASM_ENABLE_EXCE_HANDLING=1 WASM_ENABLE_TAGS=1 WASM_ENABLE_INSTRUCTION_METERING=1

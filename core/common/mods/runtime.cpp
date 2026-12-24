@@ -5,7 +5,7 @@
 #include <mutex>
 #include <random>
 
-#include "wasm_export.h"
+#include "common/mods/wamr.h"
 
 namespace gtasamf::mods {
 
