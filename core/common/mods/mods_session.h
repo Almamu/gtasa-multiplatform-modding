@@ -17,9 +17,10 @@
 
 namespace gtasamf::mods {
 
-// What each build tells the session about the game when it has no fuller backend yet: a game is
-// running between its first frame and its end; every capability is unavailable.
-class LifecycleBackend final : public GameBackend {
+// What each build tells the session about the game when it has no fuller backend: a game is
+// running between its first frame and its end; every capability is unavailable. A build's backend may
+// derive from it to keep these three and add capabilities (sa_modern's, over gtasamf_embed_game).
+class LifecycleBackend : public GameBackend {
 public:
     bool running = false;
     std::int32_t frames = 0;

@@ -8,7 +8,7 @@ namespace gtasamf::pc {
 namespace {
 
 // spec index == target index: the detours pass it to dispatch()
-enum : std::size_t { kInitialise, kProcess, kShutdown, kShutDownForRestart, kDrawMenu, kUpdatePads };
+enum : std::size_t { kInitialise, kProcess, kShutdown, kShutDownForRestart, kDrawMenu, kUpdatePads, kHudDraw };
 
 using InitialiseFn = bool(__cdecl*)(const char* datFile); // bool CGame::Initialise(const char*)
 using ProcessFn = void(__cdecl*)();                         // void CGame::Process()
@@ -27,6 +27,9 @@ using DrawMenuFn = void(__thiscall*)(void* self);
 using UpdatePadsFn = void(__cdecl*)(); // void CPad::UpdatePads()
 DrawMenuFn g_draw_menu = nullptr;
 UpdatePadsFn g_update_pads = nullptr;
+// 006: void CHud::Draw(), cdecl: after it, the mods' notifications in play
+using HudDrawFn = void(__cdecl*)();
+HudDrawFn g_hud_draw = nullptr;
 
 bool __cdecl initialise_detour(const char* datFile)
 {
@@ -64,6 +67,12 @@ void __cdecl update_pads_detour()
     dispatch(kUpdatePads);
 }
 
+void __cdecl hud_draw_detour()
+{
+    g_hud_draw();
+    dispatch(kHudDraw);
+}
+
 } // namespace
 
 const char* const kFrameCounterSymbol = "?m_FrameCounter@CTimer@@2IA";
@@ -83,6 +92,8 @@ std::vector<HookTargetSpec> pc_hook_specs()
          reinterpret_cast<void**>(&g_draw_menu), HookKind::After},
         {HookPointId::Input, "?UpdatePads@CPad@@SAXXZ", reinterpret_cast<void*>(&update_pads_detour),
          reinterpret_cast<void**>(&g_update_pads), HookKind::After},
+        {HookPointId::HudDraw, "?Draw@CHud@@SAXXZ", reinterpret_cast<void*>(&hud_draw_detour),
+         reinterpret_cast<void**>(&g_hud_draw), HookKind::After},
     };
 }
 

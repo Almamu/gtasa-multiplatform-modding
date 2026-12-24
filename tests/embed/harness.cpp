@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "gtasamf/embed.h"
+#include "../../mods/conformance-c/known_state.h"
 
 #if defined(_WIN32)
 #include <windows.h>
@@ -503,6 +504,117 @@ int run_mods()
     return 0;
 }
 
+// 006 T047: the host's game table (contracts/embed-game.md) with the conformance known state; the C
+// conformance mod checks every capability strictly through it, and the gang policy and the
+// after-HUD call reach the game.
+namespace fake_game {
+int blips = 0, help = 0;
+int position(float p[3]) { p[0] = KS_POS_X; p[1] = KS_POS_Y; p[2] = KS_POS_Z; return 1; }
+int status(float* h, float* a, gtasamf_i32* m, gtasamf_i32* w) { *h = KS_HEALTH; *a = KS_ARMOUR; *m = KS_MONEY; *w = KS_WANTED; return 1; }
+gtasamf_i32 vehicle() { return KS_VEHICLE; }
+int global(gtasamf_i32 i, gtasamf_i32* out)
+{
+    float f = KS_GLOBAL_F32;
+    if (i == KS_GLOBAL_I32_INDEX) *out = KS_GLOBAL_I32;
+    else if (i == KS_GLOBAL_F32_INDEX) std::memcpy(out, &f, 4);
+    else return 0;
+    return 1;
+}
+int stat(gtasamf_i32 id, float* out) { if (id != KS_STAT_ID) return 0; *out = KS_STAT; return 1; }
+gtasamf_i32 zones() { return KS_ZONES; }
+int zone(gtasamf_i32 z, float c[2], gtasamf_u8 d[10], gtasamf_i32* owner)
+{
+    if (z < 0 || z >= KS_ZONES) return 0;
+    std::memset(d, 0, 10);
+    c[0] = z == 0 ? KS_ZONE0_X : 0;
+    c[1] = z == 0 ? KS_ZONE0_Y : 0;
+    *owner = z == 0 ? KS_ZONE0_OWNER : -1;
+    if (z == 0) d[KS_ZONE0_OWNER] = KS_ZONE0_GROVE_DENSITY;
+    return 1;
+}
+gtasamf_i32 count(gtasamf_i32 kind) { return kind == 0 ? KS_TAGS : 0; }
+int get(gtasamf_i32 kind, gtasamf_i32 i, float p[3], gtasamf_i32* done)
+{
+    if (kind != 0 || i < 0 || i >= KS_TAGS) return 0;
+    p[0] = i == 0 ? KS_TAG0_X : 2;
+    p[1] = p[2] = 0;
+    *done = i == 0;
+    return 1;
+}
+gtasamf_i32 blip_add(const float*, gtasamf_i32, gtasamf_u32) { return ++blips; }
+void blip_move(gtasamf_i32, const float*) {}
+void blip_visible(gtasamf_i32, gtasamf_i32) {}
+void blip_remove(gtasamf_i32) { --blips; }
+void help_message(const char*) { ++help; }
+} // namespace fake_game
+
+int run_embed_game()
+{
+    namespace fs = std::filesystem;
+#if defined(_WIN32)
+    const fs::path base = fs::path(exe_dir());
+#else
+    const fs::path base = fs::path(g_user_dir);
+#endif
+    std::error_code ec;
+    fs::remove_all(base / "mods", ec);
+    fs::create_directories(base / "mods");
+    fs::copy(fs::path(GTASAMF_TEST_MODS_DIR) / "conformance-c", base / "mods" / "conformance-c", fs::copy_options::recursive);
+    fs::create_directories(base / "gtasamf" / "mod-data" / "conformance-c");
+    std::ofstream(base / "gtasamf" / "mod-data" / "conformance-c" / "settings.ini") << "conformance.strict=1\n";
+
+    using namespace fake_game;
+    gtasamf_embed_game g;
+    std::memset(&g, 0, sizeof g);
+    g.struct_size = sizeof g;
+    g.player_position = &position;
+    g.player_status = &status;
+    g.player_vehicle_model = &vehicle;
+    g.script_global = &global;
+    g.stat_get = &stat;
+    g.zone_count = &zones;
+    g.zone_info = &zone;
+    g.collectible_count = &count;
+    g.collectible_get = &get;
+    g.blip_add = &fake_game::blip_add;
+    g.blip_move = &fake_game::blip_move;
+    g.blip_always_visible = &blip_visible;
+    g.blip_remove = &fake_game::blip_remove;
+    g.help_message = &help_message;
+    gtasamf_embed_host h = host();
+    h.game = &g;
+
+    check(gtasamf_embed_gang_policy(0, 1) == 0, "before start: the game's rules (Grove not fightable)");
+    check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "start returns ready");
+    check(gtasamf_embed_gang_policy(0, 1) == 1, "the mod made Grove fightable in on_loaded");
+    check(gtasamf_embed_gang_policy(1, 0) == 1, "defensive wars anywhere");
+    check(gtasamf_embed_gang_policy(2, 0) == 1, "density-blended colours");
+    for (int i = 0; i < 5; ++i) {
+        gtasamf_embed_frame();
+        gtasamf_embed_after_hud_draw(640, 480); // no UI table: a no-op
+    }
+    check(blips == 1, "the kept blip is in the game");
+    check(help == 1, "the help message reached the game");
+    gtasamf_embed_game_end();
+    check(blips == 0, "blips go with the game");
+    gtasamf_embed_stop();
+    check(gtasamf_embed_gang_policy(0, 1) == 0, "after stop: the game's rules again");
+
+    auto ev = session();
+    expect_order(ev, {"MOD_CAPABILITY: player=available script_vars=available stats=available gangs=available "
+                      "collectibles=available blips=available notify=available",
+                      "MOD_LOADED: id=conformance-c", "MOD_LOG: id=conformance-c PASS on_game_start",
+                      "MOD_LOG: id=conformance-c DONE conformance-c", "SHUTDOWN: state=ready"});
+    // the one check that can't pass here: nothing presses the mod's debug button (US5's debug menu)
+    for (auto& e : ev)
+        if (e.rfind("MOD_LOG: id=conformance-c DONE", 0) == 0) check(e.find(" fail=1") != std::string::npos, e);
+    check(count(ev, "MOD_LOG: id=conformance-c FAIL") == 1 &&
+              has(ev, "MOD_LOG: id=conformance-c FAIL on_debug_action.count"),
+          "no failures but the unpressed debug button");
+    if (g_failures) dump(ev);
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -531,6 +643,7 @@ int main(int argc, char** argv)
     else if (c == "ui") run_ui();
     else if (c == "ui_none") run_ui_none();
     else if (c == "mods") run_mods();
+    else if (c == "embed_game") run_embed_game();
 #if !defined(_WIN32)
     else if (c == "no_user_dir") run_no_user_dir();
     else if (c == "host_log_no_file") run_host_log_no_file();

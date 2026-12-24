@@ -7,7 +7,12 @@ The core's WebAssembly engine (spec 006, research R1 and R14).
 - Source: `https://github.com/bytecodealliance/wasm-micro-runtime/archive/refs/tags/WAMR-2.4.6.tar.gz`,
   sha256 `6a8de3f74671a72698b4bd61a96c1ce8966db077b2adad7b720757cfd9caff62`
 - Licence: Apache-2.0 with LLVM exception (`LICENSE`, `ATTRIBUTIONS.md`)
-- **Unmodified.**
+- **One local patch**, `patches/0001-switch-dispatch-exception-handlers.patch` (applied in the tree):
+  in the classic interpreter's switch dispatch (every MSVC build: no labels-as-values), a caught
+  exception restarted the THROW handler's inner loop instead of dispatching the next opcode
+  (`HANDLE_OP_END()` is `continue;` there), so Lua's errors in script mods crashed or escaped
+  `pcall` on Windows. Found by 006's W3 runs; CI runs the host tests in switch mode too. To report
+  upstream.
 
 ## Subset kept
 

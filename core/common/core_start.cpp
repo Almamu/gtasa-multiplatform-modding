@@ -116,9 +116,17 @@ gtasamf_i32 CoreSession::start(const gtasamf_loader_info* info)
     }
 #endif
     // 006: the mods, after the UI line and before STARTUP_OUTCOME (contracts/log-format-delta.md)
+    auto mods_backend = [this]() -> mods::GameBackend* {
+#if defined(GTASAMF_EMBEDDED)
+        (void)this;
+        return ui::embed_game_backend(); // the host's gtasamf_embed_game, when it passed one
+#else
+        return services_.game_backend(); // the PC backend over the symbols file
+#endif
+    };
     if (id.decision.outcome == CoreOutcome::Ready)
         if (auto paths = services_.mod_paths(*info))
-            mods::session::start(*paths, mods::dev_mode_requested(paths->state_dir), nullptr,
+            mods::session::start(*paths, mods::dev_mode_requested(paths->state_dir), mods_backend(),
                                  [this](LogLevel l, const char* e, const std::string& m) { services_.write(l, e, m); });
     if (id.decision.outcome == CoreOutcome::Ready)
         services_.write(LogLevel::Info, "STARTUP_OUTCOME", "ready");

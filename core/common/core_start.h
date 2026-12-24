@@ -10,6 +10,10 @@
 #include "common/core_state.h"
 #include "common/log_format.h"
 #include "common/mods/storage.h"
+
+namespace gtasamf::mods {
+class GameBackend;
+}
 #include "common/startup_decision.h"
 #include "gtasamf/boundary.h"
 
@@ -70,6 +74,10 @@ public:
     // 006: where mods and gtasamf's state live (contracts/mod-package.md), or nullopt when this
     // backend has no mods (nothing is logged). Called once, when the build is supported.
     virtual std::optional<mods::StoragePaths> mod_paths(const gtasamf_loader_info&) { return std::nullopt; }
+#if !defined(GTASAMF_EMBEDDED)
+    // 006: the game backend mods read the game through (nullptr: capabilities unavailable).
+    virtual mods::GameBackend* game_backend() { return nullptr; }
+#endif
     virtual void log_async() {}
     virtual void log_sync() {}
     virtual void flush_log() {}

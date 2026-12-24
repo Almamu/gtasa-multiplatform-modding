@@ -16,6 +16,7 @@ namespace {
 struct State {
     LifecycleBackend lifecycle;
     GameBackend* backend = nullptr;
+    LifecycleBackend* counters = nullptr; // the backend's lifecycle part, when it has one
     std::unique_ptr<ModManager> manager;
     std::chrono::steady_clock::time_point last_frame{};
     bool have_last = false;
@@ -37,6 +38,7 @@ void start(const StoragePaths& paths, bool dev_mode, GameBackend* backend, ModLo
     set_native_guard(&pc::seh_guard); // native faults in host functions: the calling mod's (T038)
 #endif
     s.backend = backend ? backend : &s.lifecycle;
+    s.counters = dynamic_cast<LifecycleBackend*>(s.backend);
     s.manager = std::make_unique<ModManager>(*s.backend, std::move(log));
     ModManagerConfig cfg;
     cfg.paths = paths;
@@ -52,7 +54,12 @@ void stop()
     if (!s.manager) return;
     s.manager->stop();
     s.manager.reset();
-    s.lifecycle = LifecycleBackend{};
+    if (s.counters) {
+        s.counters->running = false;
+        s.counters->frames = 0;
+        s.counters->time_ms = 0;
+    }
+    s.counters = nullptr;
     s.have_last = false;
 }
 
@@ -65,10 +72,10 @@ void frame()
     dt = std::clamp(dt, 0.0f, 0.25f); // a stall (loading, a breakpoint) isn't one huge step
     s.last_frame = now;
     s.have_last = true;
-    if (s.backend == &s.lifecycle) {
-        s.lifecycle.running = true;
-        ++s.lifecycle.frames;
-        s.lifecycle.time_ms += static_cast<std::int64_t>(dt * 1000.0f);
+    if (s.counters) {
+        s.counters->running = true;
+        ++s.counters->frames;
+        s.counters->time_ms += static_cast<std::int64_t>(dt * 1000.0f);
     }
     s.manager->frame(dt);
 }
@@ -77,7 +84,7 @@ void game_end()
 {
     State& s = state();
     if (!s.manager) return;
-    if (s.backend == &s.lifecycle) s.lifecycle.running = false;
+    if (s.counters) s.counters->running = false;
     s.have_last = false;
     s.manager->game_end();
 }

@@ -320,7 +320,7 @@ Collectibles on Radar (Lua) and Achievements.SA (JavaScript) behave like the ori
   (through `storage`), textures (stb_image → `UiRwApi` raster), pages, notifications.
 - [X] T043 [P] [US4] Implement `core/common/ui/ui_notifications.{h,cpp}` (top-right toasts with
   ImGui, drawn in play and in menus) and the mod-page tab drawing in `ui_mods_window.cpp`.
-- [ ] T044 [US4] Implement `core/platform/windows/pc_game_backend.{h,cpp}` from the symbols file
+- [X] T044 [US4] Implement `core/platform/windows/pc_game_backend.{h,cpp}` from the symbols file
   (research R7):
   - the player: `FindPlayerPed`, `CWorld::Players`;
   - `CTheScripts::ScriptSpace`, `CStats::GetStatValue`;
@@ -342,14 +342,14 @@ Collectibles on Radar (Lua) and Achievements.SA (JavaScript) behave like the ori
     from the decomp and consulting the policy;
   - installed through 004's registry when a policy first differs from the default, removed when all
     fields are back at default.
-- [ ] T046 [US4] Retail notifications in play: an after-hook on `?Draw@CHud@@SAXXZ` in
+- [X] T046 [US4] Retail notifications in play: an after-hook on `?Draw@CHud@@SAXXZ` in
   `core/platform/windows/pc_hook_points.cpp` drawing the toasts through 005's renderer.
-- [ ] T047 [US4] sa_modern backend in `core/common/ui/ui_embed.cpp`: a `GameBackend` over
+- [X] T047 [US4] sa_modern backend in `core/common/ui/ui_embed.cpp`: a `GameBackend` over
   `gtasamf_embed_game` (a NULL entry turns its capability off), `gtasamf_embed_gang_policy()` and
   `gtasamf_embed_after_hud_draw()`, appended to `include/gtasamf/embed.h` exactly as
   contracts/embed-game.md (`GTASAMF_EMBED_HOST_V4_SIZE`). Extend the embed harness with a fake game
   table.
-- [ ] T048 [US4] Document the additions in `docs/embedding.md`, with the retail equivalents
+- [X] T048 [US4] Document the additions in `docs/embedding.md`, with the retail equivalents
   (Principle VIII).
 - [ ] T049 [US4] sa_modern change (separate PR, branch `gtasamf-mods`):
   - `src/Game/Core/GtasamfGame.cpp` implementing `gtasamf_embed_game` from the game's own classes;

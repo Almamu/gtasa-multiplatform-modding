@@ -23,6 +23,15 @@ jobs:
           cmake --preset host
           cmake --build --preset host
           ctest --preset host
+      - name: Host unit tests, WAMR in switch dispatch (as every MSVC build runs it)
+        env:
+          CC: clang
+          CXX: clang++
+        run: |
+          cmake -S . -B build/host-switch -G Ninja -DCMAKE_BUILD_TYPE=Debug -DGTASAMF_BUILD_HOST_TESTS=ON \
+            -DCMAKE_C_FLAGS=-DWASM_ENABLE_LABELS_AS_VALUES=0
+          cmake --build build/host-switch --target gtasamf_host_tests
+          ./build/host-switch/tests/host/gtasamf_host_tests
       - name: Loader dialect check (C++98 sources, C89 headers)
         run: |
           cmake --preset loader-check

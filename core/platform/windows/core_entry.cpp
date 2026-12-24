@@ -28,6 +28,7 @@
 
 #include "hook_dispatch.h"
 #include "hook_patch_win32.h"
+#include "pc_game_backend.h"
 #include "pc_ui.h"
 #endif
 
@@ -141,6 +142,8 @@ public:
     {
         patcher_ = std::make_unique<Win32CodePatcher>(game_window_thread());
         registry_ = std::make_unique<HookRegistry>(*patcher_);
+        backend_.init(table); // 006: what mods read, by name from the symbols file
+        have_backend_ = true;
         dispatch_.registry = registry_.get();
         dispatch_.work = &phase_work;
         dispatch_.fault = &phase_fault;
@@ -163,6 +166,7 @@ public:
                  [this](LogLevel l, const char* e, const std::string& m) { write(l, e, m); }, lines);
         return lines;
     }
+    mods::GameBackend* game_backend() override { return have_backend_ ? &backend_ : nullptr; }
     std::vector<HookLogLine> remove_hooks() override
     {
         if (!registry_) return {};
@@ -187,6 +191,7 @@ private:
         auto* self = static_cast<Win32Services*>(user);
         if (point == HookPointId::Input) return self->ui_.after_update_pads();
         if (point == HookPointId::Menu) return self->ui_.after_draw_menu();
+        if (point == HookPointId::HudDraw) return self->ui_.after_hud_draw(); // 006: toasts in play
         // 006: the mods' game end, at the start of CGame::Shutdown and ShutDownForRestart (both targets)
         if (point == HookPointId::GameShutdown) mods::session::game_end();
         // CGame::Shutdown (not ShutDownForRestart): free the UI's rasters while RW is still open
@@ -217,6 +222,8 @@ private:
     bool per_frame_seen_ = false;
     std::string build_name_;
     PcUi ui_;
+    PcGameBackend backend_;
+    bool have_backend_ = false;
 #endif
 };
 

@@ -97,8 +97,9 @@ void draw_session_overlay(UiRect screen, bool in_menu)
     if (!manager) return;
     update_toasts(*manager);
     const float scale = std::max(1.0f, screen.h / 1080.0f);
-    const float margin = 16.0f * scale, width = 360.0f * scale;
-    float y = screen.y + margin;
+    const float margin = 16.0f * scale, width = 420.0f * scale;
+    // below the game's HUD (weapon, clock, money and wanted stars fill the top right fifth)
+    float y = screen.y + screen.h * 0.22f;
     int i = 0;
     for (const mods::Notification& n : manager->notifications()) {
         if (n.until_ms == 0 || i >= kVisibleToasts) break;
@@ -112,6 +113,7 @@ void draw_session_overlay(UiRect screen, bool in_menu)
                          ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoInputs |
                              ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing |
                              ImGuiWindowFlags_NoSavedSettings)) {
+            ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 1.5f); // readable over the game
             ImTextureRef tex;
             ImVec2 size;
             if (n.texture && manager->textures().get(n.owner, n.texture) &&
@@ -127,6 +129,7 @@ void draw_session_overlay(UiRect screen, bool in_menu)
             ImGui::PopTextWrapPos();
             ImGui::EndGroup();
             y += ImGui::GetWindowHeight() + 8.0f * scale;
+            ImGui::PopFont();
         }
         ImGui::End();
     }

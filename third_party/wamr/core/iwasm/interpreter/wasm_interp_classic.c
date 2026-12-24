@@ -1533,6 +1533,19 @@ wasm_interp_call_func_import(WASMModuleInstance *module_inst,
 
 #endif /* end of WASM_ENABLE_LABELS_AS_VALUES */
 
+/* gtasamf patch (spec 006): in the switch dispatch (WASM_ENABLE_LABELS_AS_VALUES == 0, every MSVC
+ * build) HANDLE_OP_END() is `continue;`, which inside the THROW handler's nested loops over a try's
+ * handlers restarts that inner loop instead of dispatching the next opcode: a caught exception
+ * then walks past the handler list (a crash, or "uncaught wasm exception"). From inside nested
+ * loops, jump to the end of the main loop instead. */
+#if WASM_ENABLE_LABELS_AS_VALUES != 0
+#define HANDLE_OP_END_NESTED() HANDLE_OP_END()
+#else
+#define HANDLE_OP_END_NESTED() \
+    CHECK_INSTRUCTION_LIMIT(); \
+    goto gtasamf_next_opcode
+#endif
+
 static inline uint8 *
 get_global_addr(uint8 *global_data, WASMGlobalInstance *global)
 {
@@ -1838,7 +1851,7 @@ wasm_interp_call_func_bytecode(WASMModuleInstance *module,
                                             }
 
                                             /* advance to handler */
-                                            HANDLE_OP_END();
+                                            HANDLE_OP_END_NESTED(); /* gtasamf patch: see its definition */
                                         }
                                         break;
                                     }
@@ -1901,7 +1914,7 @@ wasm_interp_call_func_bytecode(WASMModuleInstance *module,
                                         /* catch_all has no exception values */
 
                                         /* advance to handler */
-                                        HANDLE_OP_END();
+                                        HANDLE_OP_END_NESTED(); /* gtasamf patch: see its definition */
                                     }
                                     default:
                                         wasm_set_exception(
@@ -6592,6 +6605,7 @@ wasm_interp_call_func_bytecode(WASMModuleInstance *module,
 #endif /* end of WASM_ENABLE_LABELS_AS_VALUES != 0 */
 
 #if WASM_ENABLE_LABELS_AS_VALUES == 0
+    gtasamf_next_opcode: /* gtasamf patch: HANDLE_OP_END_NESTED()'s target */
         continue;
 #else
     FETCH_OPCODE_AND_DISPATCH();
