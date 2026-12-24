@@ -321,3 +321,34 @@ TEST_CASE("with the game's cursor, the open UI still draws its own on top, at th
     CHECK(ImGui::GetIO().MousePos.x == 310);
     CHECK(ImGui::GetIO().MousePos.y == 220);
 }
+
+TEST_CASE("menu area: a 4:3 menu in the middle of a 16:9 screen keeps the notice, windows and cursor inside it")
+{
+    const UiRect area{320, 0, 1920, 1440}; // the 4:3 box at 2560x1440
+    const UiRect box = notice_rect(300, 20, area);
+    CHECK(box.x == doctest::Approx(320 + 0.015f * 1440));
+    CHECK(box.y + box.h == doctest::Approx(1440 - 0.015f * 1440));
+    CHECK(box.x + box.w <= area.x + 0.30f * area.w + 0.5f);
+
+    Session s;
+    s.w = 2560;
+    s.h = 1440;
+    s.ui.set_menu_area(320, 0, 1920, 1440);
+    s.ui.set_menu_cursor(10, 700); // in the left bar
+    s.frame(true);
+    const UiRect n = s.ui.last_notice();
+    CHECK(n.x >= 320);
+    CHECK(n.x < 320 + 0.30f * 1920);
+    s.ui.set_menu_cursor(10, 700);
+    s.press_f10();
+    s.ui.set_menu_cursor(10, 700);
+    s.frame(true);
+    REQUIRE(s.ui.open());
+    CHECK(ImGui::GetIO().MousePos.x == 320); // clamped to the menu's area
+    const ImGuiWindow* list = ImGui::FindWindowByName("gtasamf");
+    REQUIRE(list != nullptr);
+    CHECK(list->Pos.x >= 320);
+    const ImGuiWindow* mods = ImGui::FindWindowByName(MockupMods::kTitle);
+    REQUIRE(mods != nullptr);
+    CHECK(mods->Pos.x >= 320 + 320);
+}

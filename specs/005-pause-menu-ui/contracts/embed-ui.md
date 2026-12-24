@@ -64,3 +64,19 @@ the retail hook. Unavailable reasons gain `rw-table-missing`.
 - The core copies the `rw` table at start (the function pointers stay valid for the process); every
   other host pointer is read during its call only. No allocation crosses the boundary.
 - Called on the game's main thread.
+
+## Added after manual testing: the menu's area
+
+```c
+/* Where the game draws its menu, in screen pixels; until called, and with w or h <= 0, the whole
+   screen. Call it before gtasamf_embed_after_draw_menu when the area changes. */
+void GTASAMF_CDECL gtasamf_embed_menu_area(gtasamf_i32 x, gtasamf_i32 y, gtasamf_i32 w, gtasamf_i32 h);
+```
+
+sa_modern with Widescreen off draws the front end as a 4:3 box in the middle of a wider screen
+(`CSprite2d::BeginCentred43`), and `CMenuManager::UserInput` maps and clamps the menu's cursor into
+that box. Without the area, the notice and the window sat in the black bar at the left, where the
+cursor can't go. With it, the notice is placed in the box's bottom-left (the same margins and keep-out,
+measured on the box), the windows' first places are measured from the box's top-left, and the UI's
+cursor is clamped to the box. Retail equivalent: none needed; PC 1.0's menu always fills the screen
+(the whole screen is the default).

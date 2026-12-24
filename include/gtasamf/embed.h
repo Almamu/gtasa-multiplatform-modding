@@ -82,6 +82,12 @@ gtasamf_i32 GTASAMF_CDECL gtasamf_embed_after_update_pads(void* new_keyboard, co
  * update). menu_active: FrontEndMenuManager.m_bMenuActive; game_state: gGameState. */
 void GTASAMF_CDECL gtasamf_embed_after_draw_menu(gtasamf_i32 menu_active, gtasamf_u32 game_state);
 
+/* Where the game draws its menu, in screen pixels (sa_modern's widescreen setting draws it as a 4:3
+ * box in the middle, and the menu's cursor can't leave it). Call it before
+ * gtasamf_embed_after_draw_menu when the area changes; until then, and with w or h <= 0, the whole
+ * screen. The notice, the UI's windows and its cursor stay inside it. Since gtasamf 0.3 (spec 005). */
+void GTASAMF_CDECL gtasamf_embed_menu_area(gtasamf_i32 x, gtasamf_i32 y, gtasamf_i32 w, gtasamf_i32 h);
+
 #if defined(_WIN32)
 /* Exported from the host executable. An ASI loader (ABI >= 1.1) that finds it calls it and stands
  * aside: the embedded session records the DUPLICATE. Safe under the Windows loader lock. */

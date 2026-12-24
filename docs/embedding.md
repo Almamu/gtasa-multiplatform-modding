@@ -147,6 +147,11 @@ things:
 3. **Inside `drawMenu()`, after `FrontEndMenuManager.DrawFrontEnd()` returns**:
    `gtasamf_embed_after_draw_menu(m_bMenuActive, gGameState)`.
 
+When the menu doesn't fill the screen (sa_modern's Widescreen off draws it as a 4:3 box in the middle,
+and its cursor can't leave that box), the host also calls `gtasamf_embed_menu_area(x, y, w, h)` before
+`gtasamf_embed_after_draw_menu`: the notice, the window and the cursor then stay inside the box.
+Retail PC's menu always fills the screen, so it has no equivalent to make.
+
 All three calls are on the main thread, and the two per-frame calls are no-ops before start, after
 stop, and while the UI is unavailable. Each call has a retail equivalent (constitution VIII): the PC
 DLL fills the same table from the symbols file and `RwEngineInstance`, and puts after-hooks on

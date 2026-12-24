@@ -41,6 +41,10 @@ struct UiRect {
 // width and the bottom 12% of the height.
 UiRect notice_rect(float text_w, float text_h, int screen_w, int screen_h);
 UiRect notice_keep_out(int screen_w, int screen_h);
+// The same inside the area the game draws its menu in (sa_modern's widescreen setting draws it as a
+// 4:3 box in the middle of a wider screen): the margin is 1.5% of the area's height.
+UiRect notice_rect(float text_w, float text_h, const UiRect& area);
+UiRect notice_keep_out(const UiRect& area);
 
 // Runs fn(arg) guarded: 0 ran, 1 threw (C++), 2 faulted (SEH, where the platform catches it). The
 // default guard catches C++ exceptions only; the Windows backends add SEH (as 004's dispatcher).
@@ -90,6 +94,11 @@ public:
     // the mouse's movement from the centre. Either way, while open the UI draws its cursor there, on top
     // of its windows: the game draws its own with the menu, before the UI, so the windows cover it.
     void set_menu_cursor(float x, float y) { input_.set_cursor(x, y); }
+    // Where the game draws its menu, in screen pixels, for the next frames (sa_modern's widescreen setting:
+    // a 4:3 box in the middle; the game's cursor can't leave it). The notice, the windows' first places and
+    // the cursor stay inside it. Without it (or w/h <= 0), the whole screen.
+    void set_menu_area(float x, float y, float w, float h) { area_ = {x, y, w, h}; }
+    UiRect menu_area() const;
 
     bool available() const { return available_; }
     bool open() const { return open_; }
@@ -127,6 +136,7 @@ private:
     bool menu_seen_ = false;
     std::uint64_t last_us_ = 0;
     UiRect notice_{0, 0, 0, 0};
+    UiRect area_{0, 0, 0, 0};
     std::vector<Panel> panels_;
     int next_panel_ = 1;
     UiStats stats_;

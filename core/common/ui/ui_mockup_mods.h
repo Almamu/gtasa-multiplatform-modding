@@ -25,7 +25,8 @@ public:
     const std::vector<MockMod>& mods() const { return mods_; }
     void toggle(std::size_t i);
     // The window (ImGui Begin/End), with gtasamf's version and the game's build in its header.
-    void draw(const UiInfo& info, const std::string& label);
+    // origin: the menu area's top-left (Ui::menu_area), where its first place is measured from.
+    void draw(const UiInfo& info, const std::string& label, float origin_x = 0, float origin_y = 0);
 
 private:
     std::vector<MockMod> mods_;
