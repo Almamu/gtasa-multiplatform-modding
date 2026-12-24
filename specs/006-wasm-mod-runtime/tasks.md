@@ -336,16 +336,22 @@ Collectibles on Radar (Lua) and Achievements.SA (JavaScript) behave like the ori
   calls the trampoline; installed and removed like before/after hooks, with the original bytes
   restored. Add cases to `tests/host/test_hook_registry.cpp` and `tests/pc/hooks_win32_test.cpp` (a
   replaced function returns the replacement's result; removal restores the original).
-- [ ] T045 [US4] Implement the retail gang-war policy detours in `pc_game_backend.cpp` (research R9):
-  - **replace** hooks (T044a) at the start of `CGangWars::AddKillToProvocation`, `PickZoneToAttack`, `StartOffensiveGangWar`,
-    `UpdateTerritoryUnderControlPercentage` and `CTheZones::FillZonesWithGangColours`, rewritten
-    from the decomp and consulting the policy;
-  - installed through 004's registry when a policy first differs from the default, removed when all
-    fields are back at default.
+- [X] T045 [US4] Implement the retail gang-war policy detours (research R9):
+  - the five functions rewritten from the decomp with the policy, once for both builds, in
+    `core/common/mods/gang_wars.cpp`, over a `gtasamf_embed_gang_wars` table of named data and
+    functions; `tests/host/test_gang_wars.cpp` checks them against the decomp's with the game's policy;
+  - `core/platform/windows/pc_gang_wars.cpp`: the table from the symbols file, and **replace** hooks
+    (T044a) at the start of `CGangWars::AddKillToProvocation`, `PickZoneToAttack`,
+    `StartOffensiveGangWar` (only with `pDriveByCar` in the symbols file),
+    `UpdateTerritoryUnderControlPercentage` and `CTheZones::FillZonesWithGangColours`;
+  - installed through a registry of their own when a policy first differs from the default, removed
+    when all fields are back at default.
 - [X] T046 [US4] Retail notifications in play: an after-hook on `?Draw@CHud@@SAXXZ` in
   `core/platform/windows/pc_hook_points.cpp` drawing the toasts through 005's renderer.
 - [X] T047 [US4] sa_modern backend in `core/common/ui/ui_embed.cpp`: a `GameBackend` over
-  `gtasamf_embed_game` (a NULL entry turns its capability off), `gtasamf_embed_gang_policy()` and
+  `gtasamf_embed_game` (a NULL entry turns its capability off), the five gang-war calls
+  (`gtasamf_embed_add_kill_to_provocation()` ... `_fill_zones_with_gang_colours()`, over
+  `gtasamf_embed_game.gang_wars`) and
   `gtasamf_embed_after_hud_draw()`, appended to `include/gtasamf/embed.h` exactly as
   contracts/embed-game.md (`GTASAMF_EMBED_HOST_V4_SIZE`). Extend the embed harness with a fake game
   table.
@@ -353,7 +359,9 @@ Collectibles on Radar (Lua) and Achievements.SA (JavaScript) behave like the ori
   (Principle VIII).
 - [ ] T049 [US4] sa_modern change (separate PR, branch `gtasamf-mods`):
   - `src/Game/Core/GtasamfGame.cpp` implementing `gtasamf_embed_game` from the game's own classes;
-  - `gtasamf_embed_gang_policy` in the five gang-war functions;
+  - `GtasamfGame.cpp` also fills `gtasamf_embed_gang_wars` from the game's statics and functions;
+  - `gtasamf_embed_<function>` as the first statement of the five gang-war functions (returning when
+    it answers 1), nothing else in their bodies;
   - `gtasamf_embed_after_hud_draw` after `CHud::Draw()`;
   - the game-start, frame and game-end calls (T022);
   - bump the `thirdparty/gtasamf` submodule; build files (Linux CMake include, `tools/windows.py`,

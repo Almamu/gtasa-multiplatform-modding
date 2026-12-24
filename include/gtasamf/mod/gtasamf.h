@@ -52,8 +52,8 @@ typedef int32_t gtasamf_handle;
 #define GTASAMF_GANG_UNUSED_1 (8)
 #define GTASAMF_GANG_UNUSED_2 (9)
 /* zone_colour */
-#define GTASAMF_ZONE_COLOUR_OWNER (0) /* the game's own: each zone in its owner's colour */
-#define GTASAMF_ZONE_COLOUR_DENSITY_BLEND (1) /* each zone the density-weighted blend of its gangs' colours */
+#define GTASAMF_ZONE_COLOUR_OWNER (0) /* the game's own: a zone's colour blends the first three gangs' (Ballas, Families, Vagos) by strength */
+#define GTASAMF_ZONE_COLOUR_DENSITY_BLEND (1) /* every gang's colour blends into a zone's, by strength (as ExGangWars) */
 /* collectible */
 #define GTASAMF_COLLECTIBLE_TAG (0)
 #define GTASAMF_COLLECTIBLE_SNAPSHOT (1)

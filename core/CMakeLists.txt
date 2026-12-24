@@ -64,9 +64,11 @@ set(GTASAMF_CORE_MODS
   common/mods/handles.cpp
   common/mods/mod_manager.cpp
   common/mods/host_api.cpp
+  common/mods/gang_wars.cpp
   "${_gen}/mods/runtimes_data.inc")
 set(GTASAMF_CORE_MODS_PC
-  platform/windows/pc_game_backend.cpp)
+  platform/windows/pc_game_backend.cpp
+  platform/windows/pc_gang_wars.cpp)
 set(GTASAMF_CORE_UI_EMBED
   common/ui/ui_embed.cpp)
 if(WIN32)

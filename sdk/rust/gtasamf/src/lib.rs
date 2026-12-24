@@ -79,9 +79,9 @@ pub const GANG_AZTECAS: i32 = 7;
 pub const GANG_UNUSED_1: i32 = 8;
 /// 
 pub const GANG_UNUSED_2: i32 = 9;
-/// the game's own: each zone in its owner's colour
+/// the game's own: a zone's colour blends the first three gangs' (Ballas, Families, Vagos) by strength
 pub const ZONE_COLOUR_OWNER: i32 = 0;
-/// each zone the density-weighted blend of its gangs' colours
+/// every gang's colour blends into a zone's, by strength (as ExGangWars)
 pub const ZONE_COLOUR_DENSITY_BLEND: i32 = 1;
 /// 
 pub const COLLECTIBLE_TAG: i32 = 0;

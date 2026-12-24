@@ -183,8 +183,11 @@ that knows its build (Principle III).
 **Decision**: `gtasamf_embed_host` gains `const gtasamf_embed_game* game`
 (`GTASAMF_EMBED_HOST_V4_SIZE`), a table of C functions sa_modern implements in a new
 `src/Game/Core/GtasamfGame.cpp` using its own classes (the same game code as retail). The gang-war
-policy is the one place the game must ask gtasamf: sa_modern consults the policy (`gtasamf_embed_gang_policy`)
-in the same five functions retail's detours replace (R9), so both builds do the same (Principle VIII). Details in contracts/embed-game.md.
+policy is the one place the game hands a whole function to gtasamf: each of the five gang-war
+functions retail replaces (R9) starts with a call (`gtasamf_embed_<function>`) that, while a mod's
+policy differs, runs gtasamf's version and makes the game return. Both builds run the same code over
+the same named data (`gtasamf_embed_game.gang_wars`), and nothing changes inside a function body
+(Principle VIII). Details in contracts/embed-game.md.
 
 ## R9. Gang-war policy without mid-function patches
 
@@ -209,7 +212,26 @@ Retail: when any policy differs from the game's default, the core replaces the w
 functions by symbol with reimplementations from the decomp that consult the policy. These are
 004-registry detours, removed when the last mod using the policy unloads. ExGangWars' instruction
 patches (`Nop`, byte patches at fixed addresses) aren't reproduced. Their effect is part of the
-reimplemented functions. sa_modern: the same functions in source ask the policy (R8).
+reimplemented functions. sa_modern: each of the five starts with a call into the core that runs the
+same reimplementation while a policy differs (R8).
+
+**Shared implementation (2026-12-24)**: one reimplementation, `core/common/mods/gang_wars.cpp`, for
+both builds. It reaches the game only through `gtasamf_embed_gang_wars`, a table of the game's own
+statics and functions, each a name in the symbols file. Retail fills it from the symbols file
+(`pc_gang_wars.cpp`); sa_modern passes it from its classes. With the game's policy it leaves exactly
+what the game's functions leave; `tests/host/test_gang_wars.cpp` checks that against the
+decompilation's versions on random worlds. The policy as implemented:
+- fightable gangs (never the Families): their kills provoke; their summed strength is the enemy's
+  in PickZoneToAttack and the territory count, the strongest of them (a later gang winning a tie,
+  as the game picks the Vagos over equal Ballas) attacking or holding the zone; the territory
+  ratings list the Families then the fightable gangs, sorted as the game sorts its three, top 3;
+  StartOffensiveGangWar starts only against a fightable gang;
+- defensive wars anywhere: PickZoneToAttack skips the home exclusion and the Families' strength test;
+- zone colour mode 1: every gang blends into a zone's colour (the game: the first three).
+
+Retail's StartOffensiveGangWar replace needs `CGangWars::pDriveByCar`, which PC 1.0's symbols file
+lacks: until it's added, retail keeps the game's own (wars start only against the Ballas and the
+Vagos), and the other four are replaced.
 
 **Rationale**: only whole functions have symbols. Rewriting them from the decomp is the
 constitution's way (VIII) and keeps the API semantic, so other gang mods can use it too.

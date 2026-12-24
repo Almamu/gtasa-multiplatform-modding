@@ -36,10 +36,90 @@ typedef struct gtasamf_embed_rw {
 /* Spec 006: what mods may read and change in the game, from the host's own classes (the start
  * exception of Principle VIII, as the RenderWare table). Every member is optional: a NULL entry turns
  * off its capability (contracts/embed-game.md; retail reads the same through the symbols file). */
+/* Spec 006: the game's types the gang-war functions use, as gtasamf sees them. CVector is complete;
+ * CZone (0x20 bytes), CZoneInfo (0x11 bytes, with bit-fields) and CAutomobile are only pointed to
+ * here: their layouts are PC's, defined in gtasamf's core (common/mods/gang_wars.h). */
+typedef gtasamf_u8 gtasamf_bool8;                          /* the game's bool / Bool8 */
+typedef struct gtasamf_cvector { float x, y, z; } gtasamf_cvector; /* CVector */
+typedef struct gtasamf_czone gtasamf_czone;                /* CZone */
+typedef struct gtasamf_czone_info gtasamf_czone_info;      /* CZoneInfo */
+typedef struct gtasamf_cautomobile gtasamf_cautomobile;    /* CAutomobile */
+
+#ifdef __cplusplus
+/* The game's own names for these types. In a namespace, so a host that has the real CZone, CVector
+ * and CAutomobile (sa_modern) keeps them; `using namespace gtasamf::game;` where there are none. */
+namespace gtasamf { namespace game {
+typedef ::gtasamf_bool8 Bool8;
+typedef ::gtasamf_cvector CVector;
+typedef ::gtasamf_czone CZone;
+typedef ::gtasamf_czone_info CZoneInfo;
+typedef ::gtasamf_cautomobile CAutomobile;
+} }
+#endif
+
+/* Spec 006: what gtasamf's five gang-war functions read, write and call: the game's own statics and
+ * functions, named as in the game and typed as there. Everything here is data or a function a
+ * symbols file names, so retail fills the same table from PC 1.0's (constitution VIII); the
+ * functions are the game's own (cdecl static members), except text_get, which stands for
+ * TheText.Get(key) (a member function). Every member is required. */
+typedef struct gtasamf_embed_gang_wars {
+    gtasamf_u32 struct_size;  /* sizeof(gtasamf_embed_gang_wars) as built by the host */
+    /* CTheZones */
+    gtasamf_czone* NavigationZoneArray;
+    const gtasamf_u16* TotalNumberOfNavigationZones;
+    gtasamf_czone_info* ZoneInfoArray;
+    const gtasamf_u16* TotalNumberOfZoneInfos;
+    /* CGangWars */
+    gtasamf_bool8* bCanTriggerGangWarWhenOnAMission;
+    float* Provocation;
+    gtasamf_i32* NumSpecificZones;
+    gtasamf_i32* aSpecificZones;                    /* [GANGWAR_MAX_SPECIFIC_ZONES] */
+    gtasamf_i32* Gang1;
+    gtasamf_i32* Gang2;
+    gtasamf_czone_info** pZoneInfoToFightOver;
+    gtasamf_czone** pZoneToFightOver;
+    gtasamf_cvector* PointOfAttack;
+    gtasamf_cvector* CoorsOfPlayerAtStartOfWar;
+    float* Difficulty;
+    float* TerritoryUnderControlPercentage;
+    gtasamf_i32* State;
+    gtasamf_i32* State2;
+    gtasamf_u32* TimeStarted;
+    gtasamf_i32* WarFerocity;
+    gtasamf_bool8* bTrainingMission;
+    gtasamf_cautomobile** pDriveByCar;
+    gtasamf_i32* GangRatings;                       /* [3] */
+    gtasamf_i32* GangRatingStrength;                /* [3] */
+    /* the gangs' colours (Peds/Gangs) */
+    const gtasamf_u8* gaGangColoursR;               /* [NUM_GANGS] */
+    const gtasamf_u8* gaGangColoursG;
+    const gtasamf_u8* gaGangColoursB;
+    /* CTimer */
+    const gtasamf_u32* m_snTimeInMilliseconds;
+    /* the game's functions */
+    gtasamf_bool8 (GTASAMF_CDECL *IsPlayerOnAMission)(void);               /* CTheScripts:: */
+    void (GTASAMF_CDECL *InitSequence)(gtasamf_i32 NumElements);           /* CCarCtrl:: */
+    gtasamf_i32 (GTASAMF_CDECL *FindSequenceElement)(gtasamf_i32 Element); /* CCarCtrl:: */
+    float (GTASAMF_CDECL *Calc2DDistanceBetween2Zones)(gtasamf_czone* pZone1, gtasamf_czone* pZone2); /* CTheZones:: */
+    gtasamf_cvector (GTASAMF_CDECL *FindPlayerCoors)(gtasamf_i32 Player);
+    gtasamf_czone_info* (GTASAMF_CDECL *GetZoneInfo)(const gtasamf_cvector* pPos, gtasamf_czone** ppZone); /* CTheZones:: */
+    gtasamf_bool8 (GTASAMF_CDECL *CanPlayerStartAGangWarHere)(gtasamf_czone_info* pZoneInfo); /* CGangWars:: */
+    float (GTASAMF_CDECL *GetStatValue)(gtasamf_u16 index);               /* CStats:: */
+    void (GTASAMF_CDECL *SetStatValue)(gtasamf_u16 index, float value);   /* CStats:: */
+    char* (GTASAMF_CDECL *text_get)(const char* key);                     /* TheText.Get(key) */
+    void (GTASAMF_CDECL *AddMessage)(char* pText, gtasamf_u32 Duration, gtasamf_u16 Flag,
+                                     gtasamf_bool8 bPreviousBrief);       /* CMessages:: */
+    void (GTASAMF_CDECL *AddToPreviousBriefArray)(char* pText, gtasamf_i32 n1, gtasamf_i32 n2, gtasamf_i32 n3,
+                                                  gtasamf_i32 n4, gtasamf_i32 n5, gtasamf_i32 n6,
+                                                  char* pString);         /* CMessages:: */
+    void (GTASAMF_CDECL *ClearTheStreets)(void);                          /* CGangWars:: */
+    void (GTASAMF_CDECL *TellGangMembersTo)(gtasamf_i32 Command);         /* CGangWars:: */
+} gtasamf_embed_gang_wars;
+
 typedef struct gtasamf_embed_game {
     gtasamf_u32 struct_size;   /* sizeof(gtasamf_embed_game) as built by the host */
     /* player: return 0 when there's no player (no game running) */
-    int  (*player_position)(float out_xyz[3]);
+    int  (*player_position)(gtasamf_cvector* out);
     int  (*player_status)(float* health, float* armour, gtasamf_i32* money, gtasamf_i32* wanted);
     gtasamf_i32 (*player_vehicle_model)(void);                 /* -1 on foot */
     /* the main mission script's globals and the stats; 0 when there's no such one */
@@ -50,14 +130,17 @@ typedef struct gtasamf_embed_game {
     int  (*zone_info)(gtasamf_i32 zone, float centre_xy[2], gtasamf_u8 densities[10], gtasamf_i32* owner);
     /* collectibles: kind 0 tag, 1 snapshot, 2 horseshoe, 3 oyster, 4 unique jump */
     gtasamf_i32 (*collectible_count)(gtasamf_i32 kind);
-    int  (*collectible_get)(gtasamf_i32 kind, gtasamf_i32 i, float out_xyz[3], gtasamf_i32* collected);
+    int  (*collectible_get)(gtasamf_i32 kind, gtasamf_i32 i, gtasamf_cvector* out, gtasamf_i32* collected);
     /* radar blips: the game's own (CRadar); blip_add returns the game's blip handle, or -1 */
-    gtasamf_i32 (*blip_add)(const float xyz[3], gtasamf_i32 icon, gtasamf_u32 rgba);
-    void (*blip_move)(gtasamf_i32 blip, const float xyz[3]);
+    gtasamf_i32 (*blip_add)(const gtasamf_cvector* at, gtasamf_i32 icon, gtasamf_u32 rgba);
+    void (*blip_move)(gtasamf_i32 blip, const gtasamf_cvector* at);
     void (*blip_always_visible)(gtasamf_i32 blip, gtasamf_i32 on);
     void (*blip_remove)(gtasamf_i32 blip);
     /* the game's help box */
     void (*help_message)(const char* utf8);
+    /* the gang-war policy: the data and functions gtasamf's five gang-war functions use; NULL and
+       the gangs capability is unavailable */
+    const struct gtasamf_embed_gang_wars* gang_wars;
 } gtasamf_embed_game;
 
 typedef struct gtasamf_embed_host {
@@ -130,11 +213,18 @@ void GTASAMF_CDECL gtasamf_embed_frame(void);
 /* At the start of CGame::Shutdown() and CGame::ShutDownForRestart(): the mods get on_game_end. */
 void GTASAMF_CDECL gtasamf_embed_game_end(void);
 
-/* Asked by the game in the five gang-war functions (CGangWars::AddKillToProvocation, PickZoneToAttack,
- * StartOffensiveGangWar, UpdateTerritoryUnderControlPercentage, CTheZones::FillZonesWithGangColours;
- * retail replaces the same five): the mods' policy, or the game's own rules when none sets it.
- * what: 0 fightable(gang) 1/0, 1 defensive wars anywhere 1/0, 2 zone colour mode (0 owner, 1 blend). */
-gtasamf_i32 GTASAMF_CDECL gtasamf_embed_gang_policy(gtasamf_i32 what, gtasamf_i32 gang);
+/* The gang-war policy (spec 006): while a mod's policy differs from the game's rules, gtasamf runs
+ * its own version of five game functions, reimplemented from the decompilation, instead of the
+ * game's. Each of the five starts with one of these calls (constitution VIII: on retail, replace
+ * hooks at the same five symbols, installed only while a policy differs). A call returns 1 when
+ * gtasamf ran the function: the game then returns at once (with *result, for PickZoneToAttack);
+ * 0 and the game's own body runs. gtasamf reaches the game's data only through
+ * gtasamf_embed_game.gang_wars. */
+gtasamf_i32 GTASAMF_CDECL gtasamf_embed_add_kill_to_provocation(gtasamf_i32 ped_type);  /* CGangWars:: */
+gtasamf_i32 GTASAMF_CDECL gtasamf_embed_pick_zone_to_attack(gtasamf_i32* result);       /* CGangWars:: */
+gtasamf_i32 GTASAMF_CDECL gtasamf_embed_start_offensive_gang_war(void);                 /* CGangWars:: */
+gtasamf_i32 GTASAMF_CDECL gtasamf_embed_update_territory_under_control_percentage(void); /* CGangWars:: */
+gtasamf_i32 GTASAMF_CDECL gtasamf_embed_fill_zones_with_gang_colours(gtasamf_i32 switch_off); /* CTheZones:: */
 
 /* Right after CHud::Draw() returns, each frame in play: gtasamf draws the mods' notifications. */
 void GTASAMF_CDECL gtasamf_embed_after_hud_draw(gtasamf_i32 screen_w, gtasamf_i32 screen_h);

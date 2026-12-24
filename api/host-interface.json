@@ -74,8 +74,8 @@
     { "group": "gang", "name": "GANG_TRIADS", "value": 6 }, { "group": "gang", "name": "GANG_AZTECAS", "value": 7 },
     { "group": "gang", "name": "GANG_UNUSED_1", "value": 8 }, { "group": "gang", "name": "GANG_UNUSED_2", "value": 9 },
 
-    { "group": "zone_colour", "name": "ZONE_COLOUR_OWNER", "value": 0, "doc": "the game's own: each zone in its owner's colour" },
-    { "group": "zone_colour", "name": "ZONE_COLOUR_DENSITY_BLEND", "value": 1, "doc": "each zone the density-weighted blend of its gangs' colours" },
+    { "group": "zone_colour", "name": "ZONE_COLOUR_OWNER", "value": 0, "doc": "the game's own: a zone's colour blends the first three gangs' (Ballas, Families, Vagos) by strength" },
+    { "group": "zone_colour", "name": "ZONE_COLOUR_DENSITY_BLEND", "value": 1, "doc": "every gang's colour blends into a zone's, by strength (as ExGangWars)" },
 
     { "group": "collectible", "name": "COLLECTIBLE_TAG", "value": 0 },
     { "group": "collectible", "name": "COLLECTIBLE_SNAPSHOT", "value": 1 },

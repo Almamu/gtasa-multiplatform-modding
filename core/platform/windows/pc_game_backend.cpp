@@ -115,6 +115,8 @@ void PcGameBackend::init(const SymbolTable& t)
     set_blip_sprite_ = addr(t, "?SetBlipSprite@CRadar@@SAXHH@Z");
     clear_blip_ = addr(t, "?ClearBlip@CRadar@@SAXH@Z");
     set_help_ = addr(t, "?SetHelpMessage@CHud@@SAXPBD_N11@Z");
+    // the gang-war functions' table (T045): off as a whole when a name is missing
+    if (!gang_wars_.init(t)) missing_ += missing_.empty() ? "gang-wars" : ",gang-wars";
 }
 
 bool PcGameBackend::available(mods::Capability c) const
@@ -124,7 +126,7 @@ bool PcGameBackend::available(mods::Capability c) const
     case Capability::Player: return find_player_ped_ && players_;
     case Capability::ScriptVars: return script_space_ != 0;
     case Capability::Stats: return get_stat_ != 0;
-    case Capability::Gangs: return nav_zones_ && nav_zone_count_ && zone_infos_;
+    case Capability::Gangs: return nav_zones_ && nav_zone_count_ && zone_infos_ && gang_wars_.available();
     case Capability::Collectibles: return tags_ && num_tags_ && pickups_ && mi_camera_ && mi_horseshoe_ && mi_oyster_;
     case Capability::Blips: return set_coord_blip_ && set_short_range_blip_ && set_blip_sprite_ && clear_blip_;
     case Capability::Notify: return set_help_ != 0;
@@ -213,7 +215,8 @@ std::optional<mods::ZoneInfo> PcGameBackend::zone(std::int32_t i) const
     return out;
 }
 
-void PcGameBackend::apply_gang_policy(const mods::GangPolicy& policy) { policy_ = policy; } // T045: detours
+// T045: the replace hooks at the five gang-war functions, while the policy differs from the game's
+void PcGameBackend::apply_gang_policy(const mods::GangPolicy& policy) { gang_wars_.apply(policy); }
 
 std::int32_t PcGameBackend::collectible_count(mods::CollectibleKind kind) const
 {

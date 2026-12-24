@@ -32,11 +32,23 @@ typedef struct gtasamf_embed_game {
        const gtasamf_embed_game* game;   optional: NULL, and those capabilities are unavailable;
                                          a NULL entry turns off just its capability */
 
-/* Asked by the game where the gang-war policy matters (Principle VIII: the same five functions
- * retail's detours replace). Returns the policy value; the defaults reproduce the game's own rules
- * when no mod sets them. */
-gtasamf_i32 GTASAMF_CDECL gtasamf_embed_gang_policy(gtasamf_i32 what, gtasamf_i32 gang);
-    /* what: 0 fightable(gang), 1 defensive wars anywhere, 2 zone colour mode */
+/* gtasamf_embed_game ends with
+       const gtasamf_embed_gang_wars* gang_wars;   NULL, and the gangs capability is off
+   a table of the game's own gang-war statics and functions, each one a name the symbols file has,
+   typed and named as in the game (NavigationZoneArray as CZone*, PointOfAttack as CVector*,
+   CanPlayerStartAGangWarHere, ...: see include/gtasamf/embed.h). C++ gets the game's type names as
+   aliases in namespace gtasamf::game (CZone, CZoneInfo, CVector, CAutomobile, Bool8). Retail fills
+   the same table from PC 1.0's symbols file. */
+
+/* The first statement of each of the five gang-war functions (Principle VIII: the five retail
+ * replaces). 1: gtasamf ran its version (reimplemented from the decomp, with the mods' policy) and
+ * the game returns at once (PickZoneToAttack returning *result); 0: no mod's policy differs from the
+ * game's rules, and the game's own body runs. */
+gtasamf_i32 GTASAMF_CDECL gtasamf_embed_add_kill_to_provocation(gtasamf_i32 ped_type);
+gtasamf_i32 GTASAMF_CDECL gtasamf_embed_pick_zone_to_attack(gtasamf_i32* result);
+gtasamf_i32 GTASAMF_CDECL gtasamf_embed_start_offensive_gang_war(void);
+gtasamf_i32 GTASAMF_CDECL gtasamf_embed_update_territory_under_control_percentage(void);
+gtasamf_i32 GTASAMF_CDECL gtasamf_embed_fill_zones_with_gang_colours(gtasamf_i32 switch_off);
 
 /* Right after CHud::Draw returns, each frame in play: gtasamf draws its notifications. */
 void GTASAMF_CDECL gtasamf_embed_after_hud_draw(gtasamf_i32 screen_w, gtasamf_i32 screen_h);
@@ -47,7 +59,8 @@ void GTASAMF_CDECL gtasamf_embed_after_hud_draw(gtasamf_i32 screen_w, gtasamf_i3
 | sa_modern | Placed | Retail |
 |---|---|---|
 | `gtasamf_embed_host.game` | the start call | the PC backend reads the same through the symbols file (research R7) |
-| `gtasamf_embed_gang_policy` | in `CGangWars::AddKillToProvocation`, `PickZoneToAttack`, `StartOffensiveGangWar`, `UpdateTerritoryUnderControlPercentage`, `CTheZones::FillZonesWithGangColours` | detours replacing those five functions by symbol, reimplemented from the decomp, consulting the same policy (research R9) |
+| `gtasamf_embed_game.gang_wars` | the start call | the same table, filled from the symbols file |
+| `gtasamf_embed_<function>` (the five) | the first statement of `CGangWars::AddKillToProvocation`, `PickZoneToAttack`, `StartOffensiveGangWar`, `UpdateTerritoryUnderControlPercentage` and `CTheZones::FillZonesWithGangColours`, returning when it answers 1 | replace hooks at the start of those five symbols, installed only while a mod's policy differs from the game's rules; the same reimplementation runs (research R9). `StartOffensiveGangWar` only when the symbols file names `CGangWars::pDriveByCar` |
 | `gtasamf_embed_after_hud_draw` | after `CHud::Draw()` returns | after-hook on `?Draw@CHud@@SAXXZ` |
 
 Rules: as 005's embed calls. Main thread only; no-ops before start, after stop, and when the

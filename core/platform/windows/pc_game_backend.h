@@ -11,6 +11,7 @@
 
 #include "common/mods/mods_session.h"
 #include "common/symbol_table.h"
+#include "pc_gang_wars.h"
 
 namespace gtasamf::pc {
 
@@ -41,8 +42,8 @@ public:
     void blip_remove(std::int32_t blip) override;
     void help_message(std::string_view utf8) override;
 
-    // The gang-war policy the detours consult (T045).
-    const mods::GangPolicy& policy() const { return policy_; }
+    // The gang-war functions' replace hooks (T045), installed while a mod's policy differs.
+    PcGangWars& gang_wars() { return gang_wars_; }
 
 private:
     struct Blip {
@@ -65,7 +66,7 @@ private:
     std::string missing_;
     std::map<std::int32_t, Blip> blips_;
     std::int32_t next_blip_ = 1;
-    mods::GangPolicy policy_ = mods::GangPolicy::game_default();
+    PcGangWars gang_wars_;
 };
 
 } // namespace gtasamf::pc

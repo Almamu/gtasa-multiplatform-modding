@@ -143,6 +143,7 @@ public:
         patcher_ = std::make_unique<Win32CodePatcher>(game_window_thread());
         registry_ = std::make_unique<HookRegistry>(*patcher_);
         backend_.init(table); // 006: what mods read, by name from the symbols file
+        backend_.gang_wars().set_patcher(patcher_.get(), [this](const HookLogLine& l) { write(l.level, l.event, l.message); });
         have_backend_ = true;
         dispatch_.registry = registry_.get();
         dispatch_.work = &phase_work;
@@ -170,6 +171,7 @@ public:
     std::vector<HookLogLine> remove_hooks() override
     {
         if (!registry_) return {};
+        backend_.gang_wars().remove(); // 006: the gang-war replace hooks, if a policy still had them in
         registry_->remove_all();
         const long long frames = game_frames();
         set_dispatch(nullptr);

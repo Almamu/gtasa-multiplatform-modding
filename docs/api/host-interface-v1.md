@@ -169,8 +169,8 @@ A mod defines (exports) the events it handles. The limit is the instructions one
 | `GTASAMF_GANG_AZTECAS` | 7 |  |
 | `GTASAMF_GANG_UNUSED_1` | 8 |  |
 | `GTASAMF_GANG_UNUSED_2` | 9 |  |
-| `GTASAMF_ZONE_COLOUR_OWNER` | 0 | the game's own: each zone in its owner's colour |
-| `GTASAMF_ZONE_COLOUR_DENSITY_BLEND` | 1 | each zone the density-weighted blend of its gangs' colours |
+| `GTASAMF_ZONE_COLOUR_OWNER` | 0 | the game's own: a zone's colour blends the first three gangs' (Ballas, Families, Vagos) by strength |
+| `GTASAMF_ZONE_COLOUR_DENSITY_BLEND` | 1 | every gang's colour blends into a zone's, by strength (as ExGangWars) |
 | `GTASAMF_COLLECTIBLE_TAG` | 0 |  |
 | `GTASAMF_COLLECTIBLE_SNAPSHOT` | 1 |  |
 | `GTASAMF_COLLECTIBLE_HORSESHOE` | 2 |  |

@@ -509,7 +509,7 @@ int run_mods()
 // after-HUD call reach the game.
 namespace fake_game {
 int blips = 0, help = 0;
-int position(float p[3]) { p[0] = KS_POS_X; p[1] = KS_POS_Y; p[2] = KS_POS_Z; return 1; }
+int position(gtasamf_cvector* p) { p->x = KS_POS_X; p->y = KS_POS_Y; p->z = KS_POS_Z; return 1; }
 int status(float* h, float* a, gtasamf_i32* m, gtasamf_i32* w) { *h = KS_HEALTH; *a = KS_ARMOUR; *m = KS_MONEY; *w = KS_WANTED; return 1; }
 gtasamf_i32 vehicle() { return KS_VEHICLE; }
 int global(gtasamf_i32 i, gtasamf_i32* out)
@@ -533,19 +533,99 @@ int zone(gtasamf_i32 z, float c[2], gtasamf_u8 d[10], gtasamf_i32* owner)
     return 1;
 }
 gtasamf_i32 count(gtasamf_i32 kind) { return kind == 0 ? KS_TAGS : 0; }
-int get(gtasamf_i32 kind, gtasamf_i32 i, float p[3], gtasamf_i32* done)
+int get(gtasamf_i32 kind, gtasamf_i32 i, gtasamf_cvector* p, gtasamf_i32* done)
 {
     if (kind != 0 || i < 0 || i >= KS_TAGS) return 0;
-    p[0] = i == 0 ? KS_TAG0_X : 2;
-    p[1] = p[2] = 0;
+    p->x = i == 0 ? KS_TAG0_X : 2;
+    p->y = p->z = 0;
     *done = i == 0;
     return 1;
 }
-gtasamf_i32 blip_add(const float*, gtasamf_i32, gtasamf_u32) { return ++blips; }
-void blip_move(gtasamf_i32, const float*) {}
+gtasamf_i32 blip_add(const gtasamf_cvector*, gtasamf_i32, gtasamf_u32) { return ++blips; }
+void blip_move(gtasamf_i32, const gtasamf_cvector*) {}
 void blip_visible(gtasamf_i32, gtasamf_i32) {}
 void blip_remove(gtasamf_i32) { --blips; }
 void help_message(const char*) { ++help; }
+// the gang-war functions' access table (gtasamf_embed_gang_wars): storage for each static and stub
+// functions; this case checks the table is taken (the gangs capability), not gang wars themselves
+unsigned char gw_zones[2 * 0x20], gw_zone_infos[2 * 0x11];
+gtasamf_u16 gw_zone_count = 2, zone_info_count = 2;
+gtasamf_bool8 can_trigger, training;
+float provocation, difficulty, territory;
+gtasamf_i32 num_specific, specific[6], gang1, gang2, war_state, war_state2, ferocity, ratings[3], rating_strength[3];
+gtasamf_czone_info* zone_info_to_fight;
+gtasamf_czone* zone_to_fight;
+gtasamf_cvector point_of_attack, coors_at_start;
+gtasamf_u32 time_started, time_ms;
+gtasamf_cautomobile* drive_by_car;
+const gtasamf_u8 colours[10] = {0};
+char gxt[] = "text";
+gtasamf_bool8 GTASAMF_CDECL on_mission() { return 0; }
+void GTASAMF_CDECL init_sequence(gtasamf_i32) {}
+gtasamf_i32 GTASAMF_CDECL sequence(gtasamf_i32 e) { return e; }
+float GTASAMF_CDECL zone_distance(gtasamf_czone*, gtasamf_czone*) { return 0; }
+gtasamf_cvector GTASAMF_CDECL player_coors(gtasamf_i32) { gtasamf_cvector v = {KS_POS_X, KS_POS_Y, KS_POS_Z}; return v; }
+gtasamf_czone_info* GTASAMF_CDECL zone_info_at(const gtasamf_cvector*, gtasamf_czone** z)
+{
+    *z = (gtasamf_czone*)gw_zones;
+    return (gtasamf_czone_info*)gw_zone_infos;
+}
+gtasamf_bool8 GTASAMF_CDECL can_start(gtasamf_czone_info*) { return 1; }
+float GTASAMF_CDECL get_stat_value(gtasamf_u16) { return 0; }
+void GTASAMF_CDECL set_stat_value(gtasamf_u16, float) {}
+char* GTASAMF_CDECL text_get(const char*) { return gxt; }
+void GTASAMF_CDECL add_message(char*, gtasamf_u32, gtasamf_u16, gtasamf_bool8) {}
+void GTASAMF_CDECL add_brief(char*, gtasamf_i32, gtasamf_i32, gtasamf_i32, gtasamf_i32, gtasamf_i32, gtasamf_i32, char*) {}
+void GTASAMF_CDECL clear_streets() {}
+void GTASAMF_CDECL tell_gang(gtasamf_i32) {}
+
+gtasamf_embed_gang_wars gang_wars_table()
+{
+    gtasamf_embed_gang_wars w;
+    std::memset(&w, 0, sizeof w);
+    w.struct_size = sizeof w;
+    w.NavigationZoneArray = (gtasamf_czone*)gw_zones;
+    w.TotalNumberOfNavigationZones = &gw_zone_count;
+    w.ZoneInfoArray = (gtasamf_czone_info*)gw_zone_infos;
+    w.TotalNumberOfZoneInfos = &zone_info_count;
+    w.bCanTriggerGangWarWhenOnAMission = &can_trigger;
+    w.Provocation = &provocation;
+    w.NumSpecificZones = &num_specific;
+    w.aSpecificZones = specific;
+    w.Gang1 = &gang1;
+    w.Gang2 = &gang2;
+    w.pZoneInfoToFightOver = &zone_info_to_fight;
+    w.pZoneToFightOver = &zone_to_fight;
+    w.PointOfAttack = &point_of_attack;
+    w.CoorsOfPlayerAtStartOfWar = &coors_at_start;
+    w.Difficulty = &difficulty;
+    w.TerritoryUnderControlPercentage = &territory;
+    w.State = &war_state;
+    w.State2 = &war_state2;
+    w.TimeStarted = &time_started;
+    w.WarFerocity = &ferocity;
+    w.bTrainingMission = &training;
+    w.pDriveByCar = &drive_by_car;
+    w.GangRatings = ratings;
+    w.GangRatingStrength = rating_strength;
+    w.gaGangColoursR = w.gaGangColoursG = w.gaGangColoursB = colours;
+    w.m_snTimeInMilliseconds = &time_ms;
+    w.IsPlayerOnAMission = &on_mission;
+    w.InitSequence = &init_sequence;
+    w.FindSequenceElement = &sequence;
+    w.Calc2DDistanceBetween2Zones = &zone_distance;
+    w.FindPlayerCoors = &player_coors;
+    w.GetZoneInfo = &zone_info_at;
+    w.CanPlayerStartAGangWarHere = &can_start;
+    w.GetStatValue = &get_stat_value;
+    w.SetStatValue = &set_stat_value;
+    w.text_get = &text_get;
+    w.AddMessage = &add_message;
+    w.AddToPreviousBriefArray = &add_brief;
+    w.ClearTheStreets = &clear_streets;
+    w.TellGangMembersTo = &tell_gang;
+    return w;
+}
 } // namespace fake_game
 
 int run_embed_game()
@@ -581,14 +661,20 @@ int run_embed_game()
     g.blip_always_visible = &blip_visible;
     g.blip_remove = &fake_game::blip_remove;
     g.help_message = &help_message;
+    gtasamf_embed_gang_wars gw = gang_wars_table();
+    g.gang_wars = &gw;
     gtasamf_embed_host h = host();
     h.game = &g;
 
-    check(gtasamf_embed_gang_policy(0, 1) == 0, "before start: the game's rules (Grove not fightable)");
+    gtasamf_i32 picked = 0;
+    check(gtasamf_embed_pick_zone_to_attack(&picked) == 0, "before start: the game's own functions run");
     check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "start returns ready");
-    check(gtasamf_embed_gang_policy(0, 1) == 1, "the mod made Grove fightable in on_loaded");
-    check(gtasamf_embed_gang_policy(1, 0) == 1, "defensive wars anywhere");
-    check(gtasamf_embed_gang_policy(2, 0) == 1, "density-blended colours");
+    // the mod set a policy in on_loaded: gtasamf's versions run instead of the game's
+    check(gtasamf_embed_pick_zone_to_attack(&picked) == 1, "a policy: gtasamf runs PickZoneToAttack");
+    check(gtasamf_embed_fill_zones_with_gang_colours(0) == 1, "and FillZonesWithGangColours");
+    check(gtasamf_embed_update_territory_under_control_percentage() == 1, "and the territory count");
+    check(gtasamf_embed_add_kill_to_provocation(7) == 1 && provocation == 1.0f,
+          "a Ballas kill provokes (PEDTYPE_GANG1)");
     for (int i = 0; i < 5; ++i) {
         gtasamf_embed_frame();
         gtasamf_embed_after_hud_draw(640, 480); // no UI table: a no-op
@@ -598,7 +684,7 @@ int run_embed_game()
     gtasamf_embed_game_end();
     check(blips == 0, "blips go with the game");
     gtasamf_embed_stop();
-    check(gtasamf_embed_gang_policy(0, 1) == 0, "after stop: the game's rules again");
+    check(gtasamf_embed_fill_zones_with_gang_colours(0) == 0, "after stop: the game's own functions again");
 
     auto ev = session();
     expect_order(ev, {"MOD_CAPABILITY: player=available script_vars=available stats=available gangs=available "
