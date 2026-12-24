@@ -372,10 +372,13 @@ Collectibles on Radar (Lua) and Achievements.SA (JavaScript) behave like the ori
   policy, defensive wars anywhere, density-blended colours. `mod.ini` credits Silent (MIT).
   Its settings are ExGangWars.ini's `[GangN] CanFightWith` as `GangN.CanFightWith`. TurfColour and
   AttackBlip aren't ported: v1 has no per-gang colour or blip. `tests/host/test_mods_ports.cpp`.
-- [ ] T051 [P] [US4] Port Collectibles on Radar in Lua in `mods/collectibles-on-radar/`: blips for
+- [X] T051 [P] [US4] Port Collectibles on Radar in Lua in `mods/collectibles-on-radar/`: blips for
   uncollected tags, snapshots, horseshoes, oysters and unique jumps nearby; the nearest of each kind
   always visible; collected ones removed; settings mirroring the original `.ini`. Credits kong78
   (Apache-2.0).
+  Its settings are CollectiblesOnRadar.SA.ini's [MAIN] and [COLORS] keys, plus `range` (v1's blips
+  aren't the radar's traces; 64 per mod: the nearest first, room kept for one nearest per kind).
+  The on/off key is the Mods window; [EXTRA]'s street pickups aren't in v1.
 - [ ] T052 [P] [US4] Port Achievements.SA in JavaScript in `mods/achievements/`:
   - the Steam and RetroAchievements lists, tracked through script globals and stats;
   - unlock notifications with its icons as PNG textures;

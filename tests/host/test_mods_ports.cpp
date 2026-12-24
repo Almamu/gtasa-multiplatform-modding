@@ -110,3 +110,93 @@ TEST_CASE("ExGangWars (C++): without the gangs capability it says so and changes
     CHECK(any_contains(page_lines(f.manager), "the game's rules apply"));
     CHECK_FALSE(f.has("MOD_FAULT", "exgangwars"));
 }
+
+// ---- Collectibles on Radar (Lua, T051) --------------------------------------------------------
+
+namespace {
+
+int count_blips(const FakeGameBackend& g, std::uint32_t rgba, bool always)
+{
+    int n = 0;
+    for (const auto& [id, b] : g.blips) n += b.rgba == rgba && b.always_visible == always;
+    return n;
+}
+
+void collectibles_world(FakeGameBackend& g)
+{
+    g.position = Vec3{0, 0, 0};
+    auto& tags = g.collectibles[static_cast<int>(CollectibleKind::Tag)];
+    tags = {Collectible{{10, 0, 0}, false}, Collectible{{20, 0, 0}, true}, Collectible{{5000, 0, 0}, false}};
+    auto& oysters = g.collectibles[static_cast<int>(CollectibleKind::Oyster)];
+    oysters = {Collectible{{900, 0, 0}, false}, Collectible{{600, 0, 0}, false}}; // none in range
+    auto& jumps = g.collectibles[static_cast<int>(CollectibleKind::UniqueJump)];
+    for (int i = 0; i < 100; ++i) jumps.push_back(Collectible{{0, static_cast<float>(i), 0}, false});
+}
+
+} // namespace
+
+TEST_CASE("Collectibles on Radar (Lua): blips near the player, the nearest of a kind out of range, at most 64")
+{
+    ModsFixture f;
+    f.install("collectibles-on-radar");
+    collectibles_world(f.game);
+    REQUIRE(f.start());
+    REQUIRE(f.has("MOD_LOADED", "id=collectibles-on-radar"));
+    f.run_frames(1);
+
+    const std::uint32_t tag = 0x55FF55FF, oyster = 0xFFFF99FF, usj = 0xCC99FFFF;
+    CHECK(count_blips(f.game, tag, false) == 1);    // the uncollected tag 10 m away, not the collected one
+    CHECK(count_blips(f.game, oyster, true) == 1);  // none in range: the nearest, always visible
+    bool nearest_oyster = false;
+    for (const auto& [id, b] : f.game.blips) nearest_oyster |= b.rgba == oyster && b.at.x == 600;
+    CHECK(nearest_oyster);
+    CHECK(f.game.blips.size() <= 64);
+    CHECK(count_blips(f.game, usj, false) == 64 - 5 - 1); // the room left, nearest first
+
+    // the tag gets sprayed: its blip goes at the next refresh, and the far one becomes the nearest
+    f.game.collectibles[static_cast<int>(CollectibleKind::Tag)][0].collected = true;
+    f.run_frames(20); // > 0.5 s
+    CHECK(count_blips(f.game, tag, false) == 0);
+    CHECK(count_blips(f.game, tag, true) == 1);
+
+    // the player walks to the oysters: in range now, so no longer forced to the edge
+    f.game.position = Vec3{700, 0, 0};
+    f.run_frames(20);
+    CHECK(count_blips(f.game, oyster, false) == 2);
+    CHECK(count_blips(f.game, oyster, true) == 0);
+
+    std::string title;
+    auto lines = page_lines(f.manager, &title);
+    CHECK(title == "Collectibles on Radar");
+    f.run_frames(200); // the page refreshes every 5 s
+    lines = page_lines(f.manager);
+    CHECK(any_contains(lines, "Tags: 2 of 3 sprayed"));
+    CHECK(any_contains(lines, "Unique stunt jumps: 0 of 100 done"));
+    CHECK_FALSE(f.has("MOD_FAULT", "collectibles-on-radar"));
+    CHECK_FALSE(f.has("MOD_LOG", "lines dropped"));
+
+    f.manager.game_end();
+    CHECK(f.game.blips.empty());
+}
+
+TEST_CASE("Collectibles on Radar (Lua): the original's settings, written on first start and honoured")
+{
+    ModsFixture f;
+    f.install("collectibles-on-radar");
+    const fs::path dir = f.root / "gtasamf" / "mod-data" / "collectibles-on-radar";
+    fs::create_directories(dir);
+    std::ofstream(dir / "settings.ini") << "show_usjs=0\nshow_nearest=0\ncolor_tag=#112233\ncolor_oyster=nonsense\n";
+    collectibles_world(f.game);
+    REQUIRE(f.start());
+    f.run_frames(1);
+    CHECK(count_blips(f.game, 0x112233FF, false) == 1);
+    CHECK(count_blips(f.game, 0xCC99FFFF, false) == 0); // jumps off
+    CHECK(count_blips(f.game, 0xFFFF99FF, true) == 0);  // no nearest
+    CHECK(f.has("MOD_LOG", "color_oyster = nonsense isn't #RRGGBB or #RRGGBBAA"));
+    f.manager.stop();
+    const std::string ini = read_file(dir / "settings.ini");
+    for (const char* k : {"show_tags", "show_snapshots", "show_horseshoes", "show_oysters", "show_usjs", "show_nearest",
+                          "color_tag", "color_snapshot", "color_horseshoe", "color_oyster", "color_usj", "range"})
+        CHECK_MESSAGE(ini.find(std::string(k) + "=") != std::string::npos, k);
+    CHECK(ini.find("color_oyster=#FFFF99") != std::string::npos);
+}
