@@ -18,6 +18,7 @@ add_executable(gtasamf_host_tests
   test_core_start.cpp
   test_core_state.cpp
   test_declared_build.cpp
+  test_hook_registry.cpp
   test_log_line.cpp
   test_log_rotation.cpp
   test_session_log.cpp

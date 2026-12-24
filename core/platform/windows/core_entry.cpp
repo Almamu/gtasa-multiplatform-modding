@@ -23,6 +23,10 @@
 #include "common/build_catalog.h"
 #include "exe_fingerprint.h"
 #include "symbols_win32.h"
+#include <memory>
+
+#include "hook_dispatch.h"
+#include "hook_patch_win32.h"
 #endif
 
 #ifndef GTASAMF_CORE_VERSION
@@ -114,12 +118,71 @@ public:
 #if defined(GTASAMF_TEST_SYMBOL_PROBE)
     void after_symbols(const SymbolTable& table) override { run_symbols_probe(table, *this); }
 #endif
+    // 004: the lifecycle hooks, installed on the thread that owns the game's window (research R4)
+    std::vector<HookLogLine> install_hooks(const SymbolTable& table) override
+    {
+        patcher_ = std::make_unique<Win32CodePatcher>(game_window_thread());
+        registry_ = std::make_unique<HookRegistry>(*patcher_);
+        dispatch_.registry = registry_.get();
+        dispatch_.work = &phase_work;
+        dispatch_.fault = &phase_fault;
+        dispatch_.user = this;
+        LookupResult frames = table.lookup(kFrameCounterSymbol);
+        dispatch_.frame_counter = frames.status == LookupStatus::Found
+                                      ? reinterpret_cast<const volatile std::uint32_t*>(
+                                            static_cast<std::uintptr_t>(frames.address))
+                                      : nullptr;
+        set_dispatch(&dispatch_);
+        registry_->install_all(pc_hook_specs(),
+                               [&table](std::string_view n) { return table.lookup(n); });
+        std::vector<HookLogLine> lines;
+        for (const HookTarget& t : registry_->targets()) lines.push_back(format_hook_line(t));
+        return lines;
+    }
+    std::vector<HookLogLine> remove_hooks() override
+    {
+        if (!registry_) return {};
+        registry_->remove_all();
+        const long long frames = game_frames();
+        set_dispatch(nullptr);
+        patcher_->shutdown();
+        std::vector<HookLogLine> lines;
+        for (const HookTarget& t : registry_->targets())
+            if (t.state == TargetState::Removed || t.state == TargetState::RestoreFailed)
+                lines.push_back(format_hook_removed(t, frames));
+        return lines;
+    }
 #endif
 
 private:
+#if !defined(GTASAMF_EMBEDDED)
+    // research R6: what each phase does in this feature (logged off the game's thread, async)
+    static void phase_work(HookPointId point, std::size_t, void* user)
+    {
+        auto* self = static_cast<Win32Services*>(user);
+        if (point == HookPointId::PerFrame) {
+            if (self->per_frame_seen_) return;
+            self->per_frame_seen_ = true;
+            self->write(LogLevel::Info, "PHASE", "point=per-frame first");
+            return;
+        }
+        self->write(LogLevel::Info, "PHASE", std::string("point=") + to_string(point));
+    }
+    static void phase_fault(HookPointId point, const char* what, void* user)
+    {
+        static_cast<Win32Services*>(user)->write(
+            LogLevel::Error, "HOOK_FAULT",
+            std::string("point=") + to_string(point) + " fault=" + what + " action=disabled");
+    }
+#endif
+
     SessionLog log_{&local_time};
 #if !defined(GTASAMF_EMBEDDED)
     std::optional<Sha256Digest> exe_sha_;
+    std::unique_ptr<Win32CodePatcher> patcher_;
+    std::unique_ptr<HookRegistry> registry_;
+    DispatchContext dispatch_;
+    bool per_frame_seen_ = false;
 #endif
 };
 

@@ -15,6 +15,9 @@
 #include <cstdint>
 #include <utility>
 
+#include <vector>
+
+#include "common/hook_registry.h"
 #include "common/symbol_table.h"
 #endif
 
@@ -53,6 +56,11 @@ public:
     virtual SymbolsLoad load_symbols(const Identification&) { return {}; }
     // Called after a loaded SYMBOLS line (the test-only probe, research R9).
     virtual void after_symbols(const SymbolTable&) {}
+    // 004: installs the entry hooks after SYMBOLS (also when symbols are unavailable, so each
+    // target reports why it wasn't hooked) and returns the HOOK lines; remove_hooks() undoes
+    // them at stop and returns the HOOK_REMOVED lines. The default: no hooks (the embedded core).
+    virtual std::vector<HookLogLine> install_hooks(const SymbolTable&) { return {}; }
+    virtual std::vector<HookLogLine> remove_hooks() { return {}; }
 #endif
     // The session log's mode (common/session_log.h): written at once during start() and stop(),
     // queued for its writer thread in between. flush_log() writes what is queued before it

@@ -70,3 +70,9 @@ Check each `SYMBOLS` line against
 | 2026-12-23 | `tests/pc/symbols_win32_test` (the Windows backend in a real process), cross-built with MinGW-w64 GCC 16.2 (i686) and run under wine 11.0 | ✅ 3 test cases, 46 assertions |
 | 2026-12-23 | Windows 11 laptop, MSVC (VS 2022 17.11) + Ninja, as CI's `embed-windows`: x86 (PC core DLL + embedded core), x64 (embedded core), x86 with `GTASAMF_TEST_SYMBOL_PROBE=ON` | ✅ x86 11/11 CTest (`symbols_win32` natively), x64 10/10, probe 11/11; no `warning C` at the PC core's `/W4` |
 | 2026-12-23 | The full published file (gtasa-windows-matching `symbols` release, revision `ea41f44e7`, 27,353 symbols) parsed and indexed on the host | ✅ loaded, 50 ambiguous names, 1.7 MB, 7.8 ms |
+
+### 2026-12-24: with 004's core (entry hooks)
+
+Every 004 H1 run (10, see [pc-hooks.md](pc-hooks.md)) loaded the same file (`symbols=27353`,
+`revision=ea41f44e7`) and reached `ready`; H7's unknown exe still logs no `SYMBOLS` line. S1 and 001's
+V3 hold with the hooking core.

@@ -12,17 +12,21 @@ procedure.
 
 ## Retail PC (ASI loader)
 
-| Platform | Build | sha256 | bootstrap | symbols |
-|----------|-------|--------|-----------|---------|
-| PC (Win32 x86) | 1.0 US compact | `23343eaa…62419` | supported (verified 2026-12-01, V1–V10 under wine) | supported (verified 2026-12-23, S1–S7 on Windows 11 natively; S8 partial) |
+| Platform | Build | sha256 | bootstrap | symbols | entry hooks |
+|----------|-------|--------|-----------|---------|-------------|
+| PC (Win32 x86) | 1.0 US compact | `23343eaa…62419` | supported (verified 2026-12-01, V1–V10 under wine) | supported (verified 2026-12-23, S1–S7 on Windows 11 natively; S8 partial) | supported (verified 2026-12-24, H1–H7 on Windows 11 natively) |
 
 The **symbols** column is spec 003: the core loads the game build's symbols file next to the exe
 (for 1.0 compact, [gtasa-windows-matching's](https://github.com/Almamu/gtasa-windows-matching/releases/download/symbols/gta_sa.symbols.txt)).
 It counts as supported only for symbols files whose build line records their source `revision`
 (constitution Principle III), as that download's does since gtasa-windows-matching#46.
 
+The **entry hooks** column is spec 004: with symbols, the core hooks the game's lifecycle functions
+(game-init, per-frame, game-shutdown) through MinHook, and removes them when it stops.
+
 Verification: [verification/pc-bootstrap.md](verification/pc-bootstrap.md),
-[verification/pc-symbols.md](verification/pc-symbols.md).
+[verification/pc-symbols.md](verification/pc-symbols.md),
+[verification/pc-hooks.md](verification/pc-hooks.md).
 
 ## sa_modern (embedded)
 
@@ -38,7 +42,7 @@ Verification: [verification/pc-bootstrap.md](verification/pc-bootstrap.md),
 
 Verification: [verification/sa-modern-embed.md](verification/sa-modern-embed.md) (E1–E8).
 
-Symbols (spec 003) don't apply to sa_modern: the game calls into the embedded core, which uses no
+Symbols (spec 003) and entry hooks (spec 004) don't apply to sa_modern: the game calls into the embedded core, which uses no
 game addresses (spec 002).
 
 ## Not supported yet

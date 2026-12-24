@@ -90,6 +90,8 @@ gtasamf_i32 CoreSession::start(const gtasamf_loader_info* info)
             services_.write(level, "SYMBOLS", message);
             symbols_ = std::move(load.table);
             if (symbols_.loaded()) services_.after_symbols(symbols_);
+            for (const HookLogLine& h : services_.install_hooks(symbols_))
+                services_.write(h.level, h.event, h.message);
         }
     }
 #endif
@@ -109,6 +111,10 @@ void CoreSession::stop()
     shutdown_done_ = true;
     if (state_.state() == CoreState::Loaded) return; // never started: nothing was opened
     services_.log_sync(); // the lines queued so far, then SHUTDOWN, written before stop returns
+#if !defined(GTASAMF_EMBEDDED)
+    // 004: every hook removed (and checked) before SHUTDOWN
+    for (const HookLogLine& h : services_.remove_hooks()) services_.write(h.level, h.event, h.message);
+#endif
     services_.write(LogLevel::Info, "SHUTDOWN", std::string("state=") + to_string(state_.state()));
     state_.stop();
     services_.close_log();
