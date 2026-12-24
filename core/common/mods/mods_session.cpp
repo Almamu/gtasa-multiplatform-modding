@@ -4,6 +4,7 @@
 #include <chrono>
 
 #include "common/ui/ui_mods_window.h"
+#include "common/ui/ui_notifications.h"
 #if defined(_WIN32)
 #include "platform/windows/ui_guard_win32.h"
 #endif
@@ -42,6 +43,7 @@ void start(const StoragePaths& paths, bool dev_mode, GameBackend* backend, ModLo
     cfg.dev_mode = dev_mode;
     if (!s.manager->start(cfg)) s.manager.reset(); // MODS state=unavailable was logged
     ui::set_mods_window(&ui::draw_session_mods_window); // the Mods window shows this session
+    ui::set_overlay(&ui::draw_session_overlay);         // and its notifications, in menus and in play
 }
 
 void stop()

@@ -12,6 +12,7 @@ namespace gtasamf::ui {
 namespace {
 
 ModsWindowDraw g_mods_window = nullptr;
+OverlayDraw g_overlay = nullptr;
 
 // The Mods window: the mods session's, or a note that there are no mods in this session.
 void draw_mods_window(const UiInfo& info, const std::string& label, UiRect area)
@@ -26,6 +27,7 @@ void draw_mods_window(const UiInfo& info, const std::string& label, UiRect area)
 } // namespace
 
 void set_mods_window(ModsWindowDraw draw) { g_mods_window = draw; }
+void set_overlay(OverlayDraw draw) { g_overlay = draw; }
 
 std::string notice_label(const UiInfo& info)
 {
@@ -292,18 +294,8 @@ void Ui::after_draw_menu(bool menu_active, std::uint32_t game_state)
     menu_frame_no_ = frame_no_;
     ++stats_.menu_frames;
     const std::uint64_t t0 = clock_ ? clock_() : 0;
-
-    ImGui::SetCurrentContext(static_cast<ImGuiContext*>(ctx_));
-    ImGuiIO& io = ImGui::GetIO();
-    io.DisplaySize = ImVec2(static_cast<float>(screen_w_), static_cast<float>(screen_h_));
-    float dt = t0 > last_us_ ? static_cast<float>(t0 - last_us_) / 1e6f : 0.0f;
-    if (dt <= 0.0f || dt > 0.25f) dt = 1.0f / 60;
-    io.DeltaTime = dt;
-    last_us_ = t0;
-    io.MouseDrawCursor = open_; // on top of the windows, where the game's cursor is (set_menu_cursor)
-    ImGui::GetStyle().FontScaleMain = std::max(1.0f, static_cast<float>(screen_h_) / 1080.0f);
-
-    ImGui::NewFrame();
+    begin_frame(t0);
+    ImGui::GetIO().MouseDrawCursor = open_; // on top of the windows, where the game's cursor is
 
     // the notice, bottom-left, shortened to fit its box
     std::string text = notice_text(label_);
@@ -342,21 +334,83 @@ void Ui::after_draw_menu(bool menu_active, std::uint32_t game_state)
         draw_window_list();
         draw_panels();
     }
+    draw_overlay(true);
+    end_frame(t0);
+    if (available_) ++stats_.notice_frames;
+}
 
+void Ui::begin_frame(std::uint64_t t0)
+{
+    ImGui::SetCurrentContext(static_cast<ImGuiContext*>(ctx_));
+    ImGuiIO& io = ImGui::GetIO();
+    io.DisplaySize = ImVec2(static_cast<float>(screen_w_), static_cast<float>(screen_h_));
+    float dt = t0 > last_us_ ? static_cast<float>(t0 - last_us_) / 1e6f : 0.0f;
+    if (dt <= 0.0f || dt > 0.25f) dt = 1.0f / 60;
+    io.DeltaTime = dt;
+    last_us_ = t0;
+    io.MouseDrawCursor = false;
+    ImGui::GetStyle().FontScaleMain = std::max(1.0f, static_cast<float>(screen_h_) / 1080.0f);
+    ImGui::NewFrame();
+}
+
+void Ui::end_frame(std::uint64_t t0)
+{
     ImGui::Render();
     renderer_.render(ImGui::GetDrawData());
     if (!renderer_.available()) {
         available_ = false;
         set_open(false, "window");
         log(LogLevel::Warn, "UI", "state=unavailable reason=" + renderer_.reason());
-    } else {
-        ++stats_.notice_frames;
     }
-
     const std::uint64_t t1 = clock_ ? clock_() : t0;
     const std::uint64_t us = t1 > t0 ? t1 - t0 : 0;
     stats_.total_us += us;
     stats_.max_us = std::max(stats_.max_us, us);
+}
+
+namespace {
+struct OverlayCall {
+    UiRect screen;
+    bool in_menu;
+};
+void call_overlay(void* p)
+{
+    auto* c = static_cast<OverlayCall*>(p);
+    if (g_overlay) g_overlay(c->screen, c->in_menu);
+}
+} // namespace
+
+// The mods' notifications, on top; a fault disables the overlay for the session (logged once).
+void Ui::draw_overlay(bool in_menu)
+{
+    if (!g_overlay || overlay_faulted_) return;
+    ImGuiErrorRecoveryState state;
+    ImGui::ErrorRecoveryStoreState(&state);
+    OverlayCall call{{0, 0, static_cast<float>(screen_w_), static_cast<float>(screen_h_)}, in_menu};
+    unsigned long code = 0;
+    const int r = guard_(&call_overlay, &call, &code);
+    if (r == 0) return;
+    ImGui::ErrorRecoveryTryToRecoverState(&state);
+    overlay_faulted_ = true;
+    char buf[32];
+    std::snprintf(buf, sizeof buf, "seh 0x%08lx", code);
+    log(LogLevel::Error, "UI_PANEL_FAULT",
+        std::string("panel=\"notifications\" owner=core/mods fault=") + (r == 2 ? buf : "exception") +
+            " action=disabled");
+}
+
+void Ui::after_hud_draw(int screen_w, int screen_h)
+{
+    if (!available_ || !g_overlay || overlay_faulted_) return;
+    if (menu_seen_ && menu_frame_no_ == frame_no_) return; // the menu's frame drew it already
+    if (screen_w > 0 && screen_h > 0) {
+        screen_w_ = screen_w;
+        screen_h_ = screen_h;
+    }
+    const std::uint64_t t0 = clock_ ? clock_() : 0;
+    begin_frame(t0);
+    draw_overlay(false);
+    end_frame(t0);
 }
 
 int Ui::register_panel(const std::string& owner, const std::string& title, Draw draw)

@@ -1,7 +1,10 @@
 #include "common/ui/ui_mods_window.h"
 
+#include <algorithm>
+
 #include "common/mods/mod_manager.h"
 #include "common/mods/mods_session.h"
+#include "common/ui/ui_notifications.h"
 #include "imgui.h"
 
 namespace gtasamf::ui {
@@ -122,12 +125,22 @@ void draw_mods_window(mods::ModManager* manager, const UiInfo& info, const std::
     bool any = false;
     manager->pages().for_each([&](mods::Handle, mods::OwnerId, mods::Page&) { any = true; });
     if (any && ImGui::BeginTabBar("pages")) {
-        manager->pages().for_each([&](mods::Handle h, mods::OwnerId, mods::Page& p) {
+        manager->pages().for_each([&](mods::Handle h, mods::OwnerId owner, mods::Page& p) {
             ImGui::PushID(h);
             if (ImGui::BeginTabItem(p.title.c_str())) {
                 for (const mods::PageItem& it : p.items) {
-                    if (it.kind == 2) ImGui::Separator();
-                    else ImGui::TextWrapped("%s", it.text.c_str());
+                    if (it.kind == 2) {
+                        ImGui::Separator();
+                        continue;
+                    }
+                    ImTextureRef tex;
+                    ImVec2 size;
+                    if (it.kind == 1 && mod_texture(*manager, owner, it.texture, &tex, &size)) {
+                        const float side = ImGui::GetTextLineHeight() * 1.5f;
+                        ImGui::Image(tex, ImVec2(side * size.x / std::max(1.0f, size.y), side));
+                        ImGui::SameLine();
+                    }
+                    ImGui::TextWrapped("%s", it.text.c_str());
                 }
                 ImGui::EndTabItem();
             }

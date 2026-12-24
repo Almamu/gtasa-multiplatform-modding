@@ -157,3 +157,25 @@ TEST_CASE("Mods window rows: details, kind, state, toggles")
     CHECK(rows[2].on);
     CHECK_FALSE(rows[2].loose);
 }
+
+#include "common/ui/ui_notifications.h"
+
+TEST_CASE("toasts: three at a time, each timed from when it shows; the rest wait")
+{
+    ModsFixture f;
+    f.install("test-hostapi", "toasty");
+    std::ofstream(f.root / "mods" / "toasty" / "mod.ini") << "[mod]\nid = toasty\nname = toasty\n";
+    fs::create_directories(f.root / "gtasamf" / "mod-data" / "toasty");
+    std::ofstream(f.root / "gtasamf" / "mod-data" / "toasty" / "settings.ini") << "scenario=limits\n";
+    f.game.position = Vec3{};
+    REQUIRE(f.start());
+    f.run_frames(1); // queues 8 two-second toasts
+    auto& q = f.manager.notifications();
+    REQUIRE(q.size() == 8);
+    gtasamf::ui::update_toasts(f.manager);
+    int started = 0;
+    for (const Notification& n : q) started += n.until_ms != 0;
+    CHECK(started == gtasamf::ui::kVisibleToasts);
+    CHECK(q[0].until_ms >= f.manager.now_ms() + 1900);
+    CHECK(q[3].until_ms == 0);
+}

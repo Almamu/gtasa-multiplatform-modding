@@ -60,6 +60,7 @@ set(GTASAMF_CORE_MODS
   common/mods/storage.cpp
   common/mods/mods_session.cpp
   common/ui/ui_mods_window.cpp
+  common/ui/ui_notifications.cpp
   common/mods/handles.cpp
   common/mods/mod_manager.cpp
   common/mods/host_api.cpp

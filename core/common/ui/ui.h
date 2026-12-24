@@ -84,6 +84,10 @@ public:
     // Right after drawMenu, inside the camera update: draws the notice (and the UI when open) when
     // the game drew its menu.
     void after_draw_menu(bool menu_active, std::uint32_t game_state);
+    // 006: right after CHud::Draw, each frame in play (retail: an after-hook; sa_modern:
+    // gtasamf_embed_after_hud_draw): draws the overlay (the mods' notifications) when the menu
+    // didn't draw this frame. A no-op without an overlay.
+    void after_hud_draw(int screen_w, int screen_h);
 
     // research R7: other parts of the framework (and later mods) add windows. draw() calls ImGui
     // itself (Begin/End). A panel that throws or faults is disabled and logged once.
@@ -116,6 +120,10 @@ private:
     void set_open(bool open, const char* by);
     void draw_panels();
     void draw_window_list();
+    void draw_overlay(bool in_menu);
+    void begin_frame(std::uint64_t t0);
+    void end_frame(std::uint64_t t0);
+    bool overlay_faulted_ = false;
     void log(LogLevel level, const char* event, const std::string& message);
 
     bool available_ = false;
@@ -149,5 +157,10 @@ private:
 inline constexpr const char* kModsWindowTitle = "Mods";
 using ModsWindowDraw = void (*)(const UiInfo& info, const std::string& label, UiRect area);
 void set_mods_window(ModsWindowDraw draw);
+
+// 006: drawn on top of everything, in menus (in_menu) and in play (Ui::after_hud_draw): the mods'
+// notifications. Set by the mods session; nullptr draws nothing.
+using OverlayDraw = void (*)(UiRect screen, bool in_menu);
+void set_overlay(OverlayDraw draw);
 
 } // namespace gtasamf::ui

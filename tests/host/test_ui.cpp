@@ -338,3 +338,60 @@ TEST_CASE("menu area: a 4:3 menu in the middle of a 16:9 screen keeps the notice
     REQUIRE(mods != nullptr);
     CHECK(mods->Pos.x >= 320 + 320);
 }
+
+// ---- 006 T043: the overlay (the mods' notifications), in play and in menus --------------------
+
+namespace {
+int g_overlay_calls = 0;
+bool g_overlay_in_menu = false;
+void test_overlay(UiRect screen, bool in_menu)
+{
+    ++g_overlay_calls;
+    g_overlay_in_menu = in_menu;
+    ImGui::SetNextWindowPos(ImVec2(screen.w - 10, 10), ImGuiCond_Always, ImVec2(1, 0));
+    ImGui::Begin("##toast-test", nullptr, ImGuiWindowFlags_NoDecoration);
+    ImGui::TextUnformatted("a toast");
+    ImGui::End();
+}
+void throwing_overlay(UiRect, bool) { throw std::runtime_error("overlay"); }
+} // namespace
+
+TEST_CASE("overlay: drawn after the HUD in play, inside the menu's frame in menus, never twice")
+{
+    Session s;
+    s.frame(false); // in play: no menu
+    s.ui.after_hud_draw(s.w, s.h);
+    CHECK(f.draws == 0); // no overlay yet: nothing drawn
+    set_overlay(&test_overlay);
+    g_overlay_calls = 0;
+    s.frame(false);
+    s.ui.after_hud_draw(s.w, s.h);
+    CHECK(g_overlay_calls == 1);
+    CHECK_FALSE(g_overlay_in_menu);
+    s.frame(false); // a new auto-sized window is measured, not shown, on its first frame
+    s.ui.after_hud_draw(s.w, s.h);
+    CHECK(f.draws > 0);
+    CHECK(ImGui::FindWindowByName("##toast-test") != nullptr);
+
+    s.frame(true); // the menu drew this frame, with the overlay in it
+    CHECK(g_overlay_calls == 3);
+    CHECK(g_overlay_in_menu);
+    s.ui.after_hud_draw(s.w, s.h); // the same frame: not again
+    CHECK(g_overlay_calls == 3);
+    set_overlay(nullptr);
+}
+
+TEST_CASE("overlay: one that throws is turned off and logged once; the UI goes on")
+{
+    Session s;
+    set_overlay(&throwing_overlay);
+    s.frame(false);
+    s.ui.after_hud_draw(s.w, s.h);
+    s.frame(false);
+    s.ui.after_hud_draw(s.w, s.h);
+    int faults = 0;
+    for (const std::string& l : s.log) faults += l.rfind("UI_PANEL_FAULT: panel=\"notifications\"", 0) == 0;
+    CHECK(faults == 1);
+    CHECK(s.ui.available());
+    set_overlay(nullptr);
+}

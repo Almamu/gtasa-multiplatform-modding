@@ -301,7 +301,7 @@ Collectibles on Radar (Lua) and Achievements.SA (JavaScript) behave like the ori
 
 ### Tests for User Story 4
 
-- [ ] T041 [P] [US4] Write `tests/host/test_mods_hostapi.cpp`: every v1 function against the fake
+- [X] T041 [P] [US4] Write `tests/host/test_mods_hostapi.cpp`: every v1 function against the fake
   backend, covering:
   - values, errors and phases;
   - `GTASAMF_E_UNAVAILABLE` when the fake backend turns a capability off;
@@ -315,10 +315,10 @@ Collectibles on Radar (Lua) and Achievements.SA (JavaScript) behave like the ori
 
 ### Implementation for User Story 4
 
-- [ ] T042 [US4] Implement the rest of `core/common/mods/host_api.cpp`: player, script globals, stats,
+- [X] T042 [US4] Implement the rest of `core/common/mods/host_api.cpp`: player, script globals, stats,
   zones and gang policy, collectibles, blips, help message (through `GameBackend`), settings and data
   (through `storage`), textures (stb_image → `UiRwApi` raster), pages, notifications.
-- [ ] T043 [P] [US4] Implement `core/common/ui/ui_notifications.{h,cpp}` (top-right toasts with
+- [X] T043 [P] [US4] Implement `core/common/ui/ui_notifications.{h,cpp}` (top-right toasts with
   ImGui, drawn in play and in menus) and the mod-page tab drawing in `ui_mods_window.cpp`.
 - [ ] T044 [US4] Implement `core/platform/windows/pc_game_backend.{h,cpp}` from the symbols file
   (research R7):

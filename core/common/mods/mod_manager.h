@@ -83,6 +83,7 @@ struct Notification {
     std::string text;
     Handle texture = 0;
     float seconds = 0;
+    std::int64_t until_ms = 0; // set when first shown (ModManager::now_ms); 0: still queued
 };
 enum class DebugKind { I32, F32, Bool, Text, Action };
 struct DebugEntry {
