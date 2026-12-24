@@ -326,7 +326,10 @@ to Lua); Lua compiled as C++ with exceptions (needs exception handling too); asy
   custom section via `#[link_section = "gtasamf.api"]`), built with the `wasm32-unknown-unknown`
   target;
 - **Lua**: `runtimes/lua/gtasamf_lua.c`, registering one Lua function per host function into the
-  `gtasamf` table (numbers, strings, tables for vectors and structures; errors as `nil, code`);
+  `gtasamf` table (numbers and strings; a structure is passed as its fields, in both directions:
+  `x, y, z = gtasamf.player_position()`, `blip_add(x, y, z, icon, colour)`; only arrays are
+  tables; errors as `nil, code`. Tables for structures were dropped before v1 shipped: each one
+  cost about 4 µs to allocate, R18);
 - **JavaScript**: `runtimes/js/gtasamf_js.c`, a QuickJS native module `gtasamf` with the same
   functions (exceptions are thrown as `GtasamfError` with the code);
 - **C/C++**: the header (R3).
@@ -478,5 +481,5 @@ deep), and the state still working afterwards.
 
 What remains is allocation: a table costs about 4 µs interpreted, and the binding returns each
 structure as a table (`collectible_get` makes two). Lua's generational collector doesn't help, so
-the cost is the allocation itself. Ways to cut it, still to decide: a binding change for structures (multiple
-return values instead of tables), or a JIT.
+the cost is the allocation itself. **Decided (the user, before v1 ships)**: the Lua binding passes structures as their fields
+(multiple values, R15), so only arrays allocate (`zone_get`'s densities).

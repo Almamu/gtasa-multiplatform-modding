@@ -1,6 +1,7 @@
 /* GENERATED from api/host-interface.json by cmake/GenerateHostInterface.cmake. Do not edit. */
 /* The gtasamf table for Lua mods (spec 006, research R15): one function per host function.
- * Results are return values (tables for vectors and structures); an error is nil, code. */
+ * Results are return values; a structure is its fields, in both directions (a vector is x, y, z),
+ * so a call allocates no table but for arrays. An error is nil, code. */
 #include "gtasamf_lua_util.h"
 
 static int l_api_version(lua_State* L)
@@ -35,8 +36,9 @@ static int l_game_time_ms(lua_State* L)
     int64_t out; memset(&out, 0, sizeof out);
     int32_t r = gtasamf_game_time_ms(&out);
     if (r < 0) return gl_error(L, r);
-    lua_pushinteger(L, (lua_Integer)out);
-    return 1;
+    int nr = 0;
+    lua_pushinteger(L, (lua_Integer)out); nr += 1;
+    return nr;
 }
 
 static int l_frame_counter(lua_State* L)
@@ -44,8 +46,9 @@ static int l_frame_counter(lua_State* L)
     int32_t out; memset(&out, 0, sizeof out);
     int32_t r = gtasamf_frame_counter(&out);
     if (r < 0) return gl_error(L, r);
-    lua_pushinteger(L, out);
-    return 1;
+    int nr = 0;
+    lua_pushinteger(L, out); nr += 1;
+    return nr;
 }
 
 static int l_game_running(lua_State* L)
@@ -61,8 +64,9 @@ static int l_player_position(lua_State* L)
     gtasamf_vec3 out; memset(&out, 0, sizeof out);
     int32_t r = gtasamf_player_position(&out);
     if (r < 0) return gl_error(L, r);
-    gl_push_vec3(L, &out);
-    return 1;
+    int nr = 0;
+    nr += gl_push_vec3(L, &out);
+    return nr;
 }
 
 static int l_player_health(lua_State* L)
@@ -70,8 +74,9 @@ static int l_player_health(lua_State* L)
     float out; memset(&out, 0, sizeof out);
     int32_t r = gtasamf_player_health(&out);
     if (r < 0) return gl_error(L, r);
-    lua_pushnumber(L, out);
-    return 1;
+    int nr = 0;
+    lua_pushnumber(L, out); nr += 1;
+    return nr;
 }
 
 static int l_player_armour(lua_State* L)
@@ -79,8 +84,9 @@ static int l_player_armour(lua_State* L)
     float out; memset(&out, 0, sizeof out);
     int32_t r = gtasamf_player_armour(&out);
     if (r < 0) return gl_error(L, r);
-    lua_pushnumber(L, out);
-    return 1;
+    int nr = 0;
+    lua_pushnumber(L, out); nr += 1;
+    return nr;
 }
 
 static int l_player_money(lua_State* L)
@@ -88,8 +94,9 @@ static int l_player_money(lua_State* L)
     int32_t out; memset(&out, 0, sizeof out);
     int32_t r = gtasamf_player_money(&out);
     if (r < 0) return gl_error(L, r);
-    lua_pushinteger(L, out);
-    return 1;
+    int nr = 0;
+    lua_pushinteger(L, out); nr += 1;
+    return nr;
 }
 
 static int l_player_wanted_level(lua_State* L)
@@ -97,8 +104,9 @@ static int l_player_wanted_level(lua_State* L)
     int32_t out; memset(&out, 0, sizeof out);
     int32_t r = gtasamf_player_wanted_level(&out);
     if (r < 0) return gl_error(L, r);
-    lua_pushinteger(L, out);
-    return 1;
+    int nr = 0;
+    lua_pushinteger(L, out); nr += 1;
+    return nr;
 }
 
 static int l_player_in_vehicle(lua_State* L)
@@ -106,8 +114,9 @@ static int l_player_in_vehicle(lua_State* L)
     int32_t out_model; memset(&out_model, 0, sizeof out_model);
     int32_t r = gtasamf_player_in_vehicle(&out_model);
     if (r < 0) return gl_error(L, r);
-    lua_pushinteger(L, out_model);
-    return 1;
+    int nr = 0;
+    lua_pushinteger(L, out_model); nr += 1;
+    return nr;
 }
 
 static int l_script_global_i32(lua_State* L)
@@ -116,8 +125,9 @@ static int l_script_global_i32(lua_State* L)
     int32_t out; memset(&out, 0, sizeof out);
     int32_t r = gtasamf_script_global_i32(index, &out);
     if (r < 0) return gl_error(L, r);
-    lua_pushinteger(L, out);
-    return 1;
+    int nr = 0;
+    lua_pushinteger(L, out); nr += 1;
+    return nr;
 }
 
 static int l_script_global_f32(lua_State* L)
@@ -126,8 +136,9 @@ static int l_script_global_f32(lua_State* L)
     float out; memset(&out, 0, sizeof out);
     int32_t r = gtasamf_script_global_f32(index, &out);
     if (r < 0) return gl_error(L, r);
-    lua_pushnumber(L, out);
-    return 1;
+    int nr = 0;
+    lua_pushnumber(L, out); nr += 1;
+    return nr;
 }
 
 static int l_stat_get(lua_State* L)
@@ -136,8 +147,9 @@ static int l_stat_get(lua_State* L)
     float out; memset(&out, 0, sizeof out);
     int32_t r = gtasamf_stat_get(id, &out);
     if (r < 0) return gl_error(L, r);
-    lua_pushnumber(L, out);
-    return 1;
+    int nr = 0;
+    lua_pushnumber(L, out); nr += 1;
+    return nr;
 }
 
 static int l_zone_count(lua_State* L)
@@ -145,8 +157,9 @@ static int l_zone_count(lua_State* L)
     int32_t out; memset(&out, 0, sizeof out);
     int32_t r = gtasamf_zone_count(&out);
     if (r < 0) return gl_error(L, r);
-    lua_pushinteger(L, out);
-    return 1;
+    int nr = 0;
+    lua_pushinteger(L, out); nr += 1;
+    return nr;
 }
 
 static int l_zone_get(lua_State* L)
@@ -155,8 +168,9 @@ static int l_zone_get(lua_State* L)
     gtasamf_zone_info out; memset(&out, 0, sizeof out);
     int32_t r = gtasamf_zone_get(zone, &out);
     if (r < 0) return gl_error(L, r);
-    gl_push_zone_info(L, &out);
-    return 1;
+    int nr = 0;
+    nr += gl_push_zone_info(L, &out);
+    return nr;
 }
 
 static int l_gangs_set_fightable(lua_State* L)
@@ -193,8 +207,9 @@ static int l_collectible_count(lua_State* L)
     int32_t out; memset(&out, 0, sizeof out);
     int32_t r = gtasamf_collectible_count(kind, &out);
     if (r < 0) return gl_error(L, r);
-    lua_pushinteger(L, out);
-    return 1;
+    int nr = 0;
+    lua_pushinteger(L, out); nr += 1;
+    return nr;
 }
 
 static int l_collectible_get(lua_State* L)
@@ -204,20 +219,22 @@ static int l_collectible_get(lua_State* L)
     gtasamf_collectible out; memset(&out, 0, sizeof out);
     int32_t r = gtasamf_collectible_get(kind, index, &out);
     if (r < 0) return gl_error(L, r);
-    gl_push_collectible(L, &out);
-    return 1;
+    int nr = 0;
+    nr += gl_push_collectible(L, &out);
+    return nr;
 }
 
 static int l_blip_add(lua_State* L)
 {
     gtasamf_vec3 position; gl_check_vec3(L, 1, &position);
-    int32_t icon = (int32_t)luaL_checkinteger(L, 2);
-    int32_t colour_rgba = (int32_t)luaL_checkinteger(L, 3);
+    int32_t icon = (int32_t)luaL_checkinteger(L, 4);
+    int32_t colour_rgba = (int32_t)luaL_checkinteger(L, 5);
     int32_t out; memset(&out, 0, sizeof out);
     int32_t r = gtasamf_blip_add(&position, icon, colour_rgba, &out);
     if (r < 0) return gl_error(L, r);
-    lua_pushinteger(L, out);
-    return 1;
+    int nr = 0;
+    lua_pushinteger(L, out); nr += 1;
+    return nr;
 }
 
 static int l_blip_move(lua_State* L)
@@ -275,8 +292,9 @@ static int l_texture_load(lua_State* L)
     int32_t out; memset(&out, 0, sizeof out);
     int32_t r = gtasamf_texture_load(path, (uint32_t)path_n, &out);
     if (r < 0) return gl_error(L, r);
-    lua_pushinteger(L, out);
-    return 1;
+    int nr = 0;
+    lua_pushinteger(L, out); nr += 1;
+    return nr;
 }
 
 static int l_texture_free(lua_State* L)
@@ -294,8 +312,9 @@ static int l_page_create(lua_State* L)
     int32_t out; memset(&out, 0, sizeof out);
     int32_t r = gtasamf_page_create(title, (uint32_t)title_n, &out);
     if (r < 0) return gl_error(L, r);
-    lua_pushinteger(L, out);
-    return 1;
+    int nr = 0;
+    lua_pushinteger(L, out); nr += 1;
+    return nr;
 }
 
 static int l_page_set_items(lua_State* L)
@@ -315,8 +334,9 @@ static int l_setting_get_i32(lua_State* L)
     int32_t out; memset(&out, 0, sizeof out);
     int32_t r = gtasamf_setting_get_i32(name, (uint32_t)name_n, default_value, &out);
     if (r < 0) return gl_error(L, r);
-    lua_pushinteger(L, out);
-    return 1;
+    int nr = 0;
+    lua_pushinteger(L, out); nr += 1;
+    return nr;
 }
 
 static int l_setting_set_i32(lua_State* L)
@@ -336,8 +356,9 @@ static int l_setting_get_f32(lua_State* L)
     float out; memset(&out, 0, sizeof out);
     int32_t r = gtasamf_setting_get_f32(name, (uint32_t)name_n, default_value, &out);
     if (r < 0) return gl_error(L, r);
-    lua_pushnumber(L, out);
-    return 1;
+    int nr = 0;
+    lua_pushnumber(L, out); nr += 1;
+    return nr;
 }
 
 static int l_setting_set_f32(lua_State* L)
@@ -359,8 +380,9 @@ static int l_setting_get_str(lua_State* L)
     int32_t out_len; memset(&out_len, 0, sizeof out_len);
     int32_t r = gtasamf_setting_get_str(name, (uint32_t)name_n, default_value, (uint32_t)default_value_n, out, (uint32_t)out_cap, &out_len);
     if (r < 0) return gl_error(L, r);
-    lua_pushlstring(L, out, (size_t)(out_len < 0 ? 0 : out_len > out_cap ? out_cap : out_len));
-    return 1;
+    int nr = 0;
+    lua_pushlstring(L, out, (size_t)(out_len < 0 ? 0 : out_len > out_cap ? out_cap : out_len)); nr += 1;
+    return nr;
 }
 
 static int l_setting_set_str(lua_State* L)
@@ -378,8 +400,9 @@ static int l_data_size(lua_State* L)
     int32_t out; memset(&out, 0, sizeof out);
     int32_t r = gtasamf_data_size(&out);
     if (r < 0) return gl_error(L, r);
-    lua_pushinteger(L, out);
-    return 1;
+    int nr = 0;
+    lua_pushinteger(L, out); nr += 1;
+    return nr;
 }
 
 static int l_data_read(lua_State* L)
@@ -389,8 +412,9 @@ static int l_data_read(lua_State* L)
     int32_t out_read; memset(&out_read, 0, sizeof out_read);
     int32_t r = gtasamf_data_read(buffer, (uint32_t)buffer_cap, &out_read);
     if (r < 0) return gl_error(L, r);
-    lua_pushlstring(L, buffer, (size_t)(out_read < 0 ? 0 : out_read > buffer_cap ? buffer_cap : out_read));
-    return 1;
+    int nr = 0;
+    lua_pushlstring(L, buffer, (size_t)(out_read < 0 ? 0 : out_read > buffer_cap ? buffer_cap : out_read)); nr += 1;
+    return nr;
 }
 
 static int l_data_write(lua_State* L)

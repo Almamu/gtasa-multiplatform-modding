@@ -30,7 +30,7 @@ local blips = {}      -- "<kind>:<index>" -> { handle =, always = }
 local since, since_page = REFRESH, PAGE_EVERY
 local page = nil
 local counts = {}     -- kind id -> { total =, collected = }
-local scan = nil      -- the refresh under way: { player =, near =, nearest =, kind = next kind's index }
+local scan = nil      -- the refresh under way: { x =, y = (the player), near =, nearest =, kind = next kind's index }
 
 -- "#RRGGBB" (opaque) or "#RRGGBBAA" -> 0xRRGGBBAA, or nil
 local function parse_colour(s)
@@ -68,31 +68,30 @@ end
 
 -- A scan reads one kind a frame, so a refresh never costs a frame all 320 collectibles.
 
+-- Only a candidate gets a table (in range, or nearer than the kind's nearest so far).
 local function scan_kind(s, k)
-  local player, near, nearest = s.player, s.near, s.nearest
+  local px, py, near, nearest = s.x, s.y, s.near, s.nearest
   local range2 = settings.range * settings.range
-  do
-    local n = g.collectible_count(k.id) or 0
-    local c = { total = n, collected = 0 }
-    counts[k.id] = c
-    for i = 0, n - 1 do
-      local item = g.collectible_get(k.id, i)
-      if item then
-        if item.collected then
-          c.collected = c.collected + 1
-        elseif settings[k.show] then
-          local dx, dy = item.position.x - player.x, item.position.y - player.y
-          local d2 = dx * dx + dy * dy
-          local w = { key = k.key .. ":" .. i, kind = k, position = item.position, d2 = d2 }
-          if d2 <= range2 then
-            near[#near + 1] = w
-          elseif not nearest[k.id] or d2 < nearest[k.id].d2 then
-            nearest[k.id] = w
-          end
+  local n = g.collectible_count(k.id) or 0
+  local collected_count = 0
+  local show = settings[k.show]
+  for i = 0, n - 1 do
+    local x, y, z, collected = g.collectible_get(k.id, i)
+    if x then
+      if collected then
+        collected_count = collected_count + 1
+      elseif show then
+        local dx, dy = x - px, y - py
+        local d2 = dx * dx + dy * dy
+        if d2 <= range2 then
+          near[#near + 1] = { key = k.key .. ":" .. i, kind = k, x = x, y = y, z = z, d2 = d2 }
+        elseif not nearest[k.id] or d2 < nearest[k.id].d2 then
+          nearest[k.id] = { key = k.key .. ":" .. i, kind = k, x = x, y = y, z = z, d2 = d2 }
         end
       end
     end
   end
+  counts[k.id] = { total = n, collected = collected_count }
 end
 
 -- What should have a blip now: { key, kind, position, always } sorted nearest first.
@@ -130,7 +129,7 @@ local function apply(want)
   for _, w in ipairs(want) do
     local b = blips[w.key]
     if not b then
-      local h = g.blip_add(w.position, g.BLIP_MARKER, settings["color_" .. w.kind.key])
+      local h = g.blip_add(w.x, w.y, w.z, g.BLIP_MARKER, settings["color_" .. w.kind.key])
       if h then
         b = { handle = h, always = false }
         blips[w.key] = b
@@ -190,8 +189,8 @@ function on_frame(dt)
   since = since + dt
   since_page = since_page + dt
   if not scan and since >= REFRESH then
-    local player = g.player_position()
-    if player then scan = { player = player, near = {}, nearest = {}, kind = 1 } end
+    local px, py = g.player_position()
+    if px then scan = { x = px, y = py, near = {}, nearest = {}, kind = 1 } end
     since = 0
   end
   if scan then

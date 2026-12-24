@@ -23,27 +23,13 @@ static int gl_error(lua_State* L, int32_t code)
     return 2;
 }
 
-static float gl_field_number(lua_State* L, int idx, const char* key, int alt)
-{
-    float v;
-    lua_getfield(L, idx, key);
-    if (lua_isnil(L, -1)) {
-        lua_pop(L, 1);
-        lua_geti(L, idx, alt);
-    }
-    v = (float)luaL_checknumber(L, -1);
-    lua_pop(L, 1);
-    return v;
-}
-
-/* {x=, y=, z=} or {x, y, z} */
+/* A structure is passed as its fields, not as a table (no allocation per call): a vector is three
+ * numbers x, y, z from argument idx on. */
 static void gl_check_vec3(lua_State* L, int idx, gtasamf_vec3* out)
 {
-    idx = lua_absindex(L, idx);
-    luaL_checktype(L, idx, LUA_TTABLE);
-    out->x = gl_field_number(L, idx, "x", 1);
-    out->y = gl_field_number(L, idx, "y", 2);
-    out->z = gl_field_number(L, idx, "z", 3);
+    out->x = (float)luaL_checknumber(L, idx);
+    out->y = (float)luaL_checknumber(L, idx + 1);
+    out->z = (float)luaL_checknumber(L, idx + 2);
 }
 
 /* an array of {kind=, texture=, text=}; the texts stay alive in the table during the call */
@@ -76,42 +62,38 @@ static uint32_t gl_check_items(lua_State* L, int idx, gtasamf_page_item* items, 
 
 static void* gl_buffer(lua_State* L, size_t n) { return lua_newuserdatauv(L, n ? n : 1, 0); }
 
-static void gl_push_vec3(lua_State* L, const gtasamf_vec3* v)
+/* Results the same way: each structure pushes its fields and returns how many. */
+
+/* x, y, z */
+static int gl_push_vec3(lua_State* L, const gtasamf_vec3* v)
 {
-    lua_createtable(L, 0, 3);
     lua_pushnumber(L, v->x);
-    lua_setfield(L, -2, "x");
     lua_pushnumber(L, v->y);
-    lua_setfield(L, -2, "y");
     lua_pushnumber(L, v->z);
-    lua_setfield(L, -2, "z");
+    return 3;
 }
 
-static void gl_push_zone_info(lua_State* L, const gtasamf_zone_info* z)
+/* centre_x, centre_y, owner, densities (an array: a table indexed by gang + 1) */
+static int gl_push_zone_info(lua_State* L, const gtasamf_zone_info* z)
 {
     int i;
-    lua_createtable(L, 0, 4);
     lua_pushnumber(L, z->centre_x);
-    lua_setfield(L, -2, "centre_x");
     lua_pushnumber(L, z->centre_y);
-    lua_setfield(L, -2, "centre_y");
     lua_pushinteger(L, z->owner);
-    lua_setfield(L, -2, "owner");
-    lua_createtable(L, 10, 0); /* densities, indexed by gang + 1 */
+    lua_createtable(L, 10, 0);
     for (i = 0; i < 10; ++i) {
         lua_pushinteger(L, z->densities[i]);
         lua_rawseti(L, -2, i + 1);
     }
-    lua_setfield(L, -2, "densities");
+    return 4;
 }
 
-static void gl_push_collectible(lua_State* L, const gtasamf_collectible* c)
+/* x, y, z, collected */
+static int gl_push_collectible(lua_State* L, const gtasamf_collectible* c)
 {
-    lua_createtable(L, 0, 2);
     gl_push_vec3(L, &c->position);
-    lua_setfield(L, -2, "position");
     lua_pushboolean(L, c->collected != 0);
-    lua_setfield(L, -2, "collected");
+    return 4;
 }
 
 /* --- cells: debug-menu variables --- */

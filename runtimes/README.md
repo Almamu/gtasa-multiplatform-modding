@@ -19,7 +19,7 @@ tests.
 
 | File | Built with | sha256 |
 |---|---|---|
-| `lua/lua.wasm` | Lua 5.5.1 + `lua/gtasamf_lua*.{c,h}` and `lua/shim/setjmp.h`, clang 21.1.8 + wasi-libc 32 (nixpkgs `c555305170f8bdcc9d420912c04cdf3d6d61d08c`, `pkgsCross.wasi32`), then Binaryen 133's `wasm-opt --asyncify` (research R18) | `dfc9dbff5439437f7e3d47e1799325e12cd60c991f1fe6aa10aedbd7ea6634c8` |
+| `lua/lua.wasm` | Lua 5.5.1 + `lua/gtasamf_lua*.{c,h}` and `lua/shim/setjmp.h`, clang 21.1.8 + wasi-libc 32 (nixpkgs `c555305170f8bdcc9d420912c04cdf3d6d61d08c`, `pkgsCross.wasi32`), then Binaryen 133's `wasm-opt --asyncify` (research R18) | `8d67e3d5a33ec37cb10ec2df3d2c6beaa50699914d050fe4e7e85eabfa3acca8` |
 | `js/javascript.wasm` | quickjs-ng 0.19.0 + `js/gtasamf_js*.{c,h}`, the same toolchain | `eb4f55624f1e170f4cb1bd00d38e71f4307ade266eca07c457bb66132fb9745e` |
 
 Rebuild with `cmake -S runtimes -B build/runtimes -DGTASAMF_WASI_CC=wasm32-unknown-wasip1-clang

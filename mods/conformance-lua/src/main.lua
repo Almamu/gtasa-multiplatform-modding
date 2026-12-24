@@ -42,7 +42,7 @@ function on_loaded(api_minor)
   is(g.E_PHASE, "stat_get.phase", g.stat_get(22))
   is(g.E_PHASE, "zone_count.phase", g.zone_count())
   is(g.E_PHASE, "collectible_count.phase", g.collectible_count(g.COLLECTIBLE_TAG))
-  is(g.E_PHASE, "blip_add.phase", g.blip_add({ x = 0, y = 0, z = 0 }, g.BLIP_MARKER, 0))
+  is(g.E_PHASE, "blip_add.phase", g.blip_add(0, 0, 0, g.BLIP_MARKER, 0))
   is(g.E_PHASE, "notify.phase", g.notify("hi", 0, 2.0))
   is(g.E_PHASE, "help_message.phase", g.help_message("hi"))
 
@@ -186,8 +186,9 @@ function on_game_start(mid_game)
   end
 
   -- player
-  local p = g.player_position()
-  check(p and near(p.x, KS.pos[1]) and near(p.y, KS.pos[2]) and near(p.z, KS.pos[3]), "player_position")
+  -- structures are their fields: x, y, z (no table)
+  local px, py, pz = g.player_position()
+  check(near(px, KS.pos[1]) and near(py, KS.pos[2]) and near(pz, KS.pos[3]), "player_position")
   check(near(g.player_health(), KS.health), "player_health")
   check(near(g.player_armour(), KS.armour), "player_armour")
   check(g.player_money() == KS.money, "player_money")
@@ -203,29 +204,29 @@ function on_game_start(mid_game)
 
   -- zones
   check(g.zone_count() == KS.zones, "zone_count")
-  local z = g.zone_get(0)
-  check(z and near(z.centre_x, KS.zone0[1]) and near(z.centre_y, KS.zone0[2]) and z.owner == KS.zone0[3]
-    and z.densities[g.GANG_GROVE + 1] == KS.zone0[4], "zone_get")
+  local zx, zy, owner, densities = g.zone_get(0)
+  check(near(zx, KS.zone0[1]) and near(zy, KS.zone0[2]) and owner == KS.zone0[3]
+    and densities[g.GANG_GROVE + 1] == KS.zone0[4], "zone_get")
   is(g.E_NOT_FOUND, "zone_get.missing", g.zone_get(KS.zones))
   is(g.OK, "gangs_set_fightable.game", g.gangs_set_fightable(g.GANG_AZTECAS, 1))
 
   -- collectibles
   check(g.collectible_count(g.COLLECTIBLE_TAG) == KS.tags, "collectible_count")
-  local c = g.collectible_get(g.COLLECTIBLE_TAG, 0)
-  check(c and c.collected == true and near(c.position.x, KS.tag0_x), "collectible_get")
+  local cx, _, _, collected = g.collectible_get(g.COLLECTIBLE_TAG, 0)
+  check(collected == true and near(cx, KS.tag0_x), "collectible_get")
   is(g.E_NOT_FOUND, "collectible_get.missing", g.collectible_get(g.COLLECTIBLE_TAG, KS.tags))
   is(g.E_ARG, "collectible_count.bad_kind", g.collectible_count(17))
 
   -- blips
-  local b = g.blip_add({ x = 1, y = 2, z = 3 }, g.BLIP_MARKER, 0xff0000ff)
+  local b = g.blip_add(1, 2, 3, g.BLIP_MARKER, 0xff0000ff)
   check(b ~= nil, "blip_add")
-  is(g.OK, "blip_move", g.blip_move(b, { 4, 5, 6 }))
+  is(g.OK, "blip_move", g.blip_move(b, 4, 5, 6))
   is(g.OK, "blip_set_always_visible", g.blip_set_always_visible(b, 1))
   is(g.OK, "blip_remove", g.blip_remove(b))
   is(g.E_HANDLE, "blip_remove.twice", g.blip_remove(b))
-  is(g.E_HANDLE, "blip_move.bad_handle", g.blip_move(12345, { 1, 2, 3 }))
-  is(g.E_ARG, "blip_add.bad_icon", g.blip_add({ 1, 2, 3 }, 99, 0))
-  check(g.blip_add({ 1, 2, 3 }, g.BLIP_TAG, 0) ~= nil, "blip_add.kept")
+  is(g.E_HANDLE, "blip_move.bad_handle", g.blip_move(12345, 1, 2, 3))
+  is(g.E_ARG, "blip_add.bad_icon", g.blip_add(1, 2, 3, 99, 0))
+  check(g.blip_add(1, 2, 3, g.BLIP_TAG, 0) ~= nil, "blip_add.kept")
 
   -- notifications
   is(g.OK, "notify", g.notify("Conformance running", texture, 3.0))
