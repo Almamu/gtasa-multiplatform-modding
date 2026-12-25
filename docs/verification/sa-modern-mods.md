@@ -44,3 +44,17 @@ menu), a scratch `GTASA_USER_DIR` with the three ports and the five conformance 
 - **Found**: a run with `GTASA_PORT_TRACE` set crashes at start on macOS: `RQBackend.cpp`'s static
   `SelectTheOne` logs before the port log's fmtlog state exists (sa_modern#5931). Not gtasamf's;
   the runs here don't set the variable.
+
+### 2026-12-25, the debug menu (US5) on macOS arm64
+
+gtasamf at `6524f7e`, the same sa_modern build. The pause menu, gtasamf's window (F10), Debug
+ticked in its window list, through the test pad's mouse. The pad's coordinates map 1:1 inside the
+menu's 4:3 box (gtasamf keeps its cursor there).
+
+- The Debug window lists each running mod with debug entries under its name. The five conformance
+  mods each show their int (5, 0..10), float (0.5), toggle, text ("hello") and "press me".
+- Clicking Conformance (C)'s int slider at its right end sets 10, the toggle ticks, and "press me"
+  reaches the mod: `MOD_LOG: id=conformance-c PASS on_debug_action checks=1`. Every conformance
+  mod still ends `fail=0`.
+- Retail: the same window, but the run driver's mouse clicks never reach the game (DirectInput), so
+  clicking it on retail is a manual check.

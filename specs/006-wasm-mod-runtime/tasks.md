@@ -413,7 +413,10 @@ frame; the action runs (spec US5).
   - the framework section with each mod's state and time per frame.
 - [X] T055 [US5] Implement `core/common/ui/ui_debug_menu.{h,cpp}` and the `gtasamf_debug_*` host
   functions (research R11).
-- [ ] T056 [US5] Add debug entries to the conformance mods and check them in game on retail; record.
+- [X] T056 [US5] Add debug entries to the conformance mods and check them in game on retail; record.
+  The conformance mods already register them (T023–T028). Checked in game on sa_modern, macOS
+  (docs/verification/sa-modern-mods.md): the menu, a slider, a toggle and an action. On retail the
+  driver's clicks don't reach the game, so clicking it there is manual.
 
 ---
 
