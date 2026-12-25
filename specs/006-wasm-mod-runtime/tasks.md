@@ -251,6 +251,9 @@ it loads with `started_mid_game=1`; after a restart the state is kept (quickstar
   Update 005's tests that used the mockup (`tests/host/test_ui.cpp`).
 - [ ] T035 [US2] Run quickstart W4 (retail) and M3 (sa_modern); record, with SC-004's timing (copy one mod folder, start, toggle it in the Mods window: under 10 seconds
   for the toggle).
+  In part (2026-12-25): M3 on sa_modern macOS arm64 through the test pad's mouse (off and on in play,
+  kept after a restart; the toggle takes effect within a frame or a refresh). Still to do: W4 on
+  retail (the run driver's clicks don't reach the game: manual) and SC-004's hand-timed run.
 
 ---
 

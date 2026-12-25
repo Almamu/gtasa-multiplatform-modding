@@ -14,6 +14,7 @@ session log is `<user dir>/gtasamf/logs/session.log`; the mods folder is `<user 
 |------|---------|-----------|--------|----------|------------|----|----|----|---------|
 | 2026-12-24 | `9bc7377` | `gtasamf-mods` (sa_modern#5885) | linux-x86_64 | GL ES 2 (llvmpipe) | ✅ | ◐ | — | — | Xvfb |
 | 2026-12-25 | `938c514` (+ the game table's colour fix) | `main` `d07056d92` + sa_modern#5930 | macos-arm64 | Metal | ✅ | ◐ | ✅ | ✅ | the user's Mac (Apple Silicon, macOS 27.2.1), native |
+| 2026-12-25 | `6524f7e` | the same | macos-arm64 | Metal | ✅ (W3 too) | | | | the same; W4/M3 ✅ (toggle in play, kept after a restart) |
 
 ◐: the gang-war policy's hooks run (the policy, the game's rules and the policy again on Linux;
 the game's calls on macOS), but a war fought with a new gang needs play the scripted pad doesn't
@@ -58,3 +59,22 @@ menu's 4:3 box (gtasamf keeps its cursor there).
   mod still ends `fail=0`.
 - Retail: the same window, but the run driver's mouse clicks never reach the game (DirectInput), so
   clicking it on retail is a manual check.
+
+### 2026-12-25, W3 and W4 (M1, M3) on macOS arm64
+
+The same build (gtasamf `6524f7e`), through the test pad.
+
+- **W3** (fault containment), run `w3mac`: the ten `fault-*` mods of `tests/host/mods` and
+  `test-lifecycle`. `MOD_REJECTED` with its reason for `fault-bad-import` (an import the interface
+  doesn't define), `fault-not-a-module` and `fault-wrong-major` (targets 2.0). One `MOD_FAULT … action=disabled`
+  each for `fault-trap` (unreachable), `fault-bad-pointer` (an argument outside its memory),
+  `fault-js-throw`, `fault-lua-error` (Lua's message and traceback) and `fault-loop` ("instruction
+  limit reached (5000000)"). `fault-bad-handle` gets error codes and `fault-memory-hog` stops at its
+  16 MiB limit; neither is a fault, as the host tests have them. `test-lifecycle` ran all 2661
+  frames, `faults=0`; `SHUTDOWN: state=ready`.
+- **W4 / M3** (turning a mod off and on in play), run `w4mac`: from the pause menu, gtasamf's Mods
+  window, Collectibles on Radar's toggle clicked: `MOD_UNLOADED`, `MOD_DISABLED … by=player`, and
+  back in play its blips are gone from the radar. Clicked again: `MOD_ENABLED … by=player`,
+  `MOD_LOADED` (mid-game), and its blips are back within the first refresh, in their colours.
+  Run `w4mac2`: left off and quit, `mods.ini` has `collectibles-on-radar = disabled`, and the next
+  start finds it (`MOD_FOUND`) without loading it.
