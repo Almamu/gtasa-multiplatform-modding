@@ -131,3 +131,13 @@ The same core and driver. Mods folder for W8: the three ports, the five conforma
   the intro cutscene; t7 shows it in the pause menu's Options page. The ten pause/resume cycles
   with a screenshot each weren't repeated: in t15 the intro cutscene wasn't skipped, and the
   driver's brightness check kept pressing Esc during it.
+
+### W9 (no symbols file), 2026-12-25
+
+Run t16: the test game's `gta_sa.symbols.txt` renamed for one run (restored after it), the ten
+mods of W8. `SYMBOLS: state=unavailable reason=missing`, every `HOOK … state=refused
+reason=symbols-unavailable`, `UI: state=unavailable`. Then `MODS: state=available … found=10`,
+`MOD_CAPABILITY`: all seven unavailable, ten `MOD_LOADED`, every conformance mod `DONE … fail=0` in
+its non-strict mode (the unavailable capabilities answered `GTASAMF_E_UNAVAILABLE`), no
+`MOD_FAULT`, `SHUTDOWN: state=ready`. Without the per-frame hook no frame events go out, as
+designed (spec 004).
