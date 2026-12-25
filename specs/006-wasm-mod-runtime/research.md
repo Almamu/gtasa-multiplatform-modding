@@ -495,3 +495,11 @@ What remains is allocation: a table costs about 4 µs interpreted, and the bindi
 structure as a table (`collectible_get` makes two). Lua's generational collector doesn't help, so
 the cost is the allocation itself. **Decided (the user, before v1 ships)**: the Lua binding passes structures as their fields
 (multiple values, R15), so only arrays allocate (`zone_get`'s densities).
+
+**Building it (found checking CI, 2026-12-25)**: keep binaryen off the PATH and pass `wasm-opt` by
+its full path (`GTASAMF_WASM_OPT`). clang's WebAssembly driver runs any `wasm-opt` on the PATH
+after linking at `-O2` (it adds `--keep-section=target_features` to the link, then optimizes the
+output), which strips the name section, so Asyncify's removelist can't find `gtasamf_lua_try`
+(it warns, and Lua's errors would stop working), and both modules' bytes change.
+`runtimes/CMakeLists.txt` refuses to configure with a `wasm-opt` on the PATH, and CI builds binaryen
+by path. With that, the pinned toolchain gives the committed bytes.

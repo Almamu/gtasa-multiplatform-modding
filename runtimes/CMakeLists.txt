@@ -4,7 +4,9 @@
 # committed with their provenance in README.md, so building the core never needs this toolchain;
 # CI rebuilds them and compares the sha256 (task T027).
 #   cmake -S runtimes -B build/runtimes -DGTASAMF_WASI_CC=wasm32-unknown-wasip1-clang \
-#         [-DGTASAMF_WASM_OPT=<binaryen's wasm-opt>]
+#         -DGTASAMF_WASM_OPT=<binaryen's wasm-opt, by its full path>
+# Keep binaryen OFF the PATH: clang's WebAssembly driver runs any wasm-opt it finds on the PATH after
+# linking at -O2, which strips the name section Asyncify's removelist needs and changes the bytes.
 #   cmake --build build/runtimes
 cmake_minimum_required(VERSION 3.20)
 project(gtasamf_runtimes NONE)
@@ -16,10 +18,13 @@ if(NOT GTASAMF_WASI_CC)
   message(FATAL_ERROR "set GTASAMF_WASI_CC to a WASI clang (wasi-sdk's bin/clang --target=wasm32-wasip1 works too)")
 endif()
 if(NOT GTASAMF_WASM_OPT)
-  find_program(GTASAMF_WASM_OPT NAMES wasm-opt)
+  message(FATAL_ERROR "set GTASAMF_WASM_OPT to Binaryen's wasm-opt, by its full path (the Lua runtime needs its Asyncify pass)")
 endif()
-if(NOT GTASAMF_WASM_OPT)
-  message(FATAL_ERROR "set GTASAMF_WASM_OPT to Binaryen's wasm-opt (the Lua runtime needs its Asyncify pass)")
+# clang runs a wasm-opt it finds on the PATH after linking (-O2): that would strip the names the
+# Asyncify removelist needs and change the committed bytes
+find_program(_gtasamf_path_wasm_opt NAMES wasm-opt NO_CACHE)
+if(_gtasamf_path_wasm_opt)
+  message(FATAL_ERROR "wasm-opt is on the PATH (${_gtasamf_path_wasm_opt}): take binaryen off it and pass GTASAMF_WASM_OPT instead")
 endif()
 get_filename_component(_root "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
 
