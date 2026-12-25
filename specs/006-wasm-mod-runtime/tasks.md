@@ -391,6 +391,10 @@ Collectibles on Radar (Lua) and Achievements.SA (JavaScript) behave like the ori
   research R17 (the interpreter's block cache, and spreading script mods' per-frame work).
 - [ ] T053 [US4] Run quickstart W5–W7 and W9 on retail and M2 on sa_modern (Linux x86-64, Windows
   x64); record, with the conformance results per capability.
+  In part (2026-12-25, docs/verification/pc-mods.md and sa-modern-mods.md): retail W1/W2 again,
+  W5 and W6 in part; sa_modern on macOS arm64 M1, W6 and W7. Still to do: by hand, a war fought
+  with a new gang, collecting an item, W7 on retail (the driver's typed cheats don't register),
+  and W9; M2 on Linux x86-64 and Windows x64.
 
 ---
 
