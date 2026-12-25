@@ -12,6 +12,7 @@ namespace gtasamf::ui {
 namespace {
 
 ModsWindowDraw g_mods_window = nullptr;
+ModsWindowDraw g_debug_window = nullptr;
 OverlayDraw g_overlay = nullptr;
 
 // The Mods window: the mods session's, or a note that there are no mods in this session.
@@ -24,9 +25,20 @@ void draw_mods_window(const UiInfo& info, const std::string& label, UiRect area)
     ImGui::End();
 }
 
+// The debug menu: the mods session's, or the same note.
+void draw_debug_window(const UiInfo& info, const std::string& label, UiRect area)
+{
+    if (g_debug_window) return g_debug_window(info, label, area);
+    ImGui::SetNextWindowPos(ImVec2(area.x + 340, area.y + 60), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(620, 120), ImGuiCond_FirstUseEver);
+    if (ImGui::Begin(kDebugWindowTitle)) ImGui::TextWrapped("Mods are unavailable in this session.");
+    ImGui::End();
+}
+
 } // namespace
 
 void set_mods_window(ModsWindowDraw draw) { g_mods_window = draw; }
+void set_debug_window(ModsWindowDraw draw) { g_debug_window = draw; }
 void set_overlay(OverlayDraw draw) { g_overlay = draw; }
 
 std::string notice_label(const UiInfo& info)
@@ -123,6 +135,7 @@ bool Ui::init(const UiRwApi& rw, const PadLayout& pads, const UiInfo& info, Log 
     if (previous) ImGui::SetCurrentContext(previous);
 
     register_panel("core/mods", kModsWindowTitle, [this] { draw_mods_window(info_, label_, menu_area()); });
+    register_panel("core/debug", kDebugWindowTitle, [this] { draw_debug_window(info_, label_, menu_area()); }, false);
 
     available_ = true;
     last_us_ = clock_ ? clock_() : 0;
@@ -413,13 +426,14 @@ void Ui::after_hud_draw(int screen_w, int screen_h)
     end_frame(t0);
 }
 
-int Ui::register_panel(const std::string& owner, const std::string& title, Draw draw)
+int Ui::register_panel(const std::string& owner, const std::string& title, Draw draw, bool shown)
 {
     Panel p;
     p.id = next_panel_++;
     p.owner = owner;
     p.title = title;
     p.draw = std::move(draw);
+    p.shown = shown;
     panels_.push_back(std::move(p));
     return panels_.back().id;
 }

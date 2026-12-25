@@ -761,6 +761,7 @@ std::int32_t add_debug(ModContext* c, const char* fn, std::uint32_t name, std::u
     if (e.kind != DebugKind::Action && !mem(c, fn, e.offset, var_len)) return kEArg;
     if (n->empty() || n->size() > kMaxDebugName) return kEArg;
     e.name = std::move(*n);
+    if (e.kind != DebugKind::Action) e.capacity = var_len; // what the debug menu may read and write
     return M(c).debug_entries().create(c->owner, std::move(e)) ? kOk : kELimit;
 }
 } // namespace

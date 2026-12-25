@@ -132,6 +132,11 @@ public:
     bool set_enabled(std::string_view id, bool on, std::string* why = nullptr);
     // A debug-menu action of a mod (the UI).
     void debug_action(OwnerId owner, std::int32_t id);
+    // The debug menu (T055): an entry's value, as the bytes it has in its mod's memory, read or
+    // written between frames. False when the entry isn't a live one of `owner`, the mod isn't running,
+    // or `size` is more than the entry holds.
+    bool debug_read(OwnerId owner, Handle entry, void* out, std::uint32_t size);
+    bool debug_write(OwnerId owner, Handle entry, const void* in, std::uint32_t size);
 
     bool started() const { return runtime_ != nullptr; }
     const std::vector<std::unique_ptr<ModRecord>>& mods() const { return mods_; }

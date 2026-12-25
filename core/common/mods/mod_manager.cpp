@@ -1,6 +1,7 @@
 #include "common/mods/mod_manager.h"
 
 #include <algorithm>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -432,6 +433,36 @@ void ModManager::debug_action(OwnerId owner, std::int32_t id)
     ModRecord* m = record(owner);
     if (!m || m->state != ModState::Running) return;
     call(*m, Event::DebugAction, {Value::from_i32(id)}, game_running_ ? PhaseGame : PhaseMenu);
+}
+
+namespace {
+
+// Where a debug entry's value lives in its mod's memory, or nullptr
+std::uint8_t* debug_bytes(ModManager& m, OwnerId owner, Handle entry, std::uint32_t size)
+{
+    const DebugEntry* e = m.debug_entries().get(owner, entry);
+    ModRecord* r = m.record(owner);
+    if (!e || e->kind == DebugKind::Action || !r || r->state != ModState::Running || !r->instance) return nullptr;
+    if (size > e->capacity) return nullptr;
+    return r->instance->native(e->offset, size);
+}
+
+} // namespace
+
+bool ModManager::debug_read(OwnerId owner, Handle entry, void* out, std::uint32_t size)
+{
+    const std::uint8_t* p = debug_bytes(*this, owner, entry, size);
+    if (!p) return false;
+    std::memcpy(out, p, size);
+    return true;
+}
+
+bool ModManager::debug_write(OwnerId owner, Handle entry, const void* in, std::uint32_t size)
+{
+    std::uint8_t* p = debug_bytes(*this, owner, entry, size);
+    if (!p) return false;
+    std::memcpy(p, in, size);
+    return true;
 }
 
 void ModManager::stop()

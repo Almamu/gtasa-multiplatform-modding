@@ -28,6 +28,7 @@ add_executable(gtasamf_host_tests
   test_mods_lifecycle.cpp
   test_mods_conformance.cpp
   test_mods_ports.cpp
+  test_mods_debug.cpp
   test_mods_devmode.cpp
   test_mods_toggle.cpp
   test_mods_faults.cpp

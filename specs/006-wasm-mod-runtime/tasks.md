@@ -405,13 +405,13 @@ Collectibles on Radar (Lua) and Achievements.SA (JavaScript) behave like the ori
 **Independent Test**: a mod's int, toggle and action appear under its name; changes reach it next
 frame; the action runs (spec US5).
 
-- [ ] T054 [P] [US5] Write `tests/host/test_mods_debug.cpp`:
+- [X] T054 [P] [US5] Write `tests/host/test_mods_debug.cpp`:
   - registering int, float, bool, text and action entries (≤ 128 per mod, offsets checked);
   - values written to the mod's memory between frames;
   - `on_debug_action(id)`;
   - entries removed at unload;
   - the framework section with each mod's state and time per frame.
-- [ ] T055 [US5] Implement `core/common/ui/ui_debug_menu.{h,cpp}` and the `gtasamf_debug_*` host
+- [X] T055 [US5] Implement `core/common/ui/ui_debug_menu.{h,cpp}` and the `gtasamf_debug_*` host
   functions (research R11).
 - [ ] T056 [US5] Add debug entries to the conformance mods and check them in game on retail; record.
 

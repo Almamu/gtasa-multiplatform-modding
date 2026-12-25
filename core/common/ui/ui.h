@@ -91,7 +91,7 @@ public:
 
     // research R7: other parts of the framework (and later mods) add windows. draw() calls ImGui
     // itself (Begin/End). A panel that throws or faults is disabled and logged once.
-    int register_panel(const std::string& owner, const std::string& title, Draw draw);
+    int register_panel(const std::string& owner, const std::string& title, Draw draw, bool shown = true);
     void unregister_panel(int id);
     // The game's own cursor (screen pixels) for the next after_update_pads; without it the UI follows
     // the mouse's movement from the centre. Either way, while open the UI draws its cursor there, on top
@@ -157,6 +157,10 @@ private:
 inline constexpr const char* kModsWindowTitle = "Mods";
 using ModsWindowDraw = void (*)(const UiInfo& info, const std::string& label, UiRect area);
 void set_mods_window(ModsWindowDraw draw);
+// 006: the debug menu (core/common/ui/ui_debug_menu.cpp, US5): a panel of its own (owner core/debug),
+// hidden until ticked in the window list, set by the mods session the same way.
+inline constexpr const char* kDebugWindowTitle = "Debug";
+void set_debug_window(ModsWindowDraw draw);
 
 // 006: drawn on top of everything, in menus (in_menu) and in play (Ui::after_hud_draw): the mods'
 // notifications. Set by the mods session; nullptr draws nothing.
