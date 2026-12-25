@@ -59,6 +59,7 @@ using FindPlayerPedFn = void*(__cdecl*)(int);
 using GetStatFn = float(__cdecl*)(std::uint16_t);
 using SetCoordBlipFn = int(__cdecl*)(int, CVectorPod, std::uint32_t, int, char*);
 using SetBlipSpriteFn = void(__cdecl*)(int, int);
+using ChangeBlipColourFn = void(__cdecl*)(int, std::uint32_t);
 using ClearBlipFn = void(__cdecl*)(int);
 using SetHelpFn = void(__cdecl*)(const char*, bool, bool, bool);
 
@@ -113,6 +114,7 @@ void PcGameBackend::init(const SymbolTable& t)
     set_coord_blip_ = addr(t, "?SetCoordBlip@CRadar@@SAHW4eBlipType@@VCVector@@IW4eBlipDisplay@@PAD@Z");
     set_short_range_blip_ = addr(t, "?SetShortRangeCoordBlip@CRadar@@SAHW4eBlipType@@VCVector@@IW4eBlipDisplay@@PAD@Z");
     set_blip_sprite_ = addr(t, "?SetBlipSprite@CRadar@@SAXHH@Z");
+    change_blip_colour_ = addr(t, "?ChangeBlipColour@CRadar@@SAXHI@Z");
     clear_blip_ = addr(t, "?ClearBlip@CRadar@@SAXH@Z");
     set_help_ = addr(t, "?SetHelpMessage@CHud@@SAXPBD_N11@Z");
     // the gang-war functions' table (T045): off as a whole when a name is missing
@@ -128,7 +130,7 @@ bool PcGameBackend::available(mods::Capability c) const
     case Capability::Stats: return get_stat_ != 0;
     case Capability::Gangs: return nav_zones_ && nav_zone_count_ && zone_infos_ && gang_wars_.available();
     case Capability::Collectibles: return tags_ && num_tags_ && pickups_ && mi_camera_ && mi_horseshoe_ && mi_oyster_;
-    case Capability::Blips: return set_coord_blip_ && set_short_range_blip_ && set_blip_sprite_ && clear_blip_;
+    case Capability::Blips: return set_coord_blip_ && set_short_range_blip_ && set_blip_sprite_ && clear_blip_ && change_blip_colour_;
     case Capability::Notify: return set_help_ != 0;
     }
     return false;
@@ -266,6 +268,9 @@ bool PcGameBackend::create(Blip& b)
     b.game = fn(kBlipTypeCoords, CVectorPod{b.at.x, b.at.y, b.at.z}, icon_colour(b.icon, b.rgba), kBlipDisplayBlipOnly,
                 nullptr);
     if (b.game < 0) return false;
+    // SetCoordBlip ignores its colour (every new one is BLIP_COLOUR_DESTINATION, light yellow);
+    // scripts recolour it, and so does gtasamf
+    reinterpret_cast<ChangeBlipColourFn>(change_blip_colour_)(b.game, icon_colour(b.icon, b.rgba));
     if (b.icon == 1) reinterpret_cast<SetBlipSpriteFn>(set_blip_sprite_)(b.game, kSpriteSpray); // tag
     return true;
 }

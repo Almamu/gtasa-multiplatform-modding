@@ -62,6 +62,7 @@ private:
     std::uintptr_t nav_zones_ = 0, nav_zone_count_ = 0, zone_infos_ = 0;
     std::uintptr_t tags_ = 0, num_tags_ = 0, pickups_ = 0, mi_camera_ = 0, mi_horseshoe_ = 0, mi_oyster_ = 0;
     std::uintptr_t set_coord_blip_ = 0, set_short_range_blip_ = 0, set_blip_sprite_ = 0, clear_blip_ = 0;
+    std::uintptr_t change_blip_colour_ = 0;
     std::uintptr_t set_help_ = 0;
     std::string missing_;
     std::map<std::int32_t, Blip> blips_;
