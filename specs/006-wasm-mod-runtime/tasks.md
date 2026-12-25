@@ -444,8 +444,11 @@ frame; the action runs (spec US5).
   the lifecycle hooks); record in `docs/verification/pc-mods.md`.
   H1 in ten runs; P1 by UI_STATS in eleven and screenshots of the start-up menu and in play (the
   ten scripted pauses weren't repeated: the driver can't pause through the intro cutscene).
-- [ ] T063 Build and test every preset (`host` with ASan/UBSan, `embed-linux-x86_64`, MSVC x86/x64)
+- [X] T063 Build and test every preset (`host` with ASan/UBSan, `embed-linux-x86_64`, MSVC x86/x64)
   and CI (including the runtime rebuild check and `host_interface_drift`).
+  Done 2026-12-25: host (also ASan+UBSan, i686, switch dispatch), embed-linux-x86_64, MSVC x86/x64
+  locally; CI on #13 all green (Linux x86_64/i386/aarch64, macOS arm64/x86_64, Windows x86/x64, the
+  VS.NET 2002 loader, the runtimes rebuild to the committed bytes, host_interface_drift).
 
 ---
 
