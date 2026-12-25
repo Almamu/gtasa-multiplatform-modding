@@ -7,6 +7,11 @@
 #   docs/api/host-interface-v1.md            the reference
 # The committed copies must equal a fresh run (CTest host_interface_drift).
 
+# Script mode with no policy version runs CMake 3.x's old behaviours, among them CMP0054: a quoted
+# "L" or "M" in if() would be read as the variables L and M, and the phase masks came out wrong on
+# CMake 3.28 (CI's Ubuntu 24.04 jobs) while CMake 4 had them right.
+cmake_policy(VERSION 3.20)
+
 if(NOT DEF OR NOT OUT)
   message(FATAL_ERROR "usage: cmake -DDEF=<json> -DOUT=<dir> -P GenerateHostInterface.cmake")
 endif()
