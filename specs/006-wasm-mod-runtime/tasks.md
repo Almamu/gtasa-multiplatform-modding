@@ -218,8 +218,10 @@ on sa_modern the session log shows them loaded and running (quickstart W1, W2, M
 - [X] T030 [US1] Extend the embed harness (`tests/embed/harness.cpp`): a `mods` case with a mods
   folder holding `test-lifecycle` and the conformance mods, driving the new frame calls; expected
   `MOD_*` lines. The new calls are those of contracts/embed-game.md "Lifecycle".
-- [ ] T031 [US1] Run quickstart W1, W2 (retail laptop) and M1 (Linux Xvfb, Windows laptop) with the
+- [X] T031 [US1] Run quickstart W1, W2 (retail laptop) and M1 (Linux Xvfb, Windows laptop) with the
   same mod folders. Record in `docs/verification/pc-mods.md` and `docs/verification/sa-modern-mods.md`.
+  Done 2026-12-25: W1/W2 on retail; M1 on Linux x86-64 (Xvfb), Windows x64 and x86 (the laptop),
+  and macOS arm64.
 
 **Checkpoint**: mods in all five languages load and run on retail and sa_modern.
 
@@ -399,7 +401,7 @@ Collectibles on Radar (Lua) and Achievements.SA (JavaScript) behave like the ori
   In part (2026-12-25, docs/verification/pc-mods.md and sa-modern-mods.md): retail W1/W2 again,
   W5 and W6 in part; sa_modern on macOS arm64 M1, W6 and W7. Still to do: by hand, a war fought
   with a new gang, collecting an item, W7 on retail (the driver's typed cheats don't register),
-  M2 on Linux x86-64 and Windows x64. W9 done on retail (pc-mods.md).
+  W9 done on retail (pc-mods.md); M2 done on Linux x86-64, Windows x64 and x86 (W6, W7).
 
 ---
 

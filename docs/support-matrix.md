@@ -41,10 +41,10 @@ Verification: [verification/pc-bootstrap.md](verification/pc-bootstrap.md),
 
 | Target | bootstrap | UI | mods | How it was verified |
 |--------|-----------|----|------|---------------------|
-| windows-x86 | supported (verified 2026-12-14, under wine) | supported (verified 2026-12-24, M1–M2 on Windows 11 natively: D3D9, OpenGL, Vulkan) | built, not verified in game | E1, E2, E5–E7 in game; E3/E4 by the embed harness (MSVC CI, wine) |
-| windows-x64 | supported (verified 2026-12-14, under wine) | supported (verified 2026-12-24, M1–M2 on Windows 11 natively: D3D9, OpenGL, Vulkan) | built, not verified in game | E1, E2, E6, E7 in game (E5 can't arise: no 64-bit ASI); E3/E4 by the embed harness |
+| windows-x86 | supported (verified 2026-12-14, under wine) | supported (verified 2026-12-24, M1–M2 on Windows 11 natively: D3D9, OpenGL, Vulkan) | partial (M1, W6, W7 verified 2026-12-25 on Windows 11 natively, D3D9) | E1, E2, E5–E7 in game; E3/E4 by the embed harness (MSVC CI, wine) |
+| windows-x64 | supported (verified 2026-12-14, under wine) | supported (verified 2026-12-24, M1–M2 on Windows 11 natively: D3D9, OpenGL, Vulkan) | partial (M1, W6, W7 verified 2026-12-25 on Windows 11 natively, D3D9) | E1, E2, E6, E7 in game (E5 can't arise: no 64-bit ASI); E3/E4 by the embed harness |
 | linux-i386 | supported (verified 2026-12-14) | supported (verified 2026-12-24, M1–M2 on Xvfb: GL ES 2) | built, not verified in game | E1–E4, E6, E7 in game (Xvfb), embed harness in CI |
-| linux-x86_64 | supported (verified 2026-12-14) | supported (verified 2026-12-24, M1–M2 on Xvfb: GL ES 2, Vulkan) | partial (M1 verified 2026-12-24 on Xvfb) | E1–E4, E6, E7 in game (Xvfb), embed harness in CI |
+| linux-x86_64 | supported (verified 2026-12-14) | supported (verified 2026-12-24, M1–M2 on Xvfb: GL ES 2, Vulkan) | partial (M1, W6, W7 verified 2026-12-24/25 on Xvfb) | E1–E4, E6, E7 in game (Xvfb), embed harness in CI |
 | linux-aarch64 | built, not verified | built, not verified | built, not verified | embed harness in CI (ubuntu-24.04-arm) |
 | macos-arm64 | built, not verified | built, not verified | partial (M1, W6, W7 and the debug menu verified 2026-12-25 on a Mac natively, Metal) | embed harness in CI (macos-15) |
 | macos-x86_64 | built, not verified | built, not verified | built, not verified | embed harness in CI (macos-15-intel) |

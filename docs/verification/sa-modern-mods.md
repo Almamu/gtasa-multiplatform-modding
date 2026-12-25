@@ -16,6 +16,8 @@ session log is `<user dir>/gtasamf/logs/session.log`; the mods folder is `<user 
 | 2026-12-25 | `938c514` (+ the game table's colour fix) | `main` `d07056d92` + sa_modern#5930 | macos-arm64 | Metal | ✅ | ◐ | ✅ | ✅ | the user's Mac (Apple Silicon, macOS 27.2.1), native |
 | 2026-12-25 | `6524f7e` | the same | macos-arm64 | Metal | ✅ (W3 too) | | | | the same; W4/M3 ✅ (toggle in play, kept after a restart) |
 | 2026-12-25 | `9abad1f` | `main` + #5930 | linux-x86_64 | GL ES 2 (llvmpipe) | ✅ | | ✅ | ✅ | Xvfb |
+| 2026-12-25 | `938c514` | `main` `b1efff259` (its CI exe) | windows-x64 | Direct3D 9 | ✅ | | ✅ | ✅ | Windows 11 laptop (GTX 1050), native |
+| 2026-12-25 | `938c514` | the same | windows-x86 | Direct3D 9 | ✅ | | ✅ | ✅ | the same |
 
 ◐: the gang-war policy's hooks run (the policy, the game's rules and the policy again on Linux;
 the game's calls on macOS), but a war fought with a new gang needs play the scripted pad doesn't
@@ -94,3 +96,22 @@ scratch user and HOME/XDG folders, `GTASA_PORT_PLAY=1`, keys through the port's 
   unlocks nothing: the progress was kept.
 - **W6**: the collectible blips around Grove Street, in their colours.
 - Frame time: Achievements 153 µs, Collectibles on Radar 159 µs, ExGangWars 2 µs.
+
+### 2026-12-25, M1 and M2 on Windows x64 and x86
+
+sa_modern's main (`b1efff259`, gtasamf `938c514`: the same host interface as `9abad1f`), the
+exes from its CI (`verify` run 51718585665), in copies of the laptop's sa_modern test game with the
+eight mods of `tests/host/mods` in `<game dir>\mods` (sa_modern's user folder on Windows is the
+game folder). Direct3D 9, `ALSOFT_DRIVERS=null`. The run driver (`sym3\run-smm.ps1`, the 005 one
+with letter keys, `type:` and a WM_CLOSE step): Enter on the device dialog (Windows has no
+`GTASA_PORT_SELECT`/`GTASA_PORT_PLAY`), Down, Enter, Down, Enter for a new game, Space through the
+intro, then WHOATEALLTHEPIES typed as key events.
+
+- **M1** (both): the eight mods `MOD_LOADED`; every conformance mod `DONE … fail=0`; gtasamf's
+  notice on the start-up menu; closing the window ends with `SHUTDOWN: state=ready`.
+- **W7** (both): `unlocked ACH06 I'll Have Two Number 9s` and the notification with the mod's icon;
+  the progress is in `gtasamf\mod-data\achievements\data.bin`. Unlike retail, sa_modern reads the
+  keyboard through SDL, so the injected keys register as a cheat.
+- **W6** (both): the collectible blips around Grove Street in their colours.
+- Frame time over about 6500 frames: Achievements 186/171 µs (x64/x86), Collectibles on Radar
+  168/142 µs, the rest 1–21 µs.
