@@ -424,13 +424,13 @@ frame; the action runs (spec US5).
 
 - [X] T057 [P] Extend `cmake/CheckVariantSources.cmake`: `pc_game_backend` never in `gtasamf_embed`;
   `fake_game_backend` in neither shipped core.
-- [ ] T058 [P] Add the 006 delta pointer to `specs/001-pc-bootstrap/contracts/log-format.md`; README:
+- [X] T058 [P] Add the 006 delta pointer to `specs/001-pc-bootstrap/contracts/log-format.md`; README:
   installing mods in `<game>\mods\`, the languages, developer mode, `third_party/wamr`,
   `third_party/stb`, `runtimes/`.
-- [ ] T059 [P] Write `docs/modding/getting-started.md`: building a compiled mod (C, C++, Rust) and a
+- [X] T059 [P] Write `docs/modding/getting-started.md`: building a compiled mod (C, C++, Rust) and a
   script mod (`gtasamf-pack`), developer mode, the mod folder, limits, and a link to the generated
   reference.
-- [ ] T060 [P] Add a "mods" column to `docs/support-matrix.md` (retail and each sa_modern target;
+- [X] T060 [P] Add a "mods" column to `docs/support-matrix.md` (retail and each sa_modern target;
   macOS and aarch64 "built, not verified").
 - [ ] T061 Run quickstart W8 (10 mods, SC-002 and SC-006) and W10 (developer mode) on retail; record.
   If W8 misses its target, profile and record the per-language figures (the classic interpreter's

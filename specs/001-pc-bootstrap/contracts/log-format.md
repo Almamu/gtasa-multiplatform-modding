@@ -66,6 +66,13 @@ ASI path after the `HOOK` lines, on sa_modern before `STARTUP_OUTCOME`; then `UI
 and `UI_PANEL_FAULT` as they happen, and `UI_STATS` before `SHUTDOWN`. See
 [005's additions](../../005-pause-menu-ui/contracts/log-format-delta.md).
 
+Since 006, a session also logs the mod runtime: one `MODS` line after `UI` (available, the
+languages, developer mode, how many mod folders), `MOD_CAPABILITY`, and per mod `MOD_FOUND`, then
+`MOD_LOADED` or `MOD_REJECTED`; in play `MOD_LOG`, `MOD_ENABLED`/`MOD_DISABLED` and `MOD_FAULT` as
+they happen; at the end `MOD_UNLOADED` and `MOD_STATS` before `SHUTDOWN`. `HOOK` lines gain
+`kind=replace` for the gang-war policy. See
+[006's additions](../../006-wasm-mod-runtime/contracts/log-format-delta.md).
+
 ```text
 2026-12-01T19:25:03.120 INFO  [loader] SESSION_START: loader=0.1.0 abi=1.0 entrypoint=asi target=pc-win32-x86 exe=C:\Games\GTASA\gta_sa.exe pid=4120
 2026-12-01T19:25:03.124 INFO  [loader] HANDSHAKE: loader_abi=1.0 core_abi=1.0 core=0.1.0 result=ok

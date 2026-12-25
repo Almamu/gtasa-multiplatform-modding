@@ -7,8 +7,11 @@ project follows are in the [constitution](.specify/memory/constitution.md).
 
 ## Status
 
-**Bootstrap only**: the framework starts, identifies the game and either becomes ready or refuses
-safely. No hooks, mods or WASM runtime yet. Supported builds:
+The framework starts, identifies the game and either becomes ready or refuses safely; with the
+game's symbols it hooks the game's lifecycle (spec 004), shows its menu notice and window (spec 005),
+and runs **WebAssembly mods** ([spec 006](specs/006-wasm-mod-runtime/spec.md)): compiled ones
+(C, C++, Rust) and scripts (Lua 5.5, JavaScript), against a versioned host interface
+([reference](docs/api/host-interface-v1.md)). Supported builds:
 [docs/support-matrix.md](docs/support-matrix.md).
 
 - **PC (retail 1.0)** ([spec 001](specs/001-pc-bootstrap/spec.md)): an ASI loader starts the core
@@ -38,6 +41,10 @@ cmake --preset loader-vc7 && cmake --build --preset loader-vc7
 # Embedded core + its harness (002), per target: embed-linux-x86_64, embed-linux-i386,
 # embed-windows-x86, embed-windows-x64 (the Windows harness runs under wine)
 cmake --preset embed-linux-x86_64 && cmake --build --preset embed-linux-x86_64 && ctest --preset embed-linux-x86_64
+
+# Mods (006): WebAssembly, a separate project; needs a clang with the wasm32 target and wasm-ld,
+# cargo with wasm32-unknown-unknown for Rust, and gtasamf-pack for script mods
+cmake -S mods -B build/mods && cmake --build build/mods
 ```
 
 Details: [specs/001-pc-bootstrap/quickstart.md](specs/001-pc-bootstrap/quickstart.md),
@@ -55,7 +62,13 @@ Details: [specs/001-pc-bootstrap/quickstart.md](specs/001-pc-bootstrap/quickstar
 | `core/platform/windows/`, `core/platform/posix/` | the core's backends |
 | `third_party/minhook/` | MinHook v1.3.4 (BSD-2), the PC core's hooking library ([spec 004](specs/004-asi-symbol-hooks/spec.md)) |
 | `third_party/imgui/` | Dear ImGui v1.93.1 (MIT), the framework's UI, drawn through the game's RenderWare ([spec 005](specs/005-pause-menu-ui/spec.md)) |
-| `tests/host/`, `tests/embed/` | unit tests and the embed harness |
+| `third_party/wamr/` | WAMR 2.4.6 (Apache-2.0 with LLVM exception), the mods' WebAssembly engine: the fast interpreter, a vendored subset with two local patches ([its README](third_party/wamr/README.md); [spec 006](specs/006-wasm-mod-runtime/spec.md)) |
+| `third_party/stb/` | stb_image (public domain / MIT), mods' PNG textures |
+| `runtimes/` | the Lua and JavaScript runtimes, built to WebAssembly and committed with their provenance ([its README](runtimes/README.md)) |
+| `api/` | `host-interface.json`, the one definition of the mods' interface; the header, the bindings and the [reference](docs/api/host-interface-v1.md) are generated from it |
+| `sdk/` | what mod authors build with: the CMake helper, the C runtime, the Rust crate, `gtasamf-pack` (script mods) |
+| `mods/` | the conformance mods (one per language) and the ports of issue #11: ExGangWars (C++), Collectibles on Radar (Lua), Achievements (JavaScript) |
+| `tests/host/`, `tests/embed/` | unit tests and the embed harness (`tests/host/mods/`: the built mods the tests load) |
 
 ## Installing (PC)
 
@@ -76,8 +89,18 @@ game-shutdown; [spec 004](specs/004-asi-symbol-hooks/spec.md)) and removes the h
 
 **The menu notice and UI** ([spec 005](specs/005-pause-menu-ui/spec.md)): with symbols, the pause
 menu and the start-up menu show `gtasamf <version> - F10 or click to open` bottom-left. F10 or a
-click on it opens the framework's window (for now a preview Mods list with made-up mods); F10 again,
-the close button, or leaving the menu closes it. While it's open the menu gets no input.
+click on it opens the framework's window; F10 again, the close button, or leaving the menu closes
+it. While it's open the menu gets no input.
+
+**Mods** ([spec 006](specs/006-wasm-mod-runtime/spec.md)): put each mod's folder (its `mod.ini` and
+`mod.wasm`, and `assets/` if it has one) in `<game dir>\mods\`; on sa_modern, in `<user dir>\mods\`.
+The same folder works on every build. The window's **Mods** list shows each mod's state and turns
+it on or off at once (kept in `gtasamf\mods.ini`), with a tab for each mod's page; **Debug** shows
+the mods' debug entries and every mod's time per frame. A mod that crashes or loops is stopped
+and reported in the session log; the game and the other mods keep running. A mod's settings and
+saved data are in `gtasamf\mod-data\<id>\`. **Developer mode** (`dev_mode = 1` under `[gtasamf]`
+in `gtasamf\gtasamf.ini`) runs a script mod's loose scripts from its `src/` folder instead of its
+packed ones. Writing mods: [docs/modding/getting-started.md](docs/modding/getting-started.md).
 
 ## Legal
 
