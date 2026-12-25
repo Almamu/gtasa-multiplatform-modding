@@ -87,7 +87,9 @@ conformance mods, `exgangwars`, `collectibles-on-radar` and `achievements`, the 
   `restored=yes` at the end. 4 µs a frame. Not checked: fighting a war against the Aztecas or
   Rifa, a defensive war and the map's colours. Those need play the driver can't do (manual).
 - **W6** (Collectibles on Radar), in part: blips on the radar around Grove Street from the first
-  frames, the out-of-range nearest ones at the radar's edge. Not checked: collecting one (manual).
+  frames, the out-of-range nearest ones at the radar's edge. They were all light yellow
+  (`CRadar::SetCoordBlip` ignores its colour); with `938c514` each is recoloured with
+  `ChangeBlipColour` and the tags show green (run t10). Not checked: collecting one (manual).
 - **W7** (Achievements), not yet: the driver can't make anything unlock. Its letter keys reach
   the game (WASD turn CJ), but typed cheats don't register, and nothing unlocks in the first
   minutes of a new game. The mod loads and runs (155–215 µs a frame). Unlocking, the page and the

@@ -1,0 +1,46 @@
+# sa_modern mods: verification record
+
+The verification record for spec 006 on sa_modern: the WebAssembly mod runtime through the embed
+API and sa_modern's game table (constitution Principle VI).
+
+**Procedure**: M1–M4 in
+[specs/006-wasm-mod-runtime/quickstart.md](../../specs/006-wasm-mod-runtime/quickstart.md#sa_modern),
+against [the 006 log delta](../../specs/006-wasm-mod-runtime/contracts/log-format-delta.md). The
+session log is `<user dir>/gtasamf/logs/session.log`; the mods folder is `<user dir>/mods`.
+
+## Results (in game)
+
+| Date | gtasamf | sa_modern | Target | Renderer | M1 (W1/W2) | W5 | W6 | W7 | Machine |
+|------|---------|-----------|--------|----------|------------|----|----|----|---------|
+| 2026-12-24 | `9bc7377` | `gtasamf-mods` (sa_modern#5885) | linux-x86_64 | GL ES 2 (llvmpipe) | ✅ | ◐ | — | — | Xvfb |
+| 2026-12-25 | `938c514` (+ the game table's colour fix) | `main` `d07056d92` + sa_modern#5930 | macos-arm64 | Metal | ✅ | ◐ | ✅ | ✅ | the user's Mac (Apple Silicon, macOS 27.2.1), native |
+
+◐: the gang-war policy's hooks run (the policy, the game's rules and the policy again on Linux;
+the game's calls on macOS), but a war fought with a new gang needs play the scripted pad doesn't
+do (manual).
+
+### 2026-12-25, macOS arm64
+
+A RelWithDebInfo build of sa_modern's `main` (`d07056d92`) with `thirdparty/gtasamf` replaced by
+gtasamf at `938c514`, on the Mac. Runs driven by `GTASA_PORT_TEST_PAD` (a FIFO: `key <name> 0|1`,
+`screenshot <path>`), `GTASA_PORT_SELECT=skip`, `GTASA_PORT_PLAY=1` (a new game straight from the
+menu), a scratch `GTASA_USER_DIR` with the three ports and the five conformance mods.
+
+- **M1**: `MODS: state=available … found=8`, `MOD_CAPABILITY`: all seven available, eight
+  `MOD_LOADED` (load_ms: compiled 0, Lua 13, JavaScript 7, the ports 0–23), every conformance mod
+  `DONE … fail=0` (C 68, C++ 72, Rust 59, Lua 77, JavaScript 63 in the non-strict, in-game mode),
+  no `MOD_FAULT`.
+- **W7** (Achievements): typing WHOATEALLTHEPIES through the pad's keys maxes CJ's fat stat;
+  `MOD_LOG: id=achievements unlocked ACH06 I'll Have Two Number 9s`, and gtasamf's notification
+  shows top right with the mod's icon. Run again with the same user folder: no unlock (it was
+  kept in `mod-data/achievements/data.bin`, `{"version":1,"list":"steam","unlocked":["ACH06"]}`
+  behind gtasamf's header). gtasamf's window (F10 from the pause menu) lists all eight running.
+- **W6** (Collectibles on Radar): blips on the radar around Grove Street from the start, the
+  out-of-range nearest at the edge. They were all light yellow: `CRadar::SetCoordBlip` ignores its
+  colour, and the game table and the retail backend now recolour each blip with
+  `CRadar::ChangeBlipColour` (gtasamf `938c514`, sa_modern#5930); after it the tags are green.
+- **Frame time** (`MOD_STATS`, about 3300 frames a run): Achievements 154 µs, Collectibles on Radar
+  149 µs, ExGangWars 2 µs, the conformance mods under 20 µs.
+- **Found**: a run with `GTASA_PORT_TRACE` set crashes at start on macOS: `RQBackend.cpp`'s static
+  `SelectTheOne` logs before the port log's fmtlog state exists (sa_modern#5931). Not gtasamf's;
+  the runs here don't set the variable.
