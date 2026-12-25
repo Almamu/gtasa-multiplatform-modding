@@ -141,3 +141,14 @@ reason=symbols-unavailable`, `UI: state=unavailable`. Then `MODS: state=availabl
 its non-strict mode (the unavailable capabilities answered `GTASAMF_E_UNAVAILABLE`), no
 `MOD_FAULT`, `SHUTDOWN: state=ready`. Without the per-frame hook no frame events go out, as
 designed (spec 004).
+
+### W3 again on the fast interpreter (amf10), 10 runs, 2026-12-25
+
+The MSVC core (switch dispatch, so WAMR's patch 0002 is what stops a loop), runs w3r1–w3r10. Mods
+folder: the ten `fault-*` mods of `tests/host/mods` and `test-lifecycle`. In every run:
+`MOD_REJECTED` with its reason for `fault-bad-import`, `fault-not-a-module` and `fault-wrong-major`;
+one `MOD_FAULT … action=disabled` each for `fault-bad-pointer`, `fault-js-throw`, `fault-loop`
+("instruction limit reached (5000000)"), `fault-lua-error` (Lua's message and traceback) and
+`fault-trap`; `fault-bad-handle` and `fault-memory-hog` get error codes and a memory limit, not
+faults. `test-lifecycle` ran every frame (704–878) with `faults=0`, `SHUTDOWN: state=ready`, the game
+quit through its menu. 10/10, no crash or hang (SC-003).

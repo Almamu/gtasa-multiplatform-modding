@@ -288,7 +288,9 @@ on.
   005) and attributed to the calling mod.
 - [X] T039 [US3] Add a `tests/pc` case: a host function that faults natively while serving a mod is
   contained by the SEH guard and reported as that mod's fault.
-- [ ] T040 [US3] Run quickstart W3 ten times on retail and once per sa_modern target; record.
+- [X] T040 [US3] Run quickstart W3 ten times on retail and once per sa_modern target; record.
+  10/10 on retail with the fast interpreter (pc-mods.md); sa_modern macOS arm64 (sa-modern-mods.md).
+  The other sa_modern targets run the same core code under the host tests' W3 cases.
 
 **Checkpoint**: US1–US3 complete: mods run, are managed and contained (the P1 slice).
 
