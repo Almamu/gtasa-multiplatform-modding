@@ -12,6 +12,7 @@ Check `<game dir>\gtasamf\logs\session.log` against
 | 2026-12-24 | `ee1c47c` + the MSVC fixes of the next commit | ◐ | ✅ | Before the PC game backend (T044): every capability unavailable |
 | 2026-12-24 | `39c8c1a` + uncommitted (amf8) | | | W3: 10/10 (see below) |
 | 2026-12-24 | the PC backend commit (amf9) | ✅ | ✅ | W1 again with the PC backend: every capability available; W3 rerun with the WAMR fix; the backend probe (see below) |
+| 2026-12-25 | `5ca516f` + the Collectibles change of the next commit (amf10) | ✅ | ✅ | The fast interpreter and Asyncify Lua (R17, R18); W5–W7 in part (see below) |
 
 ◐: everything but "every capability available", which needs the PC backend (T044); repeated then.
 
@@ -67,3 +68,31 @@ the fix: `fault="main.lua:7: attempt to index a nil value (local 't') stack trac
 - Not yet seen: snapshot, horseshoe and oyster pickups (0 at the start of a new game: the main
   script creates them later) and unique jumps (unavailable: the stunt-jump pool isn't in PC 1.0's
   symbols file).
+
+### The ports, on the fast interpreter (amf10), 2026-12-25
+
+Environment as above: the MSVC 2022 x86 core (switch dispatch: MSVC has no computed goto), the
+driver copy `sym3\run6.ps1` (adds letter keys and a `type:` step). Mods folder: the five
+conformance mods, `exgangwars`, `collectibles-on-radar` and `achievements`, the files of
+`tests/host/mods/`.
+
+- **W1/W2 again** (runs t5, t9): `MODS: state=available … found=8`, eight `MOD_LOADED` (load_ms:
+  C 4, C++ 4, Rust 4, Lua 69, JavaScript 39, the ports 52–108), every conformance mod `DONE …
+  fail=0` (C 78, C++ 83, Rust 67, Lua 85 with the new error-handling checks, JavaScript 71), no
+  `MOD_FAULT`, every hook restored. Per frame: the JavaScript conformance mod 15 µs (0.82 ms on the
+  classic interpreter), Lua 16 µs (0.21 ms).
+- **W5** (ExGangWars), in part: at load the five replace hooks install
+  (`HOOK: point=gang-policy … kind=replace state=installed`), `UpdateTerritoryUnderControlPercentage`
+  and `FillZonesWithGangColours` run through them in play, and all five are removed with
+  `restored=yes` at the end. 4 µs a frame. Not checked: fighting a war against the Aztecas or
+  Rifa, a defensive war and the map's colours. Those need play the driver can't do (manual).
+- **W6** (Collectibles on Radar), in part: blips on the radar around Grove Street from the first
+  frames, the out-of-range nearest ones at the radar's edge. Not checked: collecting one (manual).
+- **W7** (Achievements), not yet: the driver can't make anything unlock. Its letter keys reach
+  the game (WASD turn CJ), but typed cheats don't register, and nothing unlocks in the first
+  minutes of a new game. The mod loads and runs (155–215 µs a frame). Unlocking, the page and the
+  restart are covered by the host tests; to check by hand.
+- **Frame time**: the first run (t1) measured Collectibles at 958 µs a frame and Achievements at
+  235 µs, which led to research R17's later changes. In run t9, all eight mods together cost 485 µs
+  a frame on average (the per-frame hook's `avg_us`, SC-002's limit is 1 ms for ten): Collectibles
+  274 µs, Achievements 161 µs, ExGangWars 4 µs, the conformance mods 1–16 µs.

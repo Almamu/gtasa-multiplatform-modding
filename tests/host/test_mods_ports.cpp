@@ -156,13 +156,13 @@ TEST_CASE("Collectibles on Radar (Lua): blips near the player, the nearest of a 
 
     // the tag gets sprayed: its blip goes at the next refresh, and the far one becomes the nearest
     f.game.collectibles[static_cast<int>(CollectibleKind::Tag)][0].collected = true;
-    f.run_frames(30); // a refresh (0.5 s) and its scan
+    f.run_frames(45); // a refresh (1 s) and its scan
     CHECK(count_blips(f.game, tag, false) == 0);
     CHECK(count_blips(f.game, tag, true) == 1);
 
     // the player walks to the oysters: in range now, so no longer forced to the edge
     f.game.position = Vec3{700, 0, 0};
-    f.run_frames(30);
+    f.run_frames(45);
     CHECK(count_blips(f.game, oyster, false) == 2);
     CHECK(count_blips(f.game, oyster, true) == 0);
 

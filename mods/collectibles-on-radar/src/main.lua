@@ -22,7 +22,7 @@ local KINDS = {
   { id = g.COLLECTIBLE_UNIQUE_JUMP, key = "usj", show = "show_usjs", name = "Unique stunt jumps", verb = "done", colour = "#CC99FF" },
 }
 local MAX_BLIPS = 64 -- the host's limit per mod
-local REFRESH = 0.5  -- seconds between blip updates (each a scan over five frames)
+local REFRESH = 1.0  -- seconds between blip updates (each a scan over five frames)
 local PAGE_EVERY = 5.0
 
 local settings = {}
@@ -67,11 +67,12 @@ local function read_settings()
 end
 
 -- The collectibles never move, so each one's position is read once per game, LOAD_PER_FRAME a
--- frame, into `cache`. After that only whether each is collected is re-read, POLL_PER_FRAME a
--- frame in the background (a full round of the ~320 in about 40 frames), and the blips are worked
--- out from the cache, one kind a frame, with no host calls.
+-- frame, into `cache`. After that only whether each is collected is re-read: at each refresh for
+-- the ones with a blip (so a collected one loses it within a second), and POLL_PER_FRAME a frame
+-- in the background for the rest (the page's counts: a round of the ~320 in about 3 s). The blips
+-- are worked out from the cache, one kind a frame, with no host calls.
 local LOAD_PER_FRAME = 40
-local POLL_PER_FRAME = 8
+local POLL_PER_FRAME = 4
 local cache = nil     -- this game's: cache[k] = { n =, x = {}, y = {}, z = {}, got = {} }; .ready
 local cursor = nil    -- the next item to load, then to poll: { k =, i = }
 local available = false
@@ -129,6 +130,19 @@ end
 local function candidate(k, i, d2)
   local c = cache[k]
   return { key = k * 10000 + i, kind = KINDS[k], x = c.x[i], y = c.y[i], z = c.z[i], d2 = d2 }
+end
+
+-- At a refresh: the items with a blip, re-read, so one just collected loses its blip now.
+local function check_blipped()
+  for key, b in pairs(blips) do
+    local k, i = key // 10000, key % 10000
+    local x, _, _, got = g.collectible_get(KINDS[k].id, i)
+    if x and got then
+      cache[k].got[i] = true
+      g.blip_remove(b.handle)
+      blips[key] = nil
+    end
+  end
 end
 
 -- Only an item in range gets a table during the loop; the kind's nearest is kept as an index.
@@ -264,6 +278,7 @@ function on_frame(dt)
       scan = nil
     end
   elseif since >= REFRESH then
+    check_blipped()
     local px, py = g.player_position()
     if px then scan = { x = px, y = py, near = {}, nearest = {}, kind = 1 } end
     since = 0
