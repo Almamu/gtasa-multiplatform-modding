@@ -437,8 +437,10 @@ frame; the action runs (spec US5).
   cost, research R14).
   Recorded in docs/verification/pc-mods.md: 10 mods in 382 ms, 487 µs a frame; W10 on and off
   (the off/on reload is a click: manual).
-- [ ] T062 Run the 005 P1 and 004 H1 checks with this core (no regression in the notice, the UI and
+- [X] T062 Run the 005 P1 and 004 H1 checks with this core (no regression in the notice, the UI and
   the lifecycle hooks); record in `docs/verification/pc-mods.md`.
+  H1 in ten runs; P1 by UI_STATS in eleven and screenshots of the start-up menu and in play (the
+  ten scripted pauses weren't repeated: the driver can't pause through the intro cutscene).
 - [ ] T063 Build and test every preset (`host` with ASan/UBSan, `embed-linux-x86_64`, MSVC x86/x64)
   and CI (including the runtime rebuild check and `host_interface_drift`).
 

@@ -117,3 +117,17 @@ The same core and driver. Mods folder for W8: the three ports, the five conforma
   scripts run (`DONE conformance-lua pass=85 fail=0`), `src/` ignored.
 - Not checked: reloading the loose scripts by turning the mod off and on (a click in the Mods
   window; the driver's clicks don't reach the game: manual).
+
+### 004's H1 and 005's P1 with this core (T062), 2026-12-25
+
+- **H1** (lifecycle hooks), ten runs that quit through the menu (t1–t3, t5, t6, t9, t10, t12–t14):
+  four `HOOK … state=installed`, `PHASE` game-init, per-frame first and game-shutdown, four
+  `HOOK_REMOVED … restored=yes`, per-frame `calls` 4 below `game_frames` (99.5%), and
+  `SHUTDOWN: state=ready` in every one. Three more runs (t4, t7, t11) were killed after the driver's
+  menu presses missed Quit; their logs end early. That's the driver, not the core.
+- **P1** (the notice), in part: in the same ten runs and in t15, `UI_STATS` has `menu_frames` =
+  `notice_frames` (447–1133 frames); t15's screenshots show the notice on the start-up menu, F10
+  opening and closing the window there (`UI_OPEN`/`UI_CLOSE by=key`), and no notice in play or in
+  the intro cutscene; t7 shows it in the pause menu's Options page. The ten pause/resume cycles
+  with a screenshot each weren't repeated: in t15 the intro cutscene wasn't skipped, and the
+  driver's brightness check kept pressing Esc during it.
