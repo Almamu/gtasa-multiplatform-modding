@@ -15,6 +15,7 @@ session log is `<user dir>/gtasamf/logs/session.log`; the mods folder is `<user 
 | 2026-12-24 | `9bc7377` | `gtasamf-mods` (sa_modern#5885) | linux-x86_64 | GL ES 2 (llvmpipe) | ✅ | ◐ | — | — | Xvfb |
 | 2026-12-25 | `938c514` (+ the game table's colour fix) | `main` `d07056d92` + sa_modern#5930 | macos-arm64 | Metal | ✅ | ◐ | ✅ | ✅ | the user's Mac (Apple Silicon, macOS 27.2.1), native |
 | 2026-12-25 | `6524f7e` | the same | macos-arm64 | Metal | ✅ (W3 too) | | | | the same; W4/M3 ✅ (toggle in play, kept after a restart) |
+| 2026-12-25 | `9abad1f` | `main` + #5930 | linux-x86_64 | GL ES 2 (llvmpipe) | ✅ | | ✅ | ✅ | Xvfb |
 
 ◐: the gang-war policy's hooks run (the policy, the game's rules and the policy again on Linux;
 the game's calls on macOS), but a war fought with a new gang needs play the scripted pad doesn't
@@ -78,3 +79,18 @@ The same build (gtasamf `6524f7e`), through the test pad.
   `MOD_LOADED` (mid-game), and its blips are back within the first refresh, in their colours.
   Run `w4mac2`: left off and quit, `mods.ini` has `collectibles-on-radar = disabled`, and the next
   start finds it (`MOD_FOUND`) without loading it.
+
+### 2026-12-25, M2 on Linux x86-64
+
+sa_modern's main (`d07056d92`, with sa_modern#5930) and gtasamf at `9abad1f`, built in
+`nix/linux-port-shell.nix`, run on a private Xvfb display (llvmpipe, about 22 fps) under `bwrap`,
+scratch user and HOME/XDG folders, `GTASA_PORT_PLAY=1`, keys through the port's test pad
+(`ui1/run-m2.sh`).
+
+- The eight mods load; every conformance mod `DONE … fail=0`; `SHUTDOWN: state=ready`, exit 0.
+- **W7**: WHOATEALLTHEPIES typed through the pad: `unlocked ACH06 I'll Have Two Number 9s`, and
+  gtasamf's notification with the mod's icon a few seconds later (the round-robin reaches that
+  achievement within a second or so at this frame rate). A second run with the same user folder
+  unlocks nothing: the progress was kept.
+- **W6**: the collectible blips around Grove Street, in their colours.
+- Frame time: Achievements 153 µs, Collectibles on Radar 159 µs, ExGangWars 2 µs.
