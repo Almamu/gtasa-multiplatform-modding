@@ -422,7 +422,7 @@ frame; the action runs (spec US5).
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T057 [P] Extend `cmake/CheckVariantSources.cmake`: `pc_game_backend` never in `gtasamf_embed`;
+- [X] T057 [P] Extend `cmake/CheckVariantSources.cmake`: `pc_game_backend` never in `gtasamf_embed`;
   `fake_game_backend` in neither shipped core.
 - [ ] T058 [P] Add the 006 delta pointer to `specs/001-pc-bootstrap/contracts/log-format.md`; README:
   installing mods in `<game>\mods\`, the languages, developer mode, `third_party/wamr`,
