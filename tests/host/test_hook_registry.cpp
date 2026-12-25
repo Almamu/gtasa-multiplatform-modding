@@ -277,3 +277,24 @@ TEST_CASE("005: after hooks install like before hooks; the kind is recorded and 
           std::string::npos);
     CHECK(format_hook_line(r.targets()[0]).message.find("kind=") == std::string::npos);
 }
+
+TEST_CASE("006: replace hooks install, log kind=replace and restore like the others (FR-023)")
+{
+    FakePatcher p = game();
+    p.put(0x443950, {0x55, 0x8b, 0xec, 0x83, 0xe4, 0xf8}); // CGangWars::AddKillToProvocation's start
+    HookRegistry r(p);
+    std::vector<HookTargetSpec> s = {{HookPointId::GangPolicy, "?AddKillToProvocation@CGangWars@@SAXH@Z", d(),
+                                      &t0, HookKind::Replace}};
+    std::map<std::string, LookupResult> m;
+    m["?AddKillToProvocation@CGangWars@@SAXH@Z"] = {LookupStatus::Found, 0x443950};
+    r.install_all(s, lookup_from(m));
+    REQUIRE(r.targets().size() == 1);
+    CHECK(r.targets()[0].state == TargetState::Installed);
+    CHECK(r.targets()[0].kind == HookKind::Replace);
+    CHECK(format_hook_line(r.targets()[0]).message ==
+          "point=gang-policy owner=core/gang-policy function=?AddKillToProvocation@CGangWars@@SAXH@Z "
+          "address=0x00443950 kind=replace state=installed");
+    r.remove_all();
+    CHECK(r.targets()[0].state == TargetState::Removed);
+    CHECK(to_string(HookPointId::HudDraw) == std::string("hud-draw"));
+}

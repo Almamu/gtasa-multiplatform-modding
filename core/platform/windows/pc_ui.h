@@ -23,6 +23,7 @@ public:
     // The after-hooks' work (main thread, inside 004's guard).
     void after_update_pads();
     void after_draw_menu();
+    void after_hud_draw(); // 006: after CHud::Draw, in play: the mods' notifications
     // release_rw: at CGame::Shutdown, while RenderWare is alive; false at a later stop.
     void shutdown(bool release_rw);
 

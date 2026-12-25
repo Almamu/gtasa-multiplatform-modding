@@ -6,11 +6,13 @@
 
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <string>
 #include <vector>
 
 #include "gtasamf/embed.h"
+#include "../../mods/conformance-c/known_state.h"
 
 #if defined(_WIN32)
 #include <windows.h>
@@ -450,6 +452,255 @@ int run_ui_none()
     return 0;
 }
 
+// 006 T030: the mods' lifecycle through the embed calls (contracts/embed-game.md "Lifecycle"): the
+// test and conformance mods in the mods folder, a game of 5 frames, its end, and the stop. Without a
+// game table every capability is unavailable, so the conformance mods check plausibility only.
+int run_mods()
+{
+    namespace fs = std::filesystem;
+#if defined(_WIN32)
+    const fs::path mods = fs::path(exe_dir()) / "mods";
+#else
+    const fs::path mods = fs::path(g_user_dir) / "mods";
+#endif
+    const char* ids[] = {"conformance-c", "conformance-cpp", "conformance-js", "conformance-lua", "conformance-rust",
+                         "test-lifecycle"};
+    std::error_code ec;
+    fs::remove_all(mods, ec);
+    fs::create_directories(mods);
+    for (const char* id : ids) fs::copy(fs::path(GTASAMF_TEST_MODS_DIR) / id, mods / id, fs::copy_options::recursive);
+
+    gtasamf_embed_frame(); // before start: no-ops
+    gtasamf_embed_game_end();
+    gtasamf_embed_host h = host();
+    check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "start returns ready");
+    for (int i = 0; i < 5; ++i) gtasamf_embed_frame();
+    gtasamf_embed_game_end();
+    gtasamf_embed_game_end(); // once only
+    gtasamf_embed_stop();
+    gtasamf_embed_frame(); // after stop: a no-op
+
+    auto ev = session();
+    expect_ready_session(ev);
+    expect_order(ev, {"MODS: state=available runtime=wamr-2.4.6 api=1.0 languages=c,cpp,rust,lua-5.5.1,"
+                      "quickjs-ng-0.19.0 dev_mode=off folder=",
+                      "MOD_CAPABILITY: player=unavailable", "MOD_FOUND: id=conformance-c ", "MOD_LOADED: id=conformance-c ",
+                      "STARTUP_OUTCOME: ready", "MOD_LOG: id=test-lifecycle on_game_start mid_game=0 running=1",
+                      "MOD_LOG: id=test-lifecycle on_game_end frames=5", "MOD_UNLOADED: id=conformance-c",
+                      "MOD_STATS: id=conformance-c frames=5 ", "SHUTDOWN: state=ready"});
+    check(has(ev, "MODS: state=available") && count(ev, "MOD_FOUND:") == 6, "six mods found");
+    check(count(ev, "MOD_LOADED:") == 6, "six mods loaded");
+    check(count(ev, "MOD_FAULT:") == 0, "no faults");
+    check(count(ev, "MOD_LOG: id=test-lifecycle on_game_end") == 1, "one game end");
+    for (const char* id : ids) {
+        if (std::string(id) == "test-lifecycle") continue;
+        check(has(ev, "MOD_LOG: id=" + std::string(id) + " DONE " + id + " pass="), std::string(id) + " finished");
+        for (auto& e : ev)
+            if (e.rfind("MOD_LOG: id=" + std::string(id) + " DONE", 0) == 0)
+                check(e.find(" fail=0") != std::string::npos, e);
+        check(count(ev, "MOD_LOG: id=" + std::string(id) + " FAIL") == 0, std::string(id) + " has no failures");
+    }
+    if (g_failures) dump(ev);
+    return 0;
+}
+
+// 006 T047: the host's game table (contracts/embed-game.md) with the conformance known state; the C
+// conformance mod checks every capability strictly through it, and the gang policy and the
+// after-HUD call reach the game.
+namespace fake_game {
+int blips = 0, help = 0;
+int position(gtasamf_cvector* p) { p->x = KS_POS_X; p->y = KS_POS_Y; p->z = KS_POS_Z; return 1; }
+int status(float* h, float* a, gtasamf_i32* m, gtasamf_i32* w) { *h = KS_HEALTH; *a = KS_ARMOUR; *m = KS_MONEY; *w = KS_WANTED; return 1; }
+gtasamf_i32 vehicle() { return KS_VEHICLE; }
+int global(gtasamf_i32 i, gtasamf_i32* out)
+{
+    float f = KS_GLOBAL_F32;
+    if (i == KS_GLOBAL_I32_INDEX) *out = KS_GLOBAL_I32;
+    else if (i == KS_GLOBAL_F32_INDEX) std::memcpy(out, &f, 4);
+    else return 0;
+    return 1;
+}
+int stat(gtasamf_i32 id, float* out) { if (id != KS_STAT_ID) return 0; *out = KS_STAT; return 1; }
+gtasamf_i32 zones() { return KS_ZONES; }
+int zone(gtasamf_i32 z, float c[2], gtasamf_u8 d[10], gtasamf_i32* owner)
+{
+    if (z < 0 || z >= KS_ZONES) return 0;
+    std::memset(d, 0, 10);
+    c[0] = z == 0 ? KS_ZONE0_X : 0;
+    c[1] = z == 0 ? KS_ZONE0_Y : 0;
+    *owner = z == 0 ? KS_ZONE0_OWNER : -1;
+    if (z == 0) d[KS_ZONE0_OWNER] = KS_ZONE0_GROVE_DENSITY;
+    return 1;
+}
+gtasamf_i32 count(gtasamf_i32 kind) { return kind == 0 ? KS_TAGS : 0; }
+int get(gtasamf_i32 kind, gtasamf_i32 i, gtasamf_cvector* p, gtasamf_i32* done)
+{
+    if (kind != 0 || i < 0 || i >= KS_TAGS) return 0;
+    p->x = i == 0 ? KS_TAG0_X : 2;
+    p->y = p->z = 0;
+    *done = i == 0;
+    return 1;
+}
+gtasamf_i32 blip_add(const gtasamf_cvector*, gtasamf_i32, gtasamf_u32) { return ++blips; }
+void blip_move(gtasamf_i32, const gtasamf_cvector*) {}
+void blip_visible(gtasamf_i32, gtasamf_i32) {}
+void blip_remove(gtasamf_i32) { --blips; }
+void help_message(const char*) { ++help; }
+// the gang-war functions' access table (gtasamf_embed_gang_wars): storage for each static and stub
+// functions; this case checks the table is taken (the gangs capability), not gang wars themselves
+unsigned char gw_zones[2 * 0x20], gw_zone_infos[2 * 0x11];
+gtasamf_u16 gw_zone_count = 2, zone_info_count = 2;
+gtasamf_bool8 can_trigger, training;
+float provocation, difficulty, territory;
+gtasamf_i32 num_specific, specific[6], gang1, gang2, war_state, war_state2, ferocity, ratings[3], rating_strength[3];
+gtasamf_czone_info* zone_info_to_fight;
+gtasamf_czone* zone_to_fight;
+gtasamf_cvector point_of_attack, coors_at_start;
+gtasamf_u32 time_started, time_ms;
+gtasamf_cautomobile* drive_by_car;
+const gtasamf_u8 colours[10] = {0};
+char gxt[] = "text";
+gtasamf_bool8 GTASAMF_CDECL on_mission() { return 0; }
+void GTASAMF_CDECL init_sequence(gtasamf_i32) {}
+gtasamf_i32 GTASAMF_CDECL sequence(gtasamf_i32 e) { return e; }
+float GTASAMF_CDECL zone_distance(gtasamf_czone*, gtasamf_czone*) { return 0; }
+gtasamf_cvector GTASAMF_CDECL player_coors(gtasamf_i32) { gtasamf_cvector v = {KS_POS_X, KS_POS_Y, KS_POS_Z}; return v; }
+gtasamf_czone_info* GTASAMF_CDECL zone_info_at(const gtasamf_cvector*, gtasamf_czone** z)
+{
+    *z = (gtasamf_czone*)gw_zones;
+    return (gtasamf_czone_info*)gw_zone_infos;
+}
+gtasamf_bool8 GTASAMF_CDECL can_start(gtasamf_czone_info*) { return 1; }
+float GTASAMF_CDECL get_stat_value(gtasamf_u16) { return 0; }
+void GTASAMF_CDECL set_stat_value(gtasamf_u16, float) {}
+char* GTASAMF_CDECL text_get(const char*) { return gxt; }
+void GTASAMF_CDECL add_message(char*, gtasamf_u32, gtasamf_u16, gtasamf_bool8) {}
+void GTASAMF_CDECL add_brief(char*, gtasamf_i32, gtasamf_i32, gtasamf_i32, gtasamf_i32, gtasamf_i32, gtasamf_i32, char*) {}
+void GTASAMF_CDECL clear_streets() {}
+void GTASAMF_CDECL tell_gang(gtasamf_i32) {}
+
+gtasamf_embed_gang_wars gang_wars_table()
+{
+    gtasamf_embed_gang_wars w;
+    std::memset(&w, 0, sizeof w);
+    w.struct_size = sizeof w;
+    w.NavigationZoneArray = (gtasamf_czone*)gw_zones;
+    w.TotalNumberOfNavigationZones = &gw_zone_count;
+    w.ZoneInfoArray = (gtasamf_czone_info*)gw_zone_infos;
+    w.TotalNumberOfZoneInfos = &zone_info_count;
+    w.bCanTriggerGangWarWhenOnAMission = &can_trigger;
+    w.Provocation = &provocation;
+    w.NumSpecificZones = &num_specific;
+    w.aSpecificZones = specific;
+    w.Gang1 = &gang1;
+    w.Gang2 = &gang2;
+    w.pZoneInfoToFightOver = &zone_info_to_fight;
+    w.pZoneToFightOver = &zone_to_fight;
+    w.PointOfAttack = &point_of_attack;
+    w.CoorsOfPlayerAtStartOfWar = &coors_at_start;
+    w.Difficulty = &difficulty;
+    w.TerritoryUnderControlPercentage = &territory;
+    w.State = &war_state;
+    w.State2 = &war_state2;
+    w.TimeStarted = &time_started;
+    w.WarFerocity = &ferocity;
+    w.bTrainingMission = &training;
+    w.pDriveByCar = &drive_by_car;
+    w.GangRatings = ratings;
+    w.GangRatingStrength = rating_strength;
+    w.gaGangColoursR = w.gaGangColoursG = w.gaGangColoursB = colours;
+    w.m_snTimeInMilliseconds = &time_ms;
+    w.IsPlayerOnAMission = &on_mission;
+    w.InitSequence = &init_sequence;
+    w.FindSequenceElement = &sequence;
+    w.Calc2DDistanceBetween2Zones = &zone_distance;
+    w.FindPlayerCoors = &player_coors;
+    w.GetZoneInfo = &zone_info_at;
+    w.CanPlayerStartAGangWarHere = &can_start;
+    w.GetStatValue = &get_stat_value;
+    w.SetStatValue = &set_stat_value;
+    w.text_get = &text_get;
+    w.AddMessage = &add_message;
+    w.AddToPreviousBriefArray = &add_brief;
+    w.ClearTheStreets = &clear_streets;
+    w.TellGangMembersTo = &tell_gang;
+    return w;
+}
+} // namespace fake_game
+
+int run_embed_game()
+{
+    namespace fs = std::filesystem;
+#if defined(_WIN32)
+    const fs::path base = fs::path(exe_dir());
+#else
+    const fs::path base = fs::path(g_user_dir);
+#endif
+    std::error_code ec;
+    fs::remove_all(base / "mods", ec);
+    fs::create_directories(base / "mods");
+    fs::copy(fs::path(GTASAMF_TEST_MODS_DIR) / "conformance-c", base / "mods" / "conformance-c", fs::copy_options::recursive);
+    fs::create_directories(base / "gtasamf" / "mod-data" / "conformance-c");
+    std::ofstream(base / "gtasamf" / "mod-data" / "conformance-c" / "settings.ini") << "conformance.strict=1\n";
+
+    using namespace fake_game;
+    gtasamf_embed_game g;
+    std::memset(&g, 0, sizeof g);
+    g.struct_size = sizeof g;
+    g.player_position = &position;
+    g.player_status = &status;
+    g.player_vehicle_model = &vehicle;
+    g.script_global = &global;
+    g.stat_get = &stat;
+    g.zone_count = &zones;
+    g.zone_info = &zone;
+    g.collectible_count = &count;
+    g.collectible_get = &get;
+    g.blip_add = &fake_game::blip_add;
+    g.blip_move = &fake_game::blip_move;
+    g.blip_always_visible = &blip_visible;
+    g.blip_remove = &fake_game::blip_remove;
+    g.help_message = &help_message;
+    gtasamf_embed_gang_wars gw = gang_wars_table();
+    g.gang_wars = &gw;
+    gtasamf_embed_host h = host();
+    h.game = &g;
+
+    gtasamf_i32 picked = 0;
+    check(gtasamf_embed_pick_zone_to_attack(&picked) == 0, "before start: the game's own functions run");
+    check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "start returns ready");
+    // the mod set a policy in on_loaded: gtasamf's versions run instead of the game's
+    check(gtasamf_embed_pick_zone_to_attack(&picked) == 1, "a policy: gtasamf runs PickZoneToAttack");
+    check(gtasamf_embed_fill_zones_with_gang_colours(0) == 1, "and FillZonesWithGangColours");
+    check(gtasamf_embed_update_territory_under_control_percentage() == 1, "and the territory count");
+    check(gtasamf_embed_add_kill_to_provocation(7) == 1 && provocation == 1.0f,
+          "a Ballas kill provokes (PEDTYPE_GANG1)");
+    for (int i = 0; i < 5; ++i) {
+        gtasamf_embed_frame();
+        gtasamf_embed_after_hud_draw(640, 480); // no UI table: a no-op
+    }
+    check(blips == 1, "the kept blip is in the game");
+    check(help == 1, "the help message reached the game");
+    gtasamf_embed_game_end();
+    check(blips == 0, "blips go with the game");
+    gtasamf_embed_stop();
+    check(gtasamf_embed_fill_zones_with_gang_colours(0) == 0, "after stop: the game's own functions again");
+
+    auto ev = session();
+    expect_order(ev, {"MOD_CAPABILITY: player=available script_vars=available stats=available gangs=available "
+                      "collectibles=available blips=available notify=available",
+                      "MOD_LOADED: id=conformance-c", "MOD_LOG: id=conformance-c PASS on_game_start",
+                      "MOD_LOG: id=conformance-c DONE conformance-c", "SHUTDOWN: state=ready"});
+    // the one check that can't pass here: nothing presses the mod's debug button (US5's debug menu)
+    for (auto& e : ev)
+        if (e.rfind("MOD_LOG: id=conformance-c DONE", 0) == 0) check(e.find(" fail=1") != std::string::npos, e);
+    check(count(ev, "MOD_LOG: id=conformance-c FAIL") == 1 &&
+              has(ev, "MOD_LOG: id=conformance-c FAIL on_debug_action.count"),
+          "no failures but the unpressed debug button");
+    if (g_failures) dump(ev);
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -477,6 +728,8 @@ int main(int argc, char** argv)
     else if (c == "host_log_v1") run_host_log_v1();
     else if (c == "ui") run_ui();
     else if (c == "ui_none") run_ui_none();
+    else if (c == "mods") run_mods();
+    else if (c == "embed_game") run_embed_game();
 #if !defined(_WIN32)
     else if (c == "no_user_dir") run_no_user_dir();
     else if (c == "host_log_no_file") run_host_log_no_file();

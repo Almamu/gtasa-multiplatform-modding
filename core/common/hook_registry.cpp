@@ -12,6 +12,8 @@ const char* to_string(HookPointId id)
     case HookPointId::GameShutdown: return "game-shutdown";
     case HookPointId::Menu: return "menu";
     case HookPointId::Input: return "input";
+    case HookPointId::GangPolicy: return "gang-policy";
+    case HookPointId::HudDraw: return "hud-draw";
     }
     return "?";
 }
@@ -154,7 +156,7 @@ HookLogLine format_hook_line(const HookTarget& t)
     if (t.state == TargetState::Installed)
         return {LogLevel::Info, "HOOK",
                 head(t) + " address=" + hex_address(t.address) +
-                    (t.kind == HookKind::After ? " kind=after" : "") + " state=installed"};
+                    (t.kind == HookKind::After ? " kind=after" : t.kind == HookKind::Replace ? " kind=replace" : "") + " state=installed"};
     return {LogLevel::Warn, "HOOK", head(t) + " state=refused reason=" + t.reason};
 }
 

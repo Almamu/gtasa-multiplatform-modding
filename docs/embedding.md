@@ -158,6 +158,32 @@ DLL fills the same table from the symbols file and `RwEngineInstance`, and puts 
 `CPad::UpdatePads` and `CMenuManager::DrawFrontEnd` (in PC 1.0 `drawMenu()` is inlined). Details:
 [specs/005-pause-menu-ui/contracts/embed-ui.md](../specs/005-pause-menu-ui/contracts/embed-ui.md).
 
+## Mods
+
+gtasamf runs WebAssembly mods from `<user dir>/mods/` (Windows: next to the game exe), see
+[specs/006-wasm-mod-runtime](../specs/006-wasm-mod-runtime/). The host gives the mods their view of
+the game and calls gtasamf at the same points retail hooks:
+
+| Host call | Where | Retail equivalent (constitution VIII) |
+|---|---|---|
+| `gtasamf_embed_host.game` (a `gtasamf_embed_game` table, `GTASAMF_EMBED_HOST_V4_SIZE`) | the start call | the PC backend reads the same through the symbols file |
+| `gtasamf_embed_frame()` | at the start of `CGame::Process()`, each frame in play | 004's per-frame hook on `?Process@CGame@@SAXXZ` |
+| `gtasamf_embed_game_end()` | at the start of `CGame::Shutdown()` and `CGame::ShutDownForRestart()` | 004's game-shutdown hooks on both |
+| `gtasamf_embed_add_kill_to_provocation(ped_type)`, `_pick_zone_to_attack(&result)`, `_start_offensive_gang_war()`, `_update_territory_under_control_percentage()`, `_fill_zones_with_gang_colours(switch_off)` | the first statement of the game's function of that name (`CGangWars::`; `CTheZones::` for the last), returning at once when the call answers 1 | replace hooks at the start of those five symbols, installed only while a mod's policy differs from the game's rules |
+| `gtasamf_embed_after_hud_draw(w, h)` | right after `CHud::Draw()` returns | an after-hook on `?Draw@CHud@@SAXXZ` |
+
+The game table is optional and so is each of its members: a NULL entry turns off just that
+capability for mods (they get `GTASAMF_E_UNAVAILABLE`, never made-up data), and a host built with an
+older header passes a smaller `struct_size`. The five gang-war calls answer 0 (the game's own body
+runs) unless a mod's policy differs from the game's rules; then gtasamf runs its version of the
+function, reimplemented from the decompilation, over `gtasamf_embed_game.gang_wars`: the game's own
+statics and functions, typed and named as in the game. C++ code gets the original type names
+(`CZone`, `CZoneInfo`, `CVector`, `CAutomobile`, `Bool8`) as aliases in `namespace gtasamf::game`,
+apart from a host's own. Without that table the gangs capability is off and the five always answer
+0. On the first frame of a game (none running before it) the mods get `on_game_start`, so it always
+follows the game's initialisation. All these calls are main-thread only and no-ops before start, after stop, and with mods unavailable.
+Details: [contracts/embed-game.md](../specs/006-wasm-mod-runtime/contracts/embed-game.md).
+
 ## Windows: when gtasamf.asi is also installed
 
 The glue exports `gtasamf_embed_note_entrypoint` from the game executable. A `gtasamf.asi` of ABI

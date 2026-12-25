@@ -19,13 +19,18 @@ namespace gtasamf {
 
 // The lifecycle phases this feature hooks (spec FR-003).
 // Menu and Input (005): after drawMenu and after CPad::UpdatePads, for the UI.
-enum class HookPointId : std::uint8_t { GameInit, PerFrame, GameShutdown, Menu, Input };
-inline constexpr std::size_t kHookPointCount = 5;
-const char* to_string(HookPointId id); // "game-init", "per-frame", "game-shutdown", "menu", "input"
+// 006: GangPolicy (the five gang-war functions replaced while a mod's policy differs from the game's)
+// and HudDraw (after CHud::Draw: the mods' notifications in play).
+enum class HookPointId : std::uint8_t { GameInit, PerFrame, GameShutdown, Menu, Input, GangPolicy, HudDraw };
+inline constexpr std::size_t kHookPointCount = 7;
+const char* to_string(HookPointId id); // "game-init", "per-frame", "game-shutdown", "menu", "input",
+                                       // "gang-policy", "hud-draw"
 
 // Before: the core runs, then the game's function (004). After: the game's function, then the core
-// (005: the menu drawn, the pads read). The detour decides the order; the registry records it.
-enum class HookKind : std::uint8_t { Before, After };
+// (005: the menu drawn, the pads read). Replace (006, FR-023): the detour runs instead of the game's
+// function, a reimplementation from the decomp, and never calls the trampoline. Every kind hooks
+// the function's first instruction only. The detour decides the order; the registry records it.
+enum class HookKind : std::uint8_t { Before, After, Replace };
 
 enum class TargetState { Pending, Installed, Refused, Removed, RestoreFailed };
 const char* to_string(TargetState s);

@@ -18,8 +18,21 @@ add_executable(gtasamf_host_tests
   test_core_start.cpp
   test_core_state.cpp
   test_declared_build.cpp
+  test_gang_wars.cpp
   test_hook_registry.cpp
   test_ui.cpp
+  test_mods_manifest.cpp
+  test_mods_storage.cpp
+  test_mods_handles.cpp
+  test_mods_runtime.cpp
+  test_mods_lifecycle.cpp
+  test_mods_conformance.cpp
+  test_mods_ports.cpp
+  test_mods_debug.cpp
+  test_mods_devmode.cpp
+  test_mods_toggle.cpp
+  test_mods_faults.cpp
+  test_mods_hostapi.cpp
   test_ui_input.cpp
   test_ui_renderer.cpp
   test_log_line.cpp
@@ -39,7 +52,8 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
 endif()
 target_compile_definitions(gtasamf_host_tests PRIVATE
   "GTASAMF_TEST_DATA_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/data\""
-  "GTASAMF_SYMBOLS_FIXTURE=\"${CMAKE_CURRENT_SOURCE_DIR}/data/symbols/gta_sa.sample.symbols.txt\"")
+  "GTASAMF_SYMBOLS_FIXTURE=\"${CMAKE_CURRENT_SOURCE_DIR}/data/symbols/gta_sa.sample.symbols.txt\""
+  "GTASAMF_TEST_MODS_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/mods\"")
 
 add_test(NAME host COMMAND gtasamf_host_tests)
 
@@ -70,3 +84,9 @@ add_test(NAME variant_sources
          COMMAND "${CMAKE_COMMAND}" "-DROOT=${gtasamf_SOURCE_DIR}"
                  "-DVARIANTS=${GTASAMF_VARIANT_SOURCES_FILE}"
                  -P "${gtasamf_SOURCE_DIR}/cmake/CheckVariantSources.cmake")
+
+# 006 (T006): the generated host-interface bindings match api/host-interface.json.
+add_test(NAME host_interface_drift
+         COMMAND "${CMAKE_COMMAND}" "-DROOT=${gtasamf_SOURCE_DIR}"
+                 "-DTMP=${CMAKE_CURRENT_BINARY_DIR}/host_interface_drift"
+                 -P "${gtasamf_SOURCE_DIR}/cmake/CheckHostInterfaceDrift.cmake")

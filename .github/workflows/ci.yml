@@ -23,6 +23,15 @@ jobs:
           cmake --preset host
           cmake --build --preset host
           ctest --preset host
+      - name: Host unit tests, WAMR in switch dispatch (as every MSVC build runs it)
+        env:
+          CC: clang
+          CXX: clang++
+        run: |
+          cmake -S . -B build/host-switch -G Ninja -DCMAKE_BUILD_TYPE=Debug -DGTASAMF_BUILD_HOST_TESTS=ON \
+            -DCMAKE_C_FLAGS=-DWASM_ENABLE_LABELS_AS_VALUES=0
+          cmake --build build/host-switch --target gtasamf_host_tests
+          ./build/host-switch/tests/host/gtasamf_host_tests
       - name: Loader dialect check (C++98 sources, C89 headers)
         run: |
           cmake --preset loader-check
@@ -159,3 +168,30 @@ jobs:
             -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DGTASAMF_EMBED_ONLY=ON
           cmake --build build/embed-only
           test -f build/embed-only/core/gtasamf_embed.lib
+
+  runtimes:
+    # 006 (T027): the committed language runtimes must be what their sources build to, with the
+    # toolchain pinned by nixpkgs revision (runtimes/README.md). Binaryen's wasm-opt runs Asyncify over
+    # Lua (research R18); it's passed by path and kept off the PATH, or clang would run it after every
+    # link and change the bytes (runtimes/CMakeLists.txt).
+    name: Language runtimes rebuild to the committed bytes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - name: Rebuild lua.wasm and javascript.wasm
+        run: |
+          rm runtimes/lua/lua.wasm runtimes/js/javascript.wasm
+          binaryen=$(nix build --no-link --print-out-paths \
+            github:NixOS/nixpkgs/c555305170f8bdcc9d420912c04cdf3d6d61d08c#binaryen)
+          nix shell \
+            github:NixOS/nixpkgs/c555305170f8bdcc9d420912c04cdf3d6d61d08c#pkgsCross.wasi32.buildPackages.clang \
+            github:NixOS/nixpkgs/c555305170f8bdcc9d420912c04cdf3d6d61d08c#lld \
+            github:NixOS/nixpkgs/c555305170f8bdcc9d420912c04cdf3d6d61d08c#ninja \
+            github:NixOS/nixpkgs/c555305170f8bdcc9d420912c04cdf3d6d61d08c#cmake \
+            -c sh -c "cmake -S runtimes -B build/runtimes -G Ninja -DGTASAMF_WASM_OPT=$binaryen/bin/wasm-opt && cmake --build build/runtimes"
+      - name: Compare with the committed modules
+        run: |
+          git diff --exit-code --stat -- runtimes/lua/lua.wasm runtimes/js/javascript.wasm
+          grep -F "$(sha256sum runtimes/lua/lua.wasm | cut -d' ' -f1)" runtimes/README.md
+          grep -F "$(sha256sum runtimes/js/javascript.wasm | cut -d' ' -f1)" runtimes/README.md

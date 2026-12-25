@@ -1,0 +1,182 @@
+{
+  "comment": "gtasamf host interface: the single definition (constitution II, V; spec 006 research R4). Generated from it: include/gtasamf/mod/gtasamf.h, core/common/mods/host_api_table.inc, docs/api/host-interface-v1.md (and the Rust, Lua and JavaScript bindings). Never edit those by hand.",
+  "version": { "major": 1, "minor": 0 },
+  "module": "gtasamf",
+  "phases": {
+    "L": "loading: inside gtasamf_on_loaded",
+    "M": "menu: no game running",
+    "G": "game: a game is running",
+    "U": "unloading: inside gtasamf_on_unloading"
+  },
+  "types": {
+    "i32":          { "wasm": ["i32"], "c": "int32_t", "kind": "value" },
+    "i64":          { "wasm": ["i64"], "c": "int64_t", "kind": "value" },
+    "f32":          { "wasm": ["f32"], "c": "float", "kind": "value" },
+    "handle":       { "wasm": ["i32"], "c": "gtasamf_handle", "kind": "value" },
+    "str":          { "wasm": ["i32", "i32"], "c": "const char*", "kind": "str", "doc": "UTF-8 text: a pointer and a length in bytes" },
+    "bytes":        { "wasm": ["i32", "i32"], "c": "const void*", "kind": "bytes", "doc": "bytes to read: a pointer and a length" },
+    "out_bytes":    { "wasm": ["i32", "i32"], "c": "void*", "kind": "out_bytes", "doc": "a buffer to fill: a pointer and its capacity" },
+    "out_i32":      { "wasm": ["i32"], "c": "int32_t*", "kind": "out", "size": 4 },
+    "out_i64":      { "wasm": ["i32"], "c": "int64_t*", "kind": "out", "size": 8 },
+    "out_f32":      { "wasm": ["i32"], "c": "float*", "kind": "out", "size": 4 },
+    "out_handle":   { "wasm": ["i32"], "c": "gtasamf_handle*", "kind": "out", "size": 4 },
+    "out_vec3":     { "wasm": ["i32"], "c": "gtasamf_vec3*", "kind": "out", "size": 12 },
+    "in_vec3":      { "wasm": ["i32"], "c": "const gtasamf_vec3*", "kind": "in", "size": 12 },
+    "out_zone_info":   { "wasm": ["i32"], "c": "gtasamf_zone_info*", "kind": "out", "size": 24 },
+    "out_collectible": { "wasm": ["i32"], "c": "gtasamf_collectible*", "kind": "out", "size": 16 },
+    "in_page_items":   { "wasm": ["i32", "i32"], "c": "const gtasamf_page_item*", "kind": "in_array", "size": 16, "doc": "an array and its count" },
+    "var_i32":      { "wasm": ["i32"], "c": "int32_t*", "kind": "var", "size": 4, "doc": "a variable in the mod's memory the debug menu reads and writes between frames" },
+    "var_f32":      { "wasm": ["i32"], "c": "float*", "kind": "var", "size": 4 },
+    "var_bool":     { "wasm": ["i32"], "c": "int32_t*", "kind": "var", "size": 4 },
+    "var_text":     { "wasm": ["i32", "i32"], "c": "char*", "kind": "var_bytes", "doc": "a text buffer and its capacity" }
+  },
+  "structs": [
+    { "name": "vec3", "size": 12, "doc": "a position in metres", "fields": [
+      { "name": "x", "type": "f32" }, { "name": "y", "type": "f32" }, { "name": "z", "type": "f32" } ] },
+    { "name": "zone_info", "size": 24, "doc": "a gang territory zone", "fields": [
+      { "name": "centre_x", "type": "f32" }, { "name": "centre_y", "type": "f32" },
+      { "name": "owner", "type": "i32", "doc": "the gang with the highest density, or -1" },
+      { "name": "densities", "type": "u8[10]", "doc": "each gang's density, GTASAMF_GANG_*" },
+      { "name": "reserved", "type": "u8[2]" } ] },
+    { "name": "collectible", "size": 16, "doc": "a collectible's place and state", "fields": [
+      { "name": "position", "type": "vec3" }, { "name": "collected", "type": "i32", "doc": "1 collected, 0 not" } ] },
+    { "name": "page_item", "size": 16, "doc": "one line of a mod page", "fields": [
+      { "name": "kind", "type": "i32", "doc": "GTASAMF_ITEM_*" },
+      { "name": "texture", "type": "i32", "doc": "a texture handle for ITEM_ICON_TEXT, else 0" },
+      { "name": "text", "type": "i32", "doc": "pointer to UTF-8 text in the mod's memory" },
+      { "name": "text_len", "type": "i32" } ] }
+  ],
+  "constants": [
+    { "group": "status", "name": "OK", "value": 0, "doc": "success" },
+    { "group": "status", "name": "W_OVERRIDDEN", "value": 1, "doc": "done, but another mod had set a different value (shared settings such as the gang policy)" },
+    { "group": "status", "name": "E_PHASE", "value": -1, "doc": "not valid in the current lifecycle phase" },
+    { "group": "status", "name": "E_HANDLE", "value": -2, "doc": "not a live handle of this mod" },
+    { "group": "status", "name": "E_ARG", "value": -3, "doc": "an argument is out of range or malformed" },
+    { "group": "status", "name": "E_LIMIT", "value": -4, "doc": "a per-mod limit was reached" },
+    { "group": "status", "name": "E_UNAVAILABLE", "value": -5, "doc": "the capability isn't available on this build" },
+    { "group": "status", "name": "E_NOT_FOUND", "value": -6, "doc": "no such item (setting, file, zone, collectible)" },
+    { "group": "status", "name": "E_IO", "value": -7, "doc": "reading or writing a file failed" },
+
+    { "group": "log", "name": "LOG_DEBUG", "value": 0 }, { "group": "log", "name": "LOG_INFO", "value": 1 },
+    { "group": "log", "name": "LOG_WARN", "value": 2 }, { "group": "log", "name": "LOG_ERROR", "value": 3 },
+
+    { "group": "capability", "name": "CAP_PLAYER", "value": 1 },
+    { "group": "capability", "name": "CAP_SCRIPT_VARS", "value": 2 },
+    { "group": "capability", "name": "CAP_STATS", "value": 3 },
+    { "group": "capability", "name": "CAP_GANGS", "value": 4 },
+    { "group": "capability", "name": "CAP_COLLECTIBLES", "value": 5 },
+    { "group": "capability", "name": "CAP_BLIPS", "value": 6 },
+    { "group": "capability", "name": "CAP_NOTIFY", "value": 7 },
+
+    { "group": "gang", "name": "GANG_BALLAS", "value": 0 }, { "group": "gang", "name": "GANG_GROVE", "value": 1 },
+    { "group": "gang", "name": "GANG_VAGOS", "value": 2 }, { "group": "gang", "name": "GANG_RIFA", "value": 3 },
+    { "group": "gang", "name": "GANG_DA_NANG", "value": 4 }, { "group": "gang", "name": "GANG_MAFIA", "value": 5 },
+    { "group": "gang", "name": "GANG_TRIADS", "value": 6 }, { "group": "gang", "name": "GANG_AZTECAS", "value": 7 },
+    { "group": "gang", "name": "GANG_UNUSED_1", "value": 8 }, { "group": "gang", "name": "GANG_UNUSED_2", "value": 9 },
+
+    { "group": "zone_colour", "name": "ZONE_COLOUR_OWNER", "value": 0, "doc": "the game's own: a zone's colour blends the first three gangs' (Ballas, Families, Vagos) by strength" },
+    { "group": "zone_colour", "name": "ZONE_COLOUR_DENSITY_BLEND", "value": 1, "doc": "every gang's colour blends into a zone's, by strength (as ExGangWars)" },
+
+    { "group": "collectible", "name": "COLLECTIBLE_TAG", "value": 0 },
+    { "group": "collectible", "name": "COLLECTIBLE_SNAPSHOT", "value": 1 },
+    { "group": "collectible", "name": "COLLECTIBLE_HORSESHOE", "value": 2 },
+    { "group": "collectible", "name": "COLLECTIBLE_OYSTER", "value": 3 },
+    { "group": "collectible", "name": "COLLECTIBLE_UNIQUE_JUMP", "value": 4 },
+
+    { "group": "blip_icon", "name": "BLIP_MARKER", "value": 0, "doc": "a plain coloured marker (the colour argument)" },
+    { "group": "blip_icon", "name": "BLIP_TAG", "value": 1 }, { "group": "blip_icon", "name": "BLIP_CAMERA", "value": 2 },
+    { "group": "blip_icon", "name": "BLIP_HORSESHOE", "value": 3 }, { "group": "blip_icon", "name": "BLIP_OYSTER", "value": 4 },
+    { "group": "blip_icon", "name": "BLIP_JUMP", "value": 5 },
+
+    { "group": "item", "name": "ITEM_TEXT", "value": 0 }, { "group": "item", "name": "ITEM_ICON_TEXT", "value": 1 },
+    { "group": "item", "name": "ITEM_SEPARATOR", "value": 2 }
+  ],
+  "functions": [
+    { "name": "api_version", "group": "core", "phases": "LMGU", "params": [], "result": "i32",
+      "doc": "The host interface version the core offers: major << 16 | minor." },
+    { "name": "capability", "group": "core", "phases": "LMGU", "params": [ { "name": "id", "type": "i32" } ], "result": "i32",
+      "doc": "1 if the running build provides the capability (GTASAMF_CAP_*), 0 if not." },
+    { "name": "log", "group": "core", "phases": "LMGU", "params": [ { "name": "level", "type": "i32" }, { "name": "text", "type": "str" } ], "result": "i32",
+      "doc": "Writes a MOD_LOG line attributed to the mod (at most 100 lines a second; more are dropped)." },
+    { "name": "game_time_ms", "group": "core", "phases": "MG", "params": [ { "name": "out", "type": "out_i64" } ], "result": "i32",
+      "doc": "The game clock in milliseconds." },
+    { "name": "frame_counter", "group": "core", "phases": "MG", "params": [ { "name": "out", "type": "out_i32" } ], "result": "i32",
+      "doc": "The game's frame counter." },
+    { "name": "game_running", "group": "core", "phases": "LMGU", "params": [], "result": "i32",
+      "doc": "1 while a game runs, 0 otherwise." },
+
+    { "name": "player_position", "group": "player", "capability": "CAP_PLAYER", "phases": "G", "params": [ { "name": "out", "type": "out_vec3" } ], "result": "i32", "doc": "The player's position." },
+    { "name": "player_health", "group": "player", "capability": "CAP_PLAYER", "phases": "G", "params": [ { "name": "out", "type": "out_f32" } ], "result": "i32", "doc": "The player's health." },
+    { "name": "player_armour", "group": "player", "capability": "CAP_PLAYER", "phases": "G", "params": [ { "name": "out", "type": "out_f32" } ], "result": "i32", "doc": "The player's armour." },
+    { "name": "player_money", "group": "player", "capability": "CAP_PLAYER", "phases": "G", "params": [ { "name": "out", "type": "out_i32" } ], "result": "i32", "doc": "The player's money." },
+    { "name": "player_wanted_level", "group": "player", "capability": "CAP_PLAYER", "phases": "G", "params": [ { "name": "out", "type": "out_i32" } ], "result": "i32", "doc": "The player's wanted level, 0 to 6." },
+    { "name": "player_in_vehicle", "group": "player", "capability": "CAP_PLAYER", "phases": "G", "params": [ { "name": "out_model", "type": "out_i32" } ], "result": "i32", "doc": "The model of the vehicle the player is in, or -1 on foot." },
+
+    { "name": "script_global_i32", "group": "script", "capability": "CAP_SCRIPT_VARS", "phases": "G", "params": [ { "name": "index", "type": "i32" }, { "name": "out", "type": "out_i32" } ], "result": "i32",
+      "doc": "A global variable of the main mission script, by index, as an integer." },
+    { "name": "script_global_f32", "group": "script", "capability": "CAP_SCRIPT_VARS", "phases": "G", "params": [ { "name": "index", "type": "i32" }, { "name": "out", "type": "out_f32" } ], "result": "i32",
+      "doc": "A global variable of the main mission script, by index, as a float." },
+    { "name": "stat_get", "group": "stats", "capability": "CAP_STATS", "phases": "G", "params": [ { "name": "id", "type": "i32" }, { "name": "out", "type": "out_f32" } ], "result": "i32",
+      "doc": "One of the game's statistics, by the game's stat id." },
+
+    { "name": "zone_count", "group": "gangs", "capability": "CAP_GANGS", "phases": "G", "params": [ { "name": "out", "type": "out_i32" } ], "result": "i32", "doc": "How many gang territory zones there are." },
+    { "name": "zone_get", "group": "gangs", "capability": "CAP_GANGS", "phases": "G", "params": [ { "name": "zone", "type": "i32" }, { "name": "out", "type": "out_zone_info" } ], "result": "i32", "doc": "A territory zone's centre, owner and gang densities." },
+    { "name": "gangs_set_fightable", "group": "gangs", "capability": "CAP_GANGS", "phases": "LMG", "params": [ { "name": "gang", "type": "i32" }, { "name": "on", "type": "i32" } ], "result": "i32",
+      "doc": "Gang-war policy: whether a gang can be provoked into, and attack in, gang wars (the game's own: Ballas and Vagos)." },
+    { "name": "gangs_set_defensive_wars_anywhere", "group": "gangs", "capability": "CAP_GANGS", "phases": "LMG", "params": [ { "name": "on", "type": "i32" } ], "result": "i32",
+      "doc": "Gang-war policy: whether defensive wars can happen in any zone the player holds." },
+    { "name": "gangs_set_zone_colour_mode", "group": "gangs", "capability": "CAP_GANGS", "phases": "LMG", "params": [ { "name": "mode", "type": "i32" } ], "result": "i32",
+      "doc": "Gang-war policy: how the map colours territories (GTASAMF_ZONE_COLOUR_*)." },
+
+    { "name": "collectible_count", "group": "collectibles", "capability": "CAP_COLLECTIBLES", "phases": "G", "params": [ { "name": "kind", "type": "i32" }, { "name": "out", "type": "out_i32" } ], "result": "i32", "doc": "How many collectibles of a kind (GTASAMF_COLLECTIBLE_*) exist." },
+    { "name": "collectible_get", "group": "collectibles", "capability": "CAP_COLLECTIBLES", "phases": "G", "params": [ { "name": "kind", "type": "i32" }, { "name": "index", "type": "i32" }, { "name": "out", "type": "out_collectible" } ], "result": "i32", "doc": "A collectible's position and whether it was collected." },
+
+    { "name": "blip_add", "group": "blips", "capability": "CAP_BLIPS", "phases": "G", "params": [ { "name": "position", "type": "in_vec3" }, { "name": "icon", "type": "i32" }, { "name": "colour_rgba", "type": "i32" }, { "name": "out", "type": "out_handle" } ], "result": "i32",
+      "doc": "Adds a radar blip (GTASAMF_BLIP_*; the colour is used by BLIP_MARKER). Limit 64 per mod; removed at game restart and unload." },
+    { "name": "blip_move", "group": "blips", "capability": "CAP_BLIPS", "phases": "G", "params": [ { "name": "blip", "type": "handle" }, { "name": "position", "type": "in_vec3" } ], "result": "i32", "doc": "Moves a blip." },
+    { "name": "blip_set_always_visible", "group": "blips", "capability": "CAP_BLIPS", "phases": "G", "params": [ { "name": "blip", "type": "handle" }, { "name": "on", "type": "i32" } ], "result": "i32", "doc": "Shows the blip at the radar's edge when it's out of range." },
+    { "name": "blip_remove", "group": "blips", "capability": "CAP_BLIPS", "phases": "G", "params": [ { "name": "blip", "type": "handle" } ], "result": "i32", "doc": "Removes a blip." },
+
+    { "name": "notify", "group": "notify", "capability": "CAP_NOTIFY", "phases": "MG", "params": [ { "name": "text", "type": "str" }, { "name": "texture", "type": "handle" }, { "name": "seconds", "type": "f32" } ], "result": "i32",
+      "doc": "Shows a notification at the top right (text up to 256 bytes, an optional texture or 0, 1 to 10 seconds; 8 queued per mod)." },
+    { "name": "help_message", "group": "notify", "capability": "CAP_NOTIFY", "phases": "G", "params": [ { "name": "text", "type": "str" } ], "result": "i32",
+      "doc": "Shows the text in the game's own help box." },
+
+    { "name": "texture_load", "group": "textures", "phases": "LMG", "params": [ { "name": "path", "type": "str" }, { "name": "out", "type": "out_handle" } ], "result": "i32",
+      "doc": "Loads a PNG (up to 1024 pixels a side) from the mod's assets/ folder. Limit 32 per mod." },
+    { "name": "texture_free", "group": "textures", "phases": "LMGU", "params": [ { "name": "texture", "type": "handle" } ], "result": "i32", "doc": "Frees a texture." },
+
+    { "name": "page_create", "group": "page", "phases": "LMG", "params": [ { "name": "title", "type": "str" }, { "name": "out", "type": "out_handle" } ], "result": "i32",
+      "doc": "Creates the mod's page in gtasamf's window (one per mod; title up to 64 bytes)." },
+    { "name": "page_set_items", "group": "page", "phases": "LMG", "params": [ { "name": "page", "type": "handle" }, { "name": "items", "type": "in_page_items" } ], "result": "i32",
+      "doc": "Replaces the page's lines (up to 64 items, each text up to 256 bytes)." },
+
+    { "name": "setting_get_i32", "group": "settings", "phases": "LMGU", "params": [ { "name": "name", "type": "str" }, { "name": "default_value", "type": "i32" }, { "name": "out", "type": "out_i32" } ], "result": "i32", "doc": "Reads a setting, or the default when it isn't set." },
+    { "name": "setting_set_i32", "group": "settings", "phases": "LMGU", "params": [ { "name": "name", "type": "str" }, { "name": "value", "type": "i32" } ], "result": "i32", "doc": "Writes a setting (kept between starts)." },
+    { "name": "setting_get_f32", "group": "settings", "phases": "LMGU", "params": [ { "name": "name", "type": "str" }, { "name": "default_value", "type": "f32" }, { "name": "out", "type": "out_f32" } ], "result": "i32", "doc": "Reads a setting, or the default." },
+    { "name": "setting_set_f32", "group": "settings", "phases": "LMGU", "params": [ { "name": "name", "type": "str" }, { "name": "value", "type": "f32" } ], "result": "i32", "doc": "Writes a setting." },
+    { "name": "setting_get_str", "group": "settings", "phases": "LMGU", "params": [ { "name": "name", "type": "str" }, { "name": "default_value", "type": "str" }, { "name": "out", "type": "out_bytes" }, { "name": "out_len", "type": "out_i32" } ], "result": "i32",
+      "doc": "Reads a text setting (or the default) into the buffer; out_len gets its full length in bytes." },
+    { "name": "setting_set_str", "group": "settings", "phases": "LMGU", "params": [ { "name": "name", "type": "str" }, { "name": "value", "type": "str" } ], "result": "i32", "doc": "Writes a text setting (up to 1 KiB)." },
+
+    { "name": "data_size", "group": "data", "phases": "LMGU", "params": [ { "name": "out", "type": "out_i32" } ], "result": "i32", "doc": "The size of the mod's saved data, 0 when there's none." },
+    { "name": "data_read", "group": "data", "phases": "LMGU", "params": [ { "name": "buffer", "type": "out_bytes" }, { "name": "out_read", "type": "out_i32" } ], "result": "i32", "doc": "Reads the mod's saved data into the buffer." },
+    { "name": "data_write", "group": "data", "phases": "LMGU", "params": [ { "name": "data", "type": "bytes" } ], "result": "i32", "doc": "Replaces the mod's saved data (up to 1 MiB; written safely)." },
+
+    { "name": "debug_i32", "group": "debug", "phases": "LMG", "params": [ { "name": "name", "type": "str" }, { "name": "variable", "type": "var_i32" }, { "name": "min", "type": "i32" }, { "name": "max", "type": "i32" } ], "result": "i32",
+      "doc": "Shows an integer variable in the debug menu, editable between min and max." },
+    { "name": "debug_f32", "group": "debug", "phases": "LMG", "params": [ { "name": "name", "type": "str" }, { "name": "variable", "type": "var_f32" }, { "name": "min", "type": "f32" }, { "name": "max", "type": "f32" } ], "result": "i32", "doc": "Shows a float variable." },
+    { "name": "debug_bool", "group": "debug", "phases": "LMG", "params": [ { "name": "name", "type": "str" }, { "name": "variable", "type": "var_bool" } ], "result": "i32", "doc": "Shows a toggle (0 or 1)." },
+    { "name": "debug_text", "group": "debug", "phases": "LMG", "params": [ { "name": "name", "type": "str" }, { "name": "buffer", "type": "var_text" } ], "result": "i32", "doc": "Shows an editable text buffer." },
+    { "name": "debug_action", "group": "debug", "phases": "LMG", "params": [ { "name": "name", "type": "str" }, { "name": "id", "type": "i32" } ], "result": "i32",
+      "doc": "Shows a button; pressing it raises gtasamf_on_debug_action(id). Limit 128 debug entries per mod." }
+  ],
+  "events": [
+    { "name": "on_loaded", "params": [ { "name": "api_minor", "type": "i32" } ], "limit": 50000000, "doc": "After the mod is instantiated; api_minor is the core's minor version." },
+    { "name": "on_game_start", "params": [ { "name": "started_mid_game", "type": "i32" } ], "limit": 50000000, "doc": "On the first frame of a game, after its initialisation, or when the mod is enabled during one (started_mid_game = 1)." },
+    { "name": "on_frame", "params": [ { "name": "dt_seconds", "type": "f32" } ], "limit": 5000000, "doc": "Each frame while a game runs." },
+    { "name": "on_game_end", "params": [], "limit": 5000000, "doc": "When the game shuts down or restarts." },
+    { "name": "on_debug_action", "params": [ { "name": "id", "type": "i32" } ], "limit": 5000000, "doc": "A debug-menu button of the mod was pressed." },
+    { "name": "on_unloading", "params": [], "limit": 5000000, "doc": "Before the mod is unloaded." }
+  ]
+}

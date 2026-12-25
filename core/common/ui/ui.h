@@ -18,7 +18,6 @@
 
 namespace gtasamf::ui {
 
-class MockupMods;
 
 // What the notice and the UI show about this session.
 struct UiInfo {
@@ -85,10 +84,14 @@ public:
     // Right after drawMenu, inside the camera update: draws the notice (and the UI when open) when
     // the game drew its menu.
     void after_draw_menu(bool menu_active, std::uint32_t game_state);
+    // 006: right after CHud::Draw, each frame in play (retail: an after-hook; sa_modern:
+    // gtasamf_embed_after_hud_draw): draws the overlay (the mods' notifications) when the menu
+    // didn't draw this frame. A no-op without an overlay.
+    void after_hud_draw(int screen_w, int screen_h);
 
     // research R7: other parts of the framework (and later mods) add windows. draw() calls ImGui
     // itself (Begin/End). A panel that throws or faults is disabled and logged once.
-    int register_panel(const std::string& owner, const std::string& title, Draw draw);
+    int register_panel(const std::string& owner, const std::string& title, Draw draw, bool shown = true);
     void unregister_panel(int id);
     // The game's own cursor (screen pixels) for the next after_update_pads; without it the UI follows
     // the mouse's movement from the centre. Either way, while open the UI draws its cursor there, on top
@@ -117,6 +120,10 @@ private:
     void set_open(bool open, const char* by);
     void draw_panels();
     void draw_window_list();
+    void draw_overlay(bool in_menu);
+    void begin_frame(std::uint64_t t0);
+    void end_frame(std::uint64_t t0);
+    bool overlay_faulted_ = false;
     void log(LogLevel level, const char* event, const std::string& message);
 
     bool available_ = false;
@@ -141,8 +148,23 @@ private:
     int next_panel_ = 1;
     UiStats stats_;
     std::string label_;
-    std::unique_ptr<MockupMods> mockup_;
     bool stats_logged_ = false;
 };
+
+// 006: the Mods window (core/common/ui/ui_mods_window.cpp). The UI registers it as its first panel
+// (owner core/mods); what it draws is set by the mods session when it starts, so the UI itself never
+// depends on the mods code. Until then, or without mods, the window says they're unavailable.
+inline constexpr const char* kModsWindowTitle = "Mods";
+using ModsWindowDraw = void (*)(const UiInfo& info, const std::string& label, UiRect area);
+void set_mods_window(ModsWindowDraw draw);
+// 006: the debug menu (core/common/ui/ui_debug_menu.cpp, US5): a panel of its own (owner core/debug),
+// hidden until ticked in the window list, set by the mods session the same way.
+inline constexpr const char* kDebugWindowTitle = "Debug";
+void set_debug_window(ModsWindowDraw draw);
+
+// 006: drawn on top of everything, in menus (in_menu) and in play (Ui::after_hud_draw): the mods'
+// notifications. Set by the mods session; nullptr draws nothing.
+using OverlayDraw = void (*)(UiRect screen, bool in_menu);
+void set_overlay(OverlayDraw draw);
 
 } // namespace gtasamf::ui

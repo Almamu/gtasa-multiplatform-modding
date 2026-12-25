@@ -4,6 +4,8 @@
 # FR-009). Also checks that
 # identify_declared is only called from code compiled for the embedded core. 005 (T031): the UI's PC
 # backend (pc_ui) never in gtasamf_embed, its embed API (ui_embed) never in the DLL; common/ui/* in both.
+# 006 (T057): the PC game backend (pc_game_backend, pc_gang_wars) never in gtasamf_embed, the fake
+# game backend in neither.
 # Usage: cmake -DROOT=<repo> -DVARIANTS=<build>/gtasamf_variant_sources.cmake -P CheckVariantSources.cmake
 
 include("${VARIANTS}")
@@ -23,6 +25,17 @@ foreach(_src IN LISTS EMBED_SOURCES)
   # 005: the PC backend of the UI reads the game by symbol; the embedded core gets the host's table
   if(_src MATCHES "pc_ui")
     list(APPEND _errors "gtasamf_embed contains ${_src} (the UI's PC backend is the PC DLL's only)")
+  endif()
+  # 006 (T057): the game backend and gang-war hooks of the PC DLL read the game by symbol; the
+  # embedded core gets the host's game table
+  if(_src MATCHES "(pc_game_backend|pc_gang_wars)")
+    list(APPEND _errors "gtasamf_embed contains ${_src} (the PC game backend is the PC DLL's only)")
+  endif()
+endforeach()
+# 006 (T057): the fake game backend is for the host tests only, never in a shipped core
+foreach(_src IN LISTS EMBED_SOURCES DLL_SOURCES)
+  if(_src MATCHES "fake_game_backend")
+    list(APPEND _errors "a shipped core contains ${_src} (the fake game backend is the host tests' only)")
   endif()
 endforeach()
 foreach(_src IN LISTS DLL_SOURCES)

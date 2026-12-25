@@ -1,0 +1,8 @@
+Collectibles on Radar for gtasamf is a port of kong78's "Collectibles on Radar" for GTA San Andreas
+(https://github.com/kong78/collectibles-on-radar-gta-sa), licensed under the Apache License,
+Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0).
+
+Changes from the original: rewritten in Lua against gtasamf's host interface v1 instead of
+patching the game; radar blips instead of radar traces drawn each frame; "nearby" is a distance
+setting instead of the radar's circle; the on/off key is gtasamf's Mods window; the [EXTRA] street
+pickups (bribes, armours, weapons) aren't ported.

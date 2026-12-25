@@ -224,3 +224,16 @@ void PcUi::shutdown(bool release_rw)
 }
 
 } // namespace gtasamf::pc
+
+namespace gtasamf::pc {
+
+void PcUi::after_hud_draw()
+{
+    if (!started_ || !ui_.available() || !rs_global_) return;
+    int w = 0, h = 0;
+    std::memcpy(&w, rs_global_ + 4, 4);
+    std::memcpy(&h, rs_global_ + 8, 4);
+    ui_.after_hud_draw(w, h);
+}
+
+} // namespace gtasamf::pc

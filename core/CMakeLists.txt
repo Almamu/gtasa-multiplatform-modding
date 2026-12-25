@@ -48,11 +48,28 @@ set(GTASAMF_MINHOOK_SOURCES
 set(GTASAMF_CORE_UI
   common/ui/ui.cpp
   common/ui/ui_renderer.cpp
-  common/ui/ui_input.cpp
-  common/ui/ui_mockup_mods.cpp)
+  common/ui/ui_input.cpp)
 set(GTASAMF_CORE_UI_PC
   platform/windows/pc_ui.cpp
   platform/windows/ui_guard_win32.cpp)
+# 006: the WebAssembly mod runtime, the mod manager and the host interface (common), the retail game
+# backend (PC DLL only). The fake backend is for host tests only.
+set(GTASAMF_CORE_MODS
+  common/mods/runtime.cpp
+  common/mods/manifest.cpp
+  common/mods/storage.cpp
+  common/mods/mods_session.cpp
+  common/ui/ui_mods_window.cpp
+  common/ui/ui_debug_menu.cpp
+  common/ui/ui_notifications.cpp
+  common/mods/handles.cpp
+  common/mods/mod_manager.cpp
+  common/mods/host_api.cpp
+  common/mods/gang_wars.cpp
+  "${_gen}/mods/runtimes_data.inc")
+set(GTASAMF_CORE_MODS_PC
+  platform/windows/pc_game_backend.cpp
+  platform/windows/pc_gang_wars.cpp)
 set(GTASAMF_CORE_UI_EMBED
   common/ui/ui_embed.cpp)
 if(WIN32)
@@ -66,6 +83,84 @@ set(GTASAMF_IMGUI_SOURCES
   "${_root}/third_party/imgui/imgui_tables.cpp"
   "${_root}/third_party/imgui/imgui_widgets.cpp")
 set(GTASAMF_IMGUI_DEFS IMGUI_DISABLE_DEMO_WINDOWS IMGUI_DISABLE_OBSOLETE_FUNCTIONS)
+# WAMR 2.4.6 (third_party/wamr/README.md), vendored subset: the fast interpreter with instruction
+# metering, no exception handling, no AOT/JIT/WASI, software bounds checks only (no signal or
+# exception handlers in the game), the portable invokeNative (spec 006, research R1, R14, R17).
+set(_wamr "${_root}/third_party/wamr/core")
+file(GLOB GTASAMF_WAMR_SOURCES
+  "${_wamr}/iwasm/common/*.c" "${_wamr}/shared/utils/*.c" "${_wamr}/shared/mem-alloc/*.c"
+  "${_wamr}/shared/mem-alloc/ems/*.c")
+list(APPEND GTASAMF_WAMR_SOURCES
+  "${_wamr}/iwasm/common/arch/invokeNative_general.c"
+  "${_wamr}/iwasm/interpreter/wasm_interp_fast.c"
+  "${_wamr}/iwasm/interpreter/wasm_loader.c"
+  "${_wamr}/iwasm/interpreter/wasm_runtime.c")
+if(WIN32)
+  set(_wamr_platform windows)
+  file(GLOB _wamr_platform_sources "${_wamr}/shared/platform/windows/*.c" "${_wamr}/shared/platform/windows/*.cpp")
+  list(REMOVE_ITEM _wamr_platform_sources "${_wamr}/shared/platform/windows/win_file.c"
+       "${_wamr}/shared/platform/windows/win_socket.c"
+       "${_wamr}/shared/platform/windows/win_clock.c") # sockets, files and clocks: WASI's only
+  list(APPEND _wamr_platform_sources "${_wamr}/shared/platform/common/memory/mremap.c"
+       "${CMAKE_CURRENT_SOURCE_DIR}/common/mods/wamr_win_stubs.c") # no ws2_32 in the game
+  set(GTASAMF_WAMR_DEFS BH_PLATFORM_WINDOWS HAVE_STRUCT_TIMESPEC _WINSOCK_DEPRECATED_NO_WARNINGS)
+else()
+  if(APPLE)
+    set(_wamr_platform darwin)
+    set(GTASAMF_WAMR_DEFS BH_PLATFORM_DARWIN WASM_HAVE_MREMAP=0)
+    set(_wamr_extra "${_wamr}/shared/platform/common/memory/mremap.c")
+  else()
+    set(_wamr_platform linux)
+    set(GTASAMF_WAMR_DEFS BH_PLATFORM_LINUX WASM_HAVE_MREMAP=1 _GNU_SOURCE)
+    set(_wamr_extra "")
+  endif()
+  file(GLOB _wamr_platform_sources "${_wamr}/shared/platform/${_wamr_platform}/*.c"
+       "${_wamr}/shared/platform/common/posix/*.c")
+  list(REMOVE_ITEM _wamr_platform_sources "${_wamr}/shared/platform/common/posix/posix_file.c"
+       "${_wamr}/shared/platform/common/posix/posix_clock.c"
+       "${_wamr}/shared/platform/common/posix/posix_socket.c")
+  list(APPEND _wamr_platform_sources ${_wamr_extra})
+endif()
+list(APPEND GTASAMF_WAMR_SOURCES ${_wamr_platform_sources})
+list(APPEND GTASAMF_WAMR_DEFS
+  "WASM_RUNTIME_API_EXTERN=" "WASM_API_EXTERN=" # static: no dllimport/dllexport (mods/wamr.h)
+  WASM_ENABLE_INTERP=1 WASM_ENABLE_FAST_INTERP=1 WASM_ENABLE_AOT=0 WASM_ENABLE_JIT=0
+  WASM_ENABLE_FAST_JIT=0 WASM_ENABLE_LAZY_JIT=0 WASM_ENABLE_LIBC_BUILTIN=0 WASM_ENABLE_LIBC_WASI=0
+  WASM_ENABLE_EXCE_HANDLING=0 WASM_ENABLE_TAGS=0 WASM_ENABLE_INSTRUCTION_METERING=1
+  WASM_ENABLE_BULK_MEMORY=1 WASM_ENABLE_REF_TYPES=1 WASM_ENABLE_SIMD=0 WASM_ENABLE_MULTI_MODULE=0
+  WASM_ENABLE_SHARED_MEMORY=0 WASM_ENABLE_THREAD_MGR=0 WASM_ENABLE_MINI_LOADER=0
+  WASM_DISABLE_HW_BOUND_CHECK=1 WASM_DISABLE_STACK_HW_BOUND_CHECK=1
+  WASM_DISABLE_WAKEUP_BLOCKING_OP=1 WASM_ENABLE_INVOKE_NATIVE_GENERAL=1
+  BH_MALLOC=wasm_runtime_malloc BH_FREE=wasm_runtime_free)
+# WAMR enables labels-as-values dispatch only for __GNUC__, which clang-cl doesn't define, so the
+# clang-cl cores (the retail core, the Windows embed presets) ran the slower switch dispatch (about
+# 1.4x on the script runtimes, research R17). Any Clang has the extension; only MSVC's cl lacks it.
+# CI's switch-dispatch job forces 0 through CMAKE_C_FLAGS, which wins.
+if(CMAKE_C_COMPILER_ID STREQUAL "Clang" AND NOT CMAKE_C_FLAGS MATCHES "WASM_ENABLE_LABELS_AS_VALUES")
+  list(APPEND GTASAMF_WAMR_DEFS WASM_ENABLE_LABELS_AS_VALUES=1)
+endif()
+set(GTASAMF_WAMR_INCLUDES
+  "${_wamr}" "${_wamr}/iwasm/include" "${_wamr}/iwasm/common" "${_wamr}/iwasm/interpreter"
+  "${_wamr}/shared/utils" "${_wamr}/shared/mem-alloc" "${_wamr}/shared/platform/include"
+  "${_wamr}/shared/platform/${_wamr_platform}"
+  "${_root}/third_party/stb"  # stb_image, for mod textures (host_api.cpp)
+  "${_gen}/mods")             # runtimes_data.inc, the embedded language runtimes (mod_manager.cpp)
+# gtasamf_add_wamr(<name> [compile options...]): WAMR as an object library, per core variant (the
+# architecture comes from the compiler, core/common/mods/wamr_target.h).
+function(gtasamf_add_wamr name)
+  add_library(${name} OBJECT ${GTASAMF_WAMR_SOURCES})
+  target_include_directories(${name} PUBLIC ${GTASAMF_WAMR_INCLUDES})
+  target_compile_definitions(${name} PUBLIC ${GTASAMF_WAMR_DEFS})
+  set(_force "${CMAKE_CURRENT_SOURCE_DIR}/common/mods/wamr_target.h")
+  if(MSVC)
+    target_compile_options(${name} PRIVATE /W0 "/FI${_force}")
+  else()
+    target_compile_options(${name} PRIVATE -w -include "${_force}")
+  endif()
+  set_target_properties(${name} PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  target_compile_options(${name} PRIVATE ${ARGN})
+endfunction()
+
 # gtasamf_add_imgui(<name> [compile options...]): ImGui as an object library, so each variant gets
 # its own flags (a host's architecture flags for the embedded core).
 function(gtasamf_add_imgui name)
@@ -110,9 +205,25 @@ list(APPEND GTASAMF_EMBED_GLUE
 # What each variant is made of, for the variant-source guard (tests/host, CTest).
 set(_variants_file "${gtasamf_BINARY_DIR}/gtasamf_variant_sources.cmake")
 file(WRITE "${_variants_file}"
-  "set(DLL_SOURCES \"${GTASAMF_CORE_SHARED};${GTASAMF_CORE_CATALOG};${GTASAMF_CORE_SYMBOLS};${GTASAMF_CORE_SYMBOLS_WIN32};${GTASAMF_CORE_UI};${GTASAMF_CORE_UI_PC};${GTASAMF_CORE_HOOKS};${GTASAMF_CORE_HOOKS_WIN32};${GTASAMF_MINHOOK_SOURCES};${GTASAMF_CORE_DLL_BACKEND}\")\n"
-  "set(EMBED_SOURCES \"${GTASAMF_CORE_SHARED};${GTASAMF_CORE_DECLARED};${GTASAMF_EMBED_BACKEND};${GTASAMF_CORE_UI};${GTASAMF_CORE_UI_EMBED};${GTASAMF_EMBED_GLUE}\")\n")
+  "set(DLL_SOURCES \"${GTASAMF_CORE_SHARED};${GTASAMF_CORE_CATALOG};${GTASAMF_CORE_SYMBOLS};${GTASAMF_CORE_SYMBOLS_WIN32};${GTASAMF_CORE_UI};${GTASAMF_CORE_UI_PC};${GTASAMF_CORE_MODS};${GTASAMF_CORE_MODS_PC};${GTASAMF_CORE_HOOKS};${GTASAMF_CORE_HOOKS_WIN32};${GTASAMF_MINHOOK_SOURCES};${GTASAMF_CORE_DLL_BACKEND}\")\n"
+  "set(EMBED_SOURCES \"${GTASAMF_CORE_SHARED};${GTASAMF_CORE_DECLARED};${GTASAMF_EMBED_BACKEND};${GTASAMF_CORE_UI};${GTASAMF_CORE_UI_EMBED};${GTASAMF_CORE_MODS};${GTASAMF_EMBED_GLUE}\")\n")
 set(GTASAMF_VARIANT_SOURCES_FILE "${_variants_file}" CACHE INTERNAL "")
+
+# 006 (T027): the language runtimes inside the core, as byte arrays (runtimes/README.md)
+set(_runtimes_wasm "")
+foreach(_w lua/lua.wasm js/javascript.wasm)
+  if(EXISTS "${_root}/runtimes/${_w}")
+    list(APPEND _runtimes_wasm "${_root}/runtimes/${_w}")
+  endif()
+endforeach()
+add_custom_command(
+  OUTPUT "${_gen}/mods/runtimes_data.inc"
+  COMMAND "${CMAKE_COMMAND}" "-DOUT=${_gen}/mods/runtimes_data.inc" "-DNAMES=kLuaRuntime,kJsRuntime"
+          "-DFILES=${_root}/runtimes/lua/lua.wasm,${_root}/runtimes/js/javascript.wasm"
+          -P "${_root}/cmake/EmbedBinary.cmake"
+  DEPENDS "${_root}/cmake/EmbedBinary.cmake" ${_runtimes_wasm}
+  COMMENT "Embedding the language runtimes"
+  VERBATIM)
 
 set(GTASAMF_BUILD_CATALOG "${_root}/data/builds/pc.tsv" CACHE FILEPATH
     "Build catalog compiled into the PC core (override only for tests)")
@@ -137,11 +248,12 @@ endif()
 # --- Host tests: everything platform-neutral ---------------------------------------------------
 if(GTASAMF_BUILD_HOST_TESTS)
   gtasamf_add_imgui(gtasamf_imgui_host)
+  gtasamf_add_wamr(gtasamf_wamr_host)
   add_library(gtasamf_core_common STATIC
     ${GTASAMF_CORE_SHARED} ${GTASAMF_CORE_DECLARED} ${GTASAMF_CORE_CATALOG}
     ${GTASAMF_CORE_SYMBOLS} ${GTASAMF_CORE_HOOKS}
-    ${GTASAMF_CORE_UI})
-  target_link_libraries(gtasamf_core_common PUBLIC gtasamf_imgui_host)
+    ${GTASAMF_CORE_UI} ${GTASAMF_CORE_MODS} common/mods/fake_game_backend.cpp)
+  target_link_libraries(gtasamf_core_common PUBLIC gtasamf_imgui_host gtasamf_wamr_host)
   target_include_directories(gtasamf_core_common
     PUBLIC "${_root}/include" "${CMAKE_CURRENT_SOURCE_DIR}"
     PRIVATE "${_gen}")
@@ -163,13 +275,15 @@ if(GTASAMF_BUILD_PC AND GTASAMF_BUILD_CORE AND WIN32 AND CMAKE_SIZEOF_VOID_P EQU
   endif()
 
   gtasamf_add_imgui(gtasamf_imgui_pc)
+  gtasamf_add_wamr(gtasamf_wamr_pc)
   add_library(gtasamf-core SHARED
     ${GTASAMF_CORE_SHARED} ${GTASAMF_CORE_CATALOG} ${GTASAMF_CORE_DLL_BACKEND}
     ${GTASAMF_CORE_SYMBOLS} ${GTASAMF_CORE_SYMBOLS_WIN32}
     ${GTASAMF_CORE_HOOKS} ${GTASAMF_CORE_HOOKS_WIN32}
-    ${GTASAMF_CORE_UI} ${GTASAMF_CORE_UI_PC} $<TARGET_OBJECTS:gtasamf_imgui_pc>)
-  target_include_directories(gtasamf-core PRIVATE "${_root}/third_party/imgui")
-  target_compile_definitions(gtasamf-core PRIVATE ${GTASAMF_IMGUI_DEFS})
+    ${GTASAMF_CORE_UI} ${GTASAMF_CORE_UI_PC} $<TARGET_OBJECTS:gtasamf_imgui_pc>
+    ${GTASAMF_CORE_MODS} ${GTASAMF_CORE_MODS_PC} $<TARGET_OBJECTS:gtasamf_wamr_pc>)
+  target_include_directories(gtasamf-core PRIVATE "${_root}/third_party/imgui" ${GTASAMF_WAMR_INCLUDES})
+  target_compile_definitions(gtasamf-core PRIVATE ${GTASAMF_IMGUI_DEFS} ${GTASAMF_WAMR_DEFS})
   if(GTASAMF_TEST_SYMBOL_PROBE)
     # Test only (quickstart S2, research R9): reads three known data after loading symbols.
     target_sources(gtasamf-core PRIVATE platform/windows/symbols_probe.cpp)
@@ -227,12 +341,14 @@ function(gtasamf_add_embed name)
 
   # The embedded core: C++20, exceptions on.
   gtasamf_add_imgui(${name}_imgui ${GTASAMF_EMBED_COMPILE_OPTIONS})
+  gtasamf_add_wamr(${name}_wamr ${GTASAMF_EMBED_COMPILE_OPTIONS})
   add_library(${name}_core OBJECT
     ${GTASAMF_CORE_SHARED} ${GTASAMF_CORE_DECLARED} ${GTASAMF_EMBED_BACKEND}
-    ${GTASAMF_CORE_UI} ${GTASAMF_CORE_UI_EMBED})
+    ${GTASAMF_CORE_UI} ${GTASAMF_CORE_UI_EMBED} ${GTASAMF_CORE_MODS})
   target_include_directories(${name}_core PRIVATE
-    "${_root}/include" "${CMAKE_CURRENT_SOURCE_DIR}" "${_root}/third_party/imgui")
-  target_compile_definitions(${name}_core PRIVATE ${GTASAMF_IMGUI_DEFS})
+    "${_root}/include" "${CMAKE_CURRENT_SOURCE_DIR}" "${_root}/third_party/imgui"
+    ${GTASAMF_WAMR_INCLUDES})
+  target_compile_definitions(${name}_core PRIVATE ${GTASAMF_IMGUI_DEFS} ${GTASAMF_WAMR_DEFS})
   target_compile_features(${name}_core PRIVATE cxx_std_20)
   set_target_properties(${name}_core PROPERTIES CXX_EXTENSIONS OFF)
   target_compile_definitions(${name}_core PRIVATE
@@ -248,7 +364,7 @@ function(gtasamf_add_embed name)
   endif()
 
   add_library(${name} STATIC $<TARGET_OBJECTS:${name}_glue> $<TARGET_OBJECTS:${name}_core>
-    $<TARGET_OBJECTS:${name}_imgui>)
+    $<TARGET_OBJECTS:${name}_imgui> $<TARGET_OBJECTS:${name}_wamr>)
   target_include_directories(${name} INTERFACE "${_root}/include")
   target_link_libraries(${name} INTERFACE Threads::Threads) # the session log's writer thread
   if(WIN32)

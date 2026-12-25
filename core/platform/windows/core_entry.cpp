@@ -14,6 +14,7 @@
 #include <windows.h>
 
 #include "common/core_start.h"
+#include "common/mods/mods_session.h"
 #include "gtasamf/boundary.h"
 #include "log_sink_win32.h"
 
@@ -27,6 +28,7 @@
 
 #include "hook_dispatch.h"
 #include "hook_patch_win32.h"
+#include "pc_game_backend.h"
 #include "pc_ui.h"
 #endif
 
@@ -113,6 +115,18 @@ public:
         return identify_exe(exe_sha_, build_name_);
 #endif
     }
+    // 006: <game folder>\\mods, and gtasamf's state where its log is (gtasamf\\, or 001's fallback)
+    std::optional<mods::StoragePaths> mod_paths(const gtasamf_loader_info& info) override
+    {
+        wchar_t exe[MAX_PATH * 2];
+        DWORD n = GetModuleFileNameW(nullptr, exe, static_cast<DWORD>(sizeof exe / sizeof exe[0]));
+        if (n == 0 || n >= sizeof exe / sizeof exe[0]) return std::nullopt;
+        std::filesystem::path game = std::filesystem::path(exe).parent_path();
+        std::filesystem::path state = game / L"gtasamf";
+        if (info.log_path && info.log_path[0])
+            state = std::filesystem::path(reinterpret_cast<const wchar_t*>(info.log_path)).parent_path().parent_path();
+        return mods::StoragePaths{game / L"mods", state};
+    }
 #if !defined(GTASAMF_EMBEDDED)
     // 003: the game build's symbols file next to the exe, for the exe that was hashed.
     SymbolsLoad load_symbols(const Identification&) override
@@ -128,6 +142,9 @@ public:
     {
         patcher_ = std::make_unique<Win32CodePatcher>(game_window_thread());
         registry_ = std::make_unique<HookRegistry>(*patcher_);
+        backend_.init(table); // 006: what mods read, by name from the symbols file
+        backend_.gang_wars().set_patcher(patcher_.get(), [this](const HookLogLine& l) { write(l.level, l.event, l.message); });
+        have_backend_ = true;
         dispatch_.registry = registry_.get();
         dispatch_.work = &phase_work;
         dispatch_.fault = &phase_fault;
@@ -150,9 +167,11 @@ public:
                  [this](LogLevel l, const char* e, const std::string& m) { write(l, e, m); }, lines);
         return lines;
     }
+    mods::GameBackend* game_backend() override { return have_backend_ ? &backend_ : nullptr; }
     std::vector<HookLogLine> remove_hooks() override
     {
         if (!registry_) return {};
+        backend_.gang_wars().remove(); // 006: the gang-war replace hooks, if a policy still had them in
         registry_->remove_all();
         const long long frames = game_frames();
         set_dispatch(nullptr);
@@ -174,9 +193,13 @@ private:
         auto* self = static_cast<Win32Services*>(user);
         if (point == HookPointId::Input) return self->ui_.after_update_pads();
         if (point == HookPointId::Menu) return self->ui_.after_draw_menu();
+        if (point == HookPointId::HudDraw) return self->ui_.after_hud_draw(); // 006: toasts in play
+        // 006: the mods' game end, at the start of CGame::Shutdown and ShutDownForRestart (both targets)
+        if (point == HookPointId::GameShutdown) mods::session::game_end();
         // CGame::Shutdown (not ShutDownForRestart): free the UI's rasters while RW is still open
         if (point == HookPointId::GameShutdown && target == 2) self->ui_.shutdown(true);
         if (point == HookPointId::PerFrame) {
+            mods::session::frame(); // 006: the start of CGame::Process
             if (self->per_frame_seen_) return;
             self->per_frame_seen_ = true;
             self->write(LogLevel::Info, "PHASE", "point=per-frame first");
@@ -201,6 +224,8 @@ private:
     bool per_frame_seen_ = false;
     std::string build_name_;
     PcUi ui_;
+    PcGameBackend backend_;
+    bool have_backend_ = false;
 #endif
 };
 

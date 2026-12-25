@@ -36,6 +36,14 @@ public:
     {
         return identify_declared(info);
     }
+    // 006: <user_dir>/mods, and gtasamf's state in <user_dir>/gtasamf (the log is in its logs/)
+    std::optional<mods::StoragePaths> mod_paths(const gtasamf_loader_info& info) override
+    {
+        const char* log = info.struct_size >= GTASAMF_LOADER_INFO_V1_1_SIZE ? info.log_path_utf8 : nullptr;
+        if (!log || !*log) return std::nullopt;
+        std::filesystem::path state = std::filesystem::path(log).parent_path().parent_path();
+        return mods::StoragePaths{state.parent_path() / "mods", state};
+    }
 
 private:
     SessionLog log_{&local_time};
