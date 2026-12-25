@@ -98,3 +98,22 @@ conformance mods, `exgangwars`, `collectibles-on-radar` and `achievements`, the 
   235 µs, which led to research R17's later changes. In run t9, all eight mods together cost 485 µs
   a frame on average (the per-frame hook's `avg_us`, SC-002's limit is 1 ms for ten): Collectibles
   274 µs, Achievements 161 µs, ExGangWars 4 µs, the conformance mods 1–16 µs.
+
+### W8 and W10 (amf10), 2026-12-25
+
+The same core and driver. Mods folder for W8: the three ports, the five conformance mods,
+`test-lifecycle` and `test-hostapi` (ten mods; all but `test-hostapi` have per-frame work).
+
+- **W8, SC-006** (run t12): ten `MOD_LOADED` between `MODS` and `STARTUP_OUTCOME: ready` in 382 ms
+  (load_ms: the ports 54–96, JavaScript 41, Lua 69, the compiled mods 0–5). Within 1 s.
+- **W8, SC-002** (run t12, 804 frames): the mods' `MOD_STATS` add up to 487 µs a frame on average
+  (Collectibles on Radar 285, Achievements 163, the JavaScript and Lua conformance mods 15 and 16,
+  ExGangWars 4, the rest 0–1). The per-frame hook, dispatch included, averages 500 µs (`avg_us` of
+  `HOOK_REMOVED: point=per-frame`). Within 1 ms. Every conformance mod `fail=0`.
+- **W10 on** (run t13): `conformance-lua` with a loose `src/main.lua` that logs "loose scripts",
+  `dev_mode = 1`: `MODS: … dev_mode=on` at WARN, `MOD_LOG: id=conformance-lua loose scripts`,
+  `MOD_LOADED: … source=loose`.
+- **W10 off** (run t14): the same folder, `dev_mode = 0`: `MOD_LOADED: … source=module`, the packed
+  scripts run (`DONE conformance-lua pass=85 fail=0`), `src/` ignored.
+- Not checked: reloading the loose scripts by turning the mod off and on (a click in the Mods
+  window; the driver's clicks don't reach the game: manual).

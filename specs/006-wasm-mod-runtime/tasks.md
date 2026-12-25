@@ -432,9 +432,11 @@ frame; the action runs (spec US5).
   reference.
 - [X] T060 [P] Add a "mods" column to `docs/support-matrix.md` (retail and each sa_modern target;
   macOS and aarch64 "built, not verified").
-- [ ] T061 Run quickstart W8 (10 mods, SC-002 and SC-006) and W10 (developer mode) on retail; record.
+- [X] T061 Run quickstart W8 (10 mods, SC-002 and SC-006) and W10 (developer mode) on retail; record.
   If W8 misses its target, profile and record the per-language figures (the classic interpreter's
   cost, research R14).
+  Recorded in docs/verification/pc-mods.md: 10 mods in 382 ms, 487 µs a frame; W10 on and off
+  (the off/on reload is a click: manual).
 - [ ] T062 Run the 005 P1 and 004 H1 checks with this core (no regression in the notice, the UI and
   the lifecycle hooks); record in `docs/verification/pc-mods.md`.
 - [ ] T063 Build and test every preset (`host` with ASan/UBSan, `embed-linux-x86_64`, MSVC x86/x64)
