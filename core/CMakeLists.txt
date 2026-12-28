@@ -157,7 +157,10 @@ function(gtasamf_add_wamr name)
   else()
     target_compile_options(${name} PRIVATE -w -include "${_force}")
   endif()
-  set_target_properties(${name} PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  # WAMR is C99 (invokeNative_general.c calls `void (*native_code)()` with arguments). C23, GCC 15's
+  # default, reads `()` as no parameters and rejects those calls (sa_modern#6011), so build it as gnu11
+  set_target_properties(${name} PROPERTIES POSITION_INDEPENDENT_CODE ON C_STANDARD 11 C_STANDARD_REQUIRED ON
+                                           C_EXTENSIONS ON)
   target_compile_options(${name} PRIVATE ${ARGN})
 endfunction()
 
