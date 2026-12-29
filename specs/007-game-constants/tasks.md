@@ -303,7 +303,8 @@ import protects released names.
   in `docs/verification/game-values.md`.
   - *Partly done:* sa_modern Linux x86-64, every conformance mod `fail=0` in game. Retail waits for the laptop
     (another session's game was running on it); sa_modern Windows x64 not run (006's Windows game copies were
-    cleaned up).
+    cleaned up). Retail and Windows deferred by the user (2026-12-29: "we'll test windows later on");
+    merged without them.
 - [X] T042 Quickstart G6 in game: Achievements on sa_modern Linux (006's M2 run): ACH06 still
   unlocks. Record it.
 - [ ] T043 Open the gtasamf PR (body ending with the Claude Code line and the session URL); after it
