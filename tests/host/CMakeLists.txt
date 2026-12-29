@@ -34,6 +34,7 @@ add_executable(gtasamf_host_tests
   test_mods_faults.cpp
   test_mods_hostapi.cpp
   test_game_values.cpp
+  test_game_values_memory.cpp
   test_ui_input.cpp
   test_ui_renderer.cpp
   test_log_line.cpp

@@ -137,6 +137,9 @@ A mod defines (exports) the events it handles. The limit is the instructions one
 
 ## Constants
 
+gtasamf's own constants. The game's values (weapon types, stats, model IDs...) are in
+[game-values.md](game-values.md), by set: `gtasamf.game.weapon_types.ak47`.
+
 | Name | Value | Meaning |
 |---|---|---|
 | `GTASAMF_OK` | 0 | success |

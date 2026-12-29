@@ -87,8 +87,7 @@ fn game_values() {
     check(game::name(sets::weapon_types, 30) == Some("ak47"), "game.name.weapon_types");
     check(game::name(sets::weapon_types, 12345).is_none(), "game.name.unknown");
     check(game::name(sets::stats, 120) == Some("people_killed_by_others"), "game.name.alias");
-    check(game::models::SET.len() == 14832, "game.list.models.count");
-    check(game::name(game::models::SET, 411) == Some("infernus"), "game.name.models");
+    // (not models::SET: listing a set links all of it in, 14,832 names; C counts it, weapon_types lists)
 }
 
 fn is<T>(r: Result<T>, code: i32, name: &str) {

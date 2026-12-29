@@ -320,7 +320,7 @@ string(APPEND D "**Phases**: L loading (in `on_loaded`), M menu (no game running
 string(APPEND D "## Functions\n${D_FUNCS}\n")
 string(APPEND D "## Events\n\nA mod defines (exports) the events it handles. The limit is the instructions one call may run.\n\n")
 string(APPEND D "| Event | Instruction limit | When |\n|---|---|---|\n${D_EVENTS}\n")
-string(APPEND D "## Constants\n\n| Name | Value | Meaning |\n|---|---|---|\n")
+string(APPEND D "## Constants\n\ngtasamf's own constants. The game's values (weapon types, stats, model IDs...) are in\n[game-values.md](game-values.md), by set: `gtasamf.game.weapon_types.ak47`.\n\n| Name | Value | Meaning |\n|---|---|---|\n")
 foreach(i RANGE ${LC})
   jget(name constants ${i} name)
   jget(value constants ${i} value)

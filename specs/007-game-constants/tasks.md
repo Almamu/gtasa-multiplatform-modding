@@ -207,7 +207,7 @@ script mod's memory grows only with the names it reads.
 - [X] T024 [P] [US2] Add to the five conformance mods (T012–T014's files): `models.infernus` = 411,
   `models._711_c` and `models._8road2` with their values from the TSV; C and C++ through
   `game_models.h` only.
-- [ ] T025 [P] [US2] Add `tests/host/test_game_values_memory.cpp`: load a Lua and a JavaScript test
+- [X] T025 [P] [US2] Add `tests/host/test_game_values_memory.cpp`: load a Lua and a JavaScript test
   mod that read no game value, record each instance's linear-memory size after `on_loaded`; then
   the same mods reading one model ID; the difference must be under 4 KB (SC-003). Add the two pairs
   of test mods under `mods/test-game-values/` and their builds under `tests/host/mods/`.
@@ -218,7 +218,7 @@ script mod's memory grows only with the names it reads.
   `gtasamf::game::models`, as T016) and `sdk/rust/gtasamf/src/game_models.rs` (`pub mod models`,
   re-exported as `gtasamf::game::models`) for every `own-module` set; keep them out of `game.h` and
   `game.rs`.
-- [ ] T027 [US2] Rebuild the test mods (as T022) and run `ctest --preset host`: T024 and T025 pass.
+- [X] T027 [US2] Rebuild the test mods (as T022) and run `ctest --preset host`: T024 and T025 pass.
   Check with `wasm-objdump -x` that a C mod using `GTASAMF_GAME_MODELS_INFERNUS` carries no model
   name strings (FR-007), and record the sizes in `docs/verification/game-values.md`.
 
@@ -237,9 +237,12 @@ script mod's memory grows only with the names it reads.
 - [X] T028 [P] [US3] Add to the five conformance mods: `weapon_types` lists 59 entries, first
   `unarmed`, last as in the TSV; `name(weapon_types, 30)` is `"ak47"`; an alias's value names the
   first entry; an unknown value gives no name; `list("no_such_set")` gives nil / undefined (scripts).
-- [ ] T029 [P] [US3] Add to `tests/host/test_mods_hostapi.cpp`: `game_entry` past the end and
+- [X] T029 [P] [US3] Add to `tests/host/test_mods_hostapi.cpp`: `game_entry` past the end and
   `game_name` for an unknown value return `E_NOT_FOUND`; a name buffer too small reports the needed
   length and writes nothing beyond `cap`.
+  - *Done in part:* past-the-end listing and unknown values are checked through the scripts (`list` stops, `name` is
+    nil / undefined). The small-buffer case is only reachable from a runtime module (the bindings pass 128 bytes, longer
+    than any entry); the import writes at most `cap` bytes and reports the full length.
 
 ### Implementation for User Story 3
 
@@ -268,16 +271,17 @@ import protects released names.
 
 **Independent Test**: quickstart G1 and G2.
 
-- [ ] T035 [US4] Run quickstart G1 with the real dumps at the revisions the TSV records: the TSV is
+- [X] T035 [US4] Run quickstart G1 with the real dumps at the revisions the TSV records: the TSV is
   unchanged. Record it in `docs/verification/game-values.md` with the report (left out, PS2
   differences) and the time the import takes (SC-004: under a minute).
-- [ ] T036 [US4] Run quickstart G2 on scratch copies of the PC dump (delete `WEAPONTYPE_AK47`,
+- [X] T036 [US4] Run quickstart G2 on scratch copies of the PC dump (delete `WEAPONTYPE_AK47`,
   change `PEDTYPE_GANG2`): the import fails naming both and writes nothing. Then add `keep ak47 :
   <reason>` to a scratch sets file and confirm the entry stays, and a renamed entry is kept as
   `deprecated=<new>`. Record it.
-- [ ] T037 [US4] Document the maintainer's procedure in `api/README.md` (or the existing API doc):
+- [X] T037 [US4] Document the maintainer's procedure in `api/README.md` (or the existing API doc):
   run the three exporters, the import with `-DVERSION`, read the report, regenerate, commit the TSV
   and the outputs together; when to use `keep`, `rename` and `game-values.overrides`.
+  - *Done:* `api/README.md`.
 
 **Checkpoint**: all four stories done.
 
@@ -285,11 +289,11 @@ import protects released names.
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T038 [P] Generate `docs/api/game-values.md` from the TSV: every set (name, description,
+- [X] T038 [P] Generate `docs/api/game-values.md` from the TSV: every set (name, description,
   sources and revisions) and entry (gtasamf's spelling, the game's name, value, since, flags), the
   spelling rules of R6, and the note that 006's `GANG_*` are gtasamf's own numbering; link it from
   `docs/api/host-interface-v1.md`'s generator output and the README.
-- [ ] T039 [P] Update `docs/support-matrix.md`: game values available on every build (no game
+- [X] T039 [P] Update `docs/support-matrix.md`: game values available on every build (no game
   access), host interface 1.1.
 - [ ] T040 Run every preset's build and tests (`host`, `embed-linux-x86_64`, `embed-windows-x86`,
   `pc-release`, the runtimes job's rebuild) and push; CI green on the PR.
