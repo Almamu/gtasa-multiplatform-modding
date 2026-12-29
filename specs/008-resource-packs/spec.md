@@ -1,0 +1,248 @@
+# Feature Specification: Resource Packs (Game Files Overridden or Added Without Code)
+
+**Feature Branch**: `008-resource-packs`
+
+**Created**: 2026-12-29
+
+**Status**: Draft
+
+**Input**: User description: "work on a resource layer to allow for resource packs that override or add new files so it's easy for modders to make new textures, these should not need mods by themselves, the ui should allow to set the priority so packs with the same files respect that priority list"
+
+Related: issue #14 (loose asset overrides with a priority order, as Mod Loader does on PC 1.0). This
+spec covers part of what #14 asks; the issue stays open for the rest.
+
+## Clarifications
+
+### Session 2026-12-29
+
+- Q: Which game files can a pack replace or add? → A: **Every file the game reads**: the entries
+  inside the game's archives (models, textures, collisions, animations) and its loose files
+  (textures outside the archives such as the HUD, fonts and menus; data files; audio).
+- Q: When does a change to the packs (enabling, disabling, reordering) take effect? → A: **Live
+  where possible**: files the game reads again while it runs (textures and models as they stream
+  back in) change without a restart; files the game reads only once at start (most data files) use
+  the new order at the next start, and the player is told which changes wait for a restart.
+- Q: Can a mod ship files too? → A: **Yes, in the same list**: a mod folder may carry game files;
+  it appears in the priority list as a pack, is ordered with the packs, and is active only while
+  its mod is enabled.
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - A player drops in a texture pack and sees it (Priority: P1)
+
+A player downloads a texture pack (new car paint jobs, a sharper HUD, a vegetation pack) made as a
+folder of game files. They put the folder in the resource packs folder, start the game, and the
+game shows the pack's textures in place of the originals. They didn't install a mod, run a tool,
+or touch the game's own files.
+
+**Why this priority**: It's the feature: the most common San Andreas mods are files that replace
+game files, and today each needs a tool that rebuilds the game's archives or overwrites its files.
+
+**Independent Test**: With one pack holding a replacement for one vehicle's texture and one HUD
+texture, start the game: both show the pack's version; remove the pack and restart: the originals
+are back, and the game's own files were never changed.
+
+**Acceptance Scenarios**:
+
+1. **Given** a pack with a file named like one inside the game's archives, **When** the game loads
+   that entry, **Then** it gets the pack's file instead.
+2. **Given** a pack with a file named like one of the game's loose files (a HUD texture, a data
+   file), **When** the game reads it, **Then** it gets the pack's file.
+3. **Given** a pack with a file the game has no copy of, **When** the game asks for that name (as a
+   data file a pack also replaced may now name), **Then** it finds the pack's file.
+4. **Given** any pack, **When** it's installed, used or removed, **Then** none of the game's own files
+   changes.
+5. **Given** the same pack, **When** it's used on retail PC and on sa_modern, **Then** it works the
+   same on both.
+
+---
+
+### User Story 2 - The player orders packs that touch the same files (Priority: P1)
+
+A player has a broad world-texture pack and a vegetation pack that both replace some of the same
+textures, and a car pack on top. In gtasamf's window they see their packs in a list, drag them into
+the order they want, and where two packs have the same file, the one higher in the list wins.
+
+**Why this priority**: Packs overlap all the time; without an order the result is whichever loads
+last, and players can't make two packs work together.
+
+**Independent Test**: Two packs with a file of the same name and different content: the game uses
+the higher one's; move the other above it: the game uses that one's (live where the file is read
+again, else after a restart, as the window says).
+
+**Acceptance Scenarios**:
+
+1. **Given** two enabled packs with the same file, **When** the game reads it, **Then** it gets the
+   copy from the pack higher in the list.
+2. **Given** a pack, **When** the player disables it, **Then** its files are no longer used and the
+   next pack down (or the game's own file) is used instead.
+3. **Given** a change to the order or to which packs are on, **When** it's made, **Then** it's saved
+   at once and survives a restart.
+4. **Given** a change that affects files the game reads only at start, **When** it's made in game,
+   **Then** the window says it takes effect at the next start.
+5. **Given** a file that more than one enabled pack has, **When** the player looks at a pack in the
+   window, **Then** they can see which of its files are overridden by a pack above it.
+
+---
+
+### User Story 3 - Textures and models change without restarting (Priority: P2)
+
+A pack author tweaks a texture and wants to see it in game. They toggle or reorder their pack in the
+window, and textures and models already in the game switch to the new files as the game loads them
+again, without quitting.
+
+**Why this priority**: Fast iteration for pack authors and a smoother experience for players, but
+packs work without it (US1, US2 with a restart).
+
+**Independent Test**: In game, near a vehicle whose texture a pack replaces: disable the pack in the
+window: once the vehicle is loaded again (it's driven out of range and back, or the game reloads
+it), it shows the original; enable the pack: the replacement is back.
+
+**Acceptance Scenarios**:
+
+1. **Given** a running game, **When** a pack is enabled, disabled or moved, **Then** textures and
+   models the game loads from then on come from the new order, with no restart.
+2. **Given** an item already in use when the order changes, **When** the game next loads it,
+   **Then** it uses the new order's file; nothing in use is swapped out from under the game.
+3. **Given** a change that can't apply live, **When** it's made, **Then** the player is told, and
+   nothing applies half-way (a data file the game read at start keeps its old version until a
+   restart).
+
+---
+
+### User Story 4 - A mod ships its own files (Priority: P3)
+
+A mod author makes a mod that needs new textures or a changed data file. They put those files in
+the mod's folder. The mod's files show in the priority list next to the packs, the player can order
+them like any pack, and they're used only while the mod is enabled.
+
+**Why this priority**: Lets mods carry assets without a separate pack download, using the same
+rules; the core of the feature (US1, US2) doesn't need it.
+
+**Independent Test**: A mod with one replacement texture: with the mod on, the texture shows and the
+mod appears in the pack list; turn the mod off: the texture is gone and so is its list entry's
+effect.
+
+**Acceptance Scenarios**:
+
+1. **Given** a mod folder with game files, **When** the mod is enabled, **Then** its files are used
+   at their place in the priority list.
+2. **Given** that mod, **When** it's disabled (or faults and is stopped), **Then** its files stop
+   being used, as a disabled pack's do.
+3. **Given** a mod's files and a pack with the same file, **When** the game reads it, **Then** the
+   one higher in the list wins, whichever is a mod.
+
+---
+
+### Edge Cases
+
+- **Same file name in different folders of one pack** (the game names archive entries by name
+  only): the pack is reported with the duplicate, and one documented rule picks which copy is used.
+- **A file name with a different case** than the game's (`Infernus.TXD` for `infernus.txd`): names
+  match without regard to case, as the game's own lookups do.
+- **A file that's broken or the wrong kind** (a corrupt texture, a model in place of a texture): the
+  game's behavior with a bad file is the game's; gtasamf doesn't validate content, but it logs which
+  pack supplied each overridden file so a broken one can be found.
+- **A file bigger than the game's original** (higher-resolution textures): it's served as it is; the
+  pack, not gtasamf, decides whether the game can handle it.
+- **Many packs with many files** (a full world retexture of thousands of files): the game starts no
+  more than a few seconds slower, and frames don't stutter from the lookups.
+- **A pack removed from disk while the game runs**: the files it supplied that are already loaded
+  stay; later loads fall back to the next pack or the game's file; nothing crashes.
+- **A pack's file that replaces a file the game reads at start, changed in game**: kept until the
+  next start (US3 scenario 3).
+- **Two packs with the same name**: each is still a separate list entry, told apart by its folder.
+- **No packs at all**: the game behaves exactly as it does without gtasamf's resource layer.
+- **A build where a capability isn't available** (a file kind the resource layer can't intercept on
+  that build): packs still work for the rest, and the window and the session log say which file
+  kinds aren't overridden on that build (constitution III).
+
+## Requirements *(mandatory)*
+
+### Functional Requirements
+
+- **FR-001**: Players MUST be able to install a resource pack by putting a folder in the resource
+  packs folder, with no code, no mod and no tool; a pack MUST be usable with an optional short
+  description file (name, author, version, description) and work without one.
+- **FR-002**: A pack MUST be able to replace any file the game reads: entries inside the game's
+  archives (by entry name), and the game's loose files (by their path under the game's folder),
+  including textures, models, collisions, animations, data files and audio.
+- **FR-003**: A pack MUST be able to add files the game doesn't have, found by the game under the
+  name it asks for.
+- **FR-004**: The game's own files MUST never be modified, moved or rebuilt by the resource layer.
+- **FR-005**: The packs MUST be in one priority list; for a file several enabled packs have, the
+  game MUST get the copy from the pack highest in the list. The game's own file is used only when no
+  enabled pack has it.
+- **FR-006**: gtasamf's window MUST list every pack (and every mod that carries files), with its
+  name, folder and whether it's on, and MUST let the player enable, disable and reorder them. Each
+  entry MUST show how many of its files are overridden by entries above it, and which.
+- **FR-007**: The order and on/off state MUST be saved at once and restored at the next start; a
+  pack new to the list goes to the top, disabled, until the player enables it [default: see
+  Assumptions].
+- **FR-008**: A change MUST apply live for files the game reads again while running (textures and
+  models when next streamed in); for files the game reads only at start, it MUST apply at the next
+  start, and the window MUST say so when such a change is made in game.
+- **FR-009**: An item already in use MUST NOT be replaced under the game when the order changes; the
+  new order applies the next time the game loads it.
+- **FR-010**: A mod MAY carry game files in its folder; they MUST appear in the priority list as an
+  entry for that mod, ordered like any pack, and MUST be used only while the mod is enabled and
+  running.
+- **FR-011**: File names MUST match without regard to case. A pack with two files that map to the
+  same name MUST be reported, and one documented rule MUST decide which is used.
+- **FR-012**: The session log MUST record, at start and on each change, the active packs in order,
+  how many files each supplies, and conflicts (a file several packs have, and which won). Each file
+  served from a pack MUST be traceable to its pack in the log, at least in a debug level.
+- **FR-013**: The same pack MUST work on every supported build (retail PC 1.0 and sa_modern) without
+  changes. On a build where a file kind can't be intercepted, that kind MUST be reported as
+  unavailable (in the window and the session log), never silently ignored (constitution III).
+- **FR-014**: With no packs and no mod files, the game MUST behave exactly as without the resource
+  layer.
+- **FR-015**: On retail builds the resource layer MUST only use hooks at the start of functions and
+  data named in the symbols file (constitution VIII); on sa_modern every game-source change MUST
+  name that hook equivalent.
+
+### Key Entities
+
+- **Resource pack**: a folder of game files in the resource packs folder; its name, author, version
+  and description (from its optional description file, else its folder name), and its files.
+- **Mod files**: the game files a mod folder carries; an entry in the priority list tied to its mod.
+- **Priority list**: the ordered entries (packs and mods' files), each on or off, saved between
+  runs.
+- **Override**: a file name the game asks for, mapped to the entry that supplies it under the
+  current order (or to the game's own file).
+- **Conflict**: a file name that more than one enabled entry has; which entry won.
+
+## Success Criteria *(mandatory)*
+
+### Measurable Outcomes
+
+- **SC-001**: A player installs a texture pack and sees it in game in under 2 minutes, with no tool
+  and no change to the game's files (copy the folder, start, enable it in the list).
+- **SC-002**: With two packs sharing files, reordering them changes which copy the game uses in 100%
+  of cases, live for textures and models once they're reloaded, otherwise after one restart.
+- **SC-003**: With 10 packs and 10,000 files in total, the game starts at most 3 seconds slower than
+  with none, and frame times don't grow by more than 1 ms on average from file lookups.
+- **SC-004**: The same pack folder gives the same result on retail PC and on sa_modern (the
+  replaced textures and models look the same on both).
+- **SC-005**: After any session with packs, the game's own files are byte-for-byte unchanged.
+- **SC-006**: A player can tell from the window, for any pack, which of its files are in use and
+  which are overridden by a pack above it.
+
+## Assumptions
+
+- **The resource packs folder** sits next to the mods folder (in the game folder on retail, in the
+  user folder on sa_modern), so the same pack folder works on both; its exact name is a plan
+  decision.
+- **Layout inside a pack**: files meant for the game's archives can be anywhere in the pack (they're
+  matched by entry name, as the game names them); loose game files keep their path relative to the
+  game folder. The exact rule for telling the two apart is a plan decision.
+- **New packs start disabled at the top** of the list so a downloaded pack never changes the game
+  until the player turns it on; this can be revisited (an "enable new packs" option).
+- **Adding new game content** (a new vehicle model with its own ID) needs the data files that
+  declare it; a pack can replace those data files whole. Merging partial data-file edits from
+  several packs (as some loaders do) is out of scope.
+- **Content isn't validated**: a pack's files are served as they are.
+- **Archives as packs**: packs are plain folders; packs shipped as archive files (zip, img) are out
+  of scope.
+- **PS2 and Android** builds aren't supported by gtasamf yet; the design shouldn't rule them out.
+- The rest of issue #14 (and other items there) is out of this spec; the issue stays open.
