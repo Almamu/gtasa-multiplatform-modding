@@ -36,8 +36,9 @@ the original sound's looping is kept.
 
 **Tracks**: `audio/streams/<PAK>/Track_NNN.(ogg|wav)`; `<PAK>` is a stream pak's file name in
 `audio/streams` (`CH`, `CR`, `AA`, `CUTSCENE`...), `Track_NNN` the track's number in that pak from
-1. Stereo (mono is duplicated); any rate. A replaced track has no beat data (the dance and lowrider
-games don't score it).
+1. Stereo (mono is duplicated); any rate. On retail PC a track must be Ogg Vorbis (a WAV track is
+reported `track-format-not-supported` and the game's plays); both work on sa_modern. A replaced track
+keeps the original's beat data (the dance and lowrider games score it by the original's beats).
 
 **Ignored**: everything else, and files under no game archive or folder (reported). Data files (`.dat .ide .ipl .cfg .zon .scm .rrr`...) are logged as not
 supported yet.

@@ -287,9 +287,9 @@ sounds of a bank combine.
   frame time against none on retail; record.
 - [ ] T041 [P] Quickstart R7 (FR-013): a test core with one symbol per kind left out; that kind is
   unavailable in `PACKS` and the window, the others work; record.
-- [ ] T042 [P] Write `docs/modding/resource-packs.md` for pack authors (contracts/pack-format.md in
+- [X] T042 [P] Write `docs/modding/resource-packs.md` for pack authors (contracts/pack-format.md in
   their words, with examples for a car texture, a HUD texture, a sound and a radio track).
-- [ ] T043 [P] Update `docs/support-matrix.md` (a resource packs column per kind) and the README.
+- [X] T043 [P] Update `docs/support-matrix.md` (a resource packs column per kind) and the README.
 - [ ] T044 Run every preset's build and tests and push; CI green on the PR; open the gtasamf PR (body
   ending with the Claude Code line and the session URL); after it merges, the sa_modern PR (T038).
 

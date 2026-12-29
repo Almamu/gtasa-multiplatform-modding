@@ -14,7 +14,7 @@ procedure.
 
 | Platform | Build | sha256 | bootstrap | symbols | entry hooks | UI | mods |
 |----------|-------|--------|-----------|---------|-------------|----|------|
-| PC (Win32 x86) | 1.0 US compact | `23343eaa…62419` | supported (verified 2026-12-01, V1–V10 under wine) | supported (verified 2026-12-23, S1–S7 on Windows 11 natively; S8 partial) | supported (verified 2026-12-24, H1–H7 on Windows 11 natively) | supported (verified 2026-12-24, P1, P3 (F10), P5–P8 on Windows 11 natively; P2 at 1280×1024 only; clicks manual) | partial (W1–W3 verified 2026-12-24/25 on Windows 11 natively, the conformance mods of all five languages; W5 and W6 in part; W7–W10 pending) |
+| PC (Win32 x86) | 1.0 US compact | `23343eaaâ¦62419` | supported (verified 2026-12-01, V1âV10 under wine) | supported (verified 2026-12-23, S1âS7 on Windows 11 natively; S8 partial) | supported (verified 2026-12-24, H1âH7 on Windows 11 natively) | supported (verified 2026-12-24, P1, P3 (F10), P5âP8 on Windows 11 natively; P2 at 1280Ã1024 only; clicks manual) | partial (W1âW3 verified 2026-12-24/25 on Windows 11 natively, the conformance mods of all five languages; W5 and W6 in part; W7âW10 pending) |
 
 The **symbols** column is spec 003: the core loads the game build's symbols file next to the exe
 (for 1.0 compact, [gtasa-windows-matching's](https://github.com/Almamu/gtasa-windows-matching/releases/download/symbols/gta_sa.symbols.txt)).
@@ -29,7 +29,7 @@ framework's Dear ImGui window (F10), drawn through the game's RenderWare Im2D.
 
 The **mods** column is spec 006: WebAssembly mods (compiled, Lua, JavaScript) loaded from
 `<game dir>\mods\`, run on WAMR's fast interpreter, with the game capabilities the PC backend reads
-through the symbols file. It's marked supported once quickstart W1–W10 pass.
+through the symbols file. It's marked supported once quickstart W1âW10 pass.
 
 Verification: [verification/pc-bootstrap.md](verification/pc-bootstrap.md),
 [verification/pc-symbols.md](verification/pc-symbols.md),
@@ -47,25 +47,39 @@ sa_modern. PS2's differences are reported for when PS2 is supported
 
 | Target | game values |
 |---|---|
-| host tests (Linux x86-64) | supported (verified 2026-12-29: G1–G5, every language) |
+| host tests (Linux x86-64) | supported (verified 2026-12-29: G1âG5, every language) |
 | sa_modern, Linux x86-64 | supported (verified 2026-12-29: G6, G7 in game) |
 | retail PC 1.0, sa_modern Windows and macOS | pending (G7 in game) |
+
+## Resource packs (spec 008)
+
+Packs in `resourcepacks/` and mods' `resources/` ([guide](modding/resource-packs.md)), per kind of asset.
+A kind is available only when every game point it needs resolves; the `PACKS` log line names those
+that aren't.
+
+| Target | archives (`.img` entries) | loose files | sounds | tracks |
+|---|---|---|---|---|
+| host tests (Linux x86-64) | supported (the core's logic: index, remap, reads; 2026-12-29) | supported (2026-12-29) | supported (decode, keys; 2026-12-29) | supported (decode, cache; 2026-12-29) |
+| retail PC 1.0 | built (MSVC x86, 2026-12-29), R1 pending | built, R1 pending | built, R4 pending | built (Ogg only), R4 pending |
+| sa_modern | pending (T037–T039) | pending | pending | pending |
+
+Verification: [verification/resource-packs.md](verification/resource-packs.md) (quickstart R1–R7).
 
 ## sa_modern (embedded)
 
 | Target | bootstrap | UI | mods | How it was verified |
 |--------|-----------|----|------|---------------------|
-| windows-x86 | supported (verified 2026-12-14, under wine) | supported (verified 2026-12-24, M1–M2 on Windows 11 natively: D3D9, OpenGL, Vulkan) | partial (M1, W6, W7 verified 2026-12-25 on Windows 11 natively, D3D9) | E1, E2, E5–E7 in game; E3/E4 by the embed harness (MSVC CI, wine) |
-| windows-x64 | supported (verified 2026-12-14, under wine) | supported (verified 2026-12-24, M1–M2 on Windows 11 natively: D3D9, OpenGL, Vulkan) | partial (M1, W6, W7 verified 2026-12-25 on Windows 11 natively, D3D9) | E1, E2, E6, E7 in game (E5 can't arise: no 64-bit ASI); E3/E4 by the embed harness |
-| linux-i386 | supported (verified 2026-12-14) | supported (verified 2026-12-24, M1–M2 on Xvfb: GL ES 2) | built, not verified in game | E1–E4, E6, E7 in game (Xvfb), embed harness in CI |
-| linux-x86_64 | supported (verified 2026-12-14) | supported (verified 2026-12-24, M1–M2 on Xvfb: GL ES 2, Vulkan) | partial (M1, W6, W7 verified 2026-12-24/25 on Xvfb) | E1–E4, E6, E7 in game (Xvfb), embed harness in CI |
+| windows-x86 | supported (verified 2026-12-14, under wine) | supported (verified 2026-12-24, M1âM2 on Windows 11 natively: D3D9, OpenGL, Vulkan) | partial (M1, W6, W7 verified 2026-12-25 on Windows 11 natively, D3D9) | E1, E2, E5âE7 in game; E3/E4 by the embed harness (MSVC CI, wine) |
+| windows-x64 | supported (verified 2026-12-14, under wine) | supported (verified 2026-12-24, M1âM2 on Windows 11 natively: D3D9, OpenGL, Vulkan) | partial (M1, W6, W7 verified 2026-12-25 on Windows 11 natively, D3D9) | E1, E2, E6, E7 in game (E5 can't arise: no 64-bit ASI); E3/E4 by the embed harness |
+| linux-i386 | supported (verified 2026-12-14) | supported (verified 2026-12-24, M1âM2 on Xvfb: GL ES 2) | built, not verified in game | E1âE4, E6, E7 in game (Xvfb), embed harness in CI |
+| linux-x86_64 | supported (verified 2026-12-14) | supported (verified 2026-12-24, M1âM2 on Xvfb: GL ES 2, Vulkan) | partial (M1, W6, W7 verified 2026-12-24/25 on Xvfb) | E1âE4, E6, E7 in game (Xvfb), embed harness in CI |
 | linux-aarch64 | built, not verified | built, not verified | built, not verified | embed harness in CI (ubuntu-24.04-arm) |
 | macos-arm64 | built, not verified | built, not verified | partial (M1, W6, W7 and the debug menu verified 2026-12-25 on a Mac natively, Metal) | embed harness in CI (macos-15) |
 | macos-x86_64 | built, not verified | built, not verified | built, not verified | embed harness in CI (macos-15-intel) |
 
-Verification: [verification/sa-modern-embed.md](verification/sa-modern-embed.md) (E1–E8),
-[verification/sa-modern-ui.md](verification/sa-modern-ui.md) (005's M1–M3),
-[verification/sa-modern-mods.md](verification/sa-modern-mods.md) (006's M1–M4).
+Verification: [verification/sa-modern-embed.md](verification/sa-modern-embed.md) (E1âE8),
+[verification/sa-modern-ui.md](verification/sa-modern-ui.md) (005's M1âM3),
+[verification/sa-modern-mods.md](verification/sa-modern-mods.md) (006's M1âM4).
 
 Symbols (spec 003) and entry hooks (spec 004) don't apply to sa_modern: the game calls into the embedded core, which uses no
 game addresses (spec 002).
