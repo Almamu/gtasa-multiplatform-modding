@@ -5,24 +5,28 @@ A pack is a folder in `resourcepacks/`, next to `mods/`:
 - retail: `<game dir>\resourcepacks\<pack>\`
 - sa_modern: `<user dir>/resourcepacks/<pack>/`
 
-A mod's assets are the same layout in `mods/<id>/files/`.
+A mod's assets are the same layout in `mods/<id>/resources/`.
 
 ## What's in it
 
 ```text
 <pack>/
 ├── pack.ini                          optional
-├── <anything>/infernus.txd           visual assets: matched by file name, any folder
-├── hud.txd
-├── peds.col
+├── models/gta3.img/infernus.txd      an entry of models/gta3.img (replaced, or added)
+├── models/gta_int.img/kitchen.dff    an entry of models/gta_int.img
+├── models/hud.txd                     the loose models/hud.txd
+├── models/coll/peds.col              the loose models/coll/peds.col
 ├── audio/sfx/GENRL/Bank_003/sound_012.wav     one sound
 └── audio/streams/CH/Track_004.ogg             one radio track
 ```
 
-**Visual assets** (`.dff .txd .col .ifp`): a file replaces the game's entry or loose file of the same
-name, whatever folder it's in, matched without regard to case. A name no archive or loose file has
-is **added** (found when the game asks for it). Names: at most 23 characters, at most 20 before the
-dot.
+**Visual assets** (`.dff .txd .col .ifp`): the pack mirrors the game's folders, and **an archive is a
+folder named like it**. `models/gta3.img/infernus.txd` replaces `infernus.txd` inside
+`models/gta3.img`; a name that archive hasn't got is **added** to it (found when the game asks for
+it). `models/hud.txd` replaces the loose file at that path. Folders and names match without regard
+to case. Entry names: at most 23 characters, at most 20 before the dot. Archives: any the game
+registers (gta.dat's IMG lines, `gta3.img`, `gta_int.img`, `player.img`); `anim/cuts.img` isn't
+supported yet.
 
 **Sounds**: `audio/sfx/<PAK>/Bank_NNN/sound_NNN.(wav|ogg)`; `<PAK>` is a sound pak's file name in the
 game's `audio/SFX` (`GENRL`, `SCRIPT`, `SPC_EA`...), `Bank_NNN` the bank's number within that pak and
@@ -35,7 +39,7 @@ the original sound's looping is kept.
 1. Stereo (mono is duplicated); any rate. A replaced track has no beat data (the dance and lowrider
 games don't score it).
 
-**Ignored**: everything else. Data files (`.dat .ide .ipl .cfg .zon .scm .rrr`...) are logged as not
+**Ignored**: everything else, and files under no game archive or folder (reported). Data files (`.dat .ide .ipl .cfg .zon .scm .rrr`...) are logged as not
 supported yet.
 
 ## `pack.ini` (optional)

@@ -11,13 +11,14 @@ game uses them in place of (or in addition to) its own, with nothing on disk cha
 assets too, in the same list. Visual assets (models, textures, collisions, animations, inside and
 outside the archives) and audio (single sounds, single tracks) are covered; data files are not.
 
-- **A resource layer in the core** (`core/common/resources/`): finds the packs and mods' `files/`,
+- **A resource layer in the core** (`core/common/resources/`): finds the packs and mods' `resources/`,
   keeps the priority list (`gtasamf/resourcepacks.ini`), and builds an **index** (asset name or
   sound/track key → the winning entry's file) published as an immutable snapshot for every thread
   (research R1, R6, R7).
-- **Archive entries** come through a virtual image: the core registers a stub image, rewrites
-  matching entries to it when the game reads its archive directories, and serves their reads from
-  the pack files on a reader thread of its own (R2).
+- **Archive entries** need no stand-in archive: when the game reads an archive's directory, the core
+  records each entry the packs override in that archive (by the pack path `models/gta3.img/x.txd`),
+  updates its size and unchains it, and serves reads at its (archive, position) from the pack file on
+  a reader thread of its own; added entries get positions past their archive's end (R2).
 - **Loose visual files** (HUD, fonts, menus, generic textures, loose collisions and animations) are
   redirected where they're opened by name (R3).
 - **Sounds** are served as the core's own decoded PCM where the game asks for a sound's buffer;
@@ -68,7 +69,7 @@ decoded track in the cache.
 | Principle | Status |
 |---|---|
 | I. One API | Pass. One pack format for every build (R1; tracks via WAV, R5). No host-interface change: packs need no code. |
-| II. Layering | Pass. All in the core; the loader is untouched; mods only gain a `files/` folder the core reads. |
+| II. Layering | Pass. All in the core; the loader is untouched; mods only gain a `resources/` folder the core reads. |
 | III. Isolation, capability | Pass. Build knowledge in the PC backend (`core/platform/windows/`) and sa_modern's game table; four kinds reported available or not (R9); symbols from the address file only, all present (R2–R5). |
 | IV. Hooks, lifecycle | Pass. Hooks through 004's registry, removable; changes applied at the per-frame point on the main thread; reads on the core's own thread, which stops with the core. |
 | V. Stability | Pass. No interface change; `embed.h` grows append-only (game table entries). |
@@ -96,7 +97,7 @@ specs/008-resource-packs/
 ├── data-model.md
 ├── quickstart.md
 ├── contracts/
-│   ├── pack-format.md        # what a pack (and a mod's files/) holds; names; audio paths
+│   ├── pack-format.md        # what a pack (and a mod's resources/) holds; names; audio paths
 │   ├── embed-resources.md    # the game points: retail symbols, sa_modern calls, game-table additions
 │   ├── window.md             # the Resource packs page
 │   └── log-format-delta.md   # PACKS, PACK_FOUND, PACK_ORDER, PACK_CONFLICT, PACK_SERVED
@@ -107,7 +108,7 @@ specs/008-resource-packs/
 
 ```text
 core/common/resources/            # NEW, platform-neutral
-├── packs.cpp/.h                  # discovery (resourcepacks/, mods' files/), pack.ini, the list
+├── packs.cpp/.h                  # discovery (resourcepacks/, mods' resources/), pack.ini, the list
 ├── priority_list.cpp/.h          # order + on/off, resourcepacks.ini
 ├── index.cpp/.h                  # name/key → winning file; conflicts; immutable snapshots
 ├── img_directory.cpp/.h          # reading an IMG directory (names, posn, size), read-only
@@ -115,7 +116,7 @@ core/common/resources/            # NEW, platform-neutral
 ├── audio_decode.cpp/.h           # WAV and Ogg (stb_vorbis) → PCM; downmix; loops
 ├── track_cache.cpp/.h            # decoded tracks as WAV files, bounded
 ├── resource_backend.h            # what a build provides (streaming table access, CdStream completion...)
-├── streaming_overrides.cpp/.h    # the per-entry rewrite, the virtual image, live remap (via the backend)
+├── streaming_overrides.cpp/.h    # the per-entry rewrite, recorded (archive, position) reads, live remap (via the backend)
 └── reader_thread.cpp/.h          # the core's archive reads
 core/common/ui/ui_resource_packs.cpp   # NEW: the window page
 core/platform/windows/pc_resources.cpp/.h  # NEW: retail hooks (R2–R5) and the backend

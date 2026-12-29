@@ -8,71 +8,73 @@ gtasa-android-matching/src/Code, S = sa_modern.
 
 ## R1. Where packs live and how they're laid out
 
-**Decision**: packs are folders under `resourcepacks/` next to `mods/` (`<game dir>\resourcepacks\`
-on retail, `<user dir>/resourcepacks` on sa_modern, like 006's mods folder). A mod's files are its
-folder's `files/` subfolder. Inside a pack ([contracts/pack-format.md](contracts/pack-format.md)):
+**Decision** (the user's, 2026-12-29): packs are folders under `resourcepacks/` next to `mods/`
+(`<game dir>\resourcepacks\` on retail, `<user dir>/resourcepacks` on sa_modern, like 006's mods
+folder). A mod's assets are its folder's `resources/` subfolder. **A pack mirrors the game's
+folders, and an archive is a folder named like it** ([contracts/pack-format.md](contracts/pack-format.md)):
 
-- **Visual assets are matched by file name, anywhere in the pack** (`cars/infernus.txd`,
-  `infernus.txd` and `x/y/infernus.txd` are the same): archive entries are named by name only
-  (W `Core/Directory.h`), and loose asset files (`hud.txd`, `fonts.txd`, `peds.col`, `ped.ifp`) have
-  unique names. Extensions: `.dff .txd .col .ifp` (and `.rrr` car recordings, `.scm` are code/data:
-  left out).
-- **Audio uses fixed paths**, the scheme Android already uses (A `AEMP3BankLoader.cpp` `TryLoadSound`,
-  `AEMP3TrackLoader.cpp`:102): `audio/sfx/<PAK>/Bank_NNN/sound_NNN.wav` and
-  `audio/streams/<PAK>/Track_NNN.(ogg|wav)`, 1-based, the bank index relative to its pak, the track
-  numbered by its order in the pak. The core maps them to the game's (bank, sound) and track IDs by
-  reading `BANKLKUP.DAT`, `PAKFILES.DAT`, `TRAKLKUP.DAT` and `STRMPAKS.DAT` (reading data files is
+- `models/gta3.img/infernus.txd` replaces `infernus.txd` inside `models/gta3.img` (or adds it, if the
+  archive hasn't one); the same for every archive gta.dat and the game register (`gta_int.img`,
+  `player.img`...). Extensions: `.dff .txd .col .ifp`.
+- `models/hud.txd`, `models/fonts.txd`, `models/coll/peds.col`, `anim/ped.ifp` replace the loose files
+  at those paths.
+- **Audio** keeps the scheme Android already uses (A `AEMP3BankLoader.cpp` `TryLoadSound`,
+  `AEMP3TrackLoader.cpp`:102), under the game's audio folders: `audio/sfx/<PAK>/Bank_NNN/sound_NNN.wav`
+  and `audio/streams/<PAK>/Track_NNN.(ogg|wav)`, 1-based, the bank index relative to its pak, the
+  track numbered by its order in the pak. The core maps them to the game's (bank, sound) and track IDs
+  by reading `BANKLKUP.DAT`, `PAKFILES.DAT`, `TRAKLKUP.DAT` and `STRMPAKS.DAT` (reading data files is
   fine; FR-002a forbids overriding them).
-- Data files (`.dat .ide .ipl .cfg .zon .scm .rrr` and anything not above) are ignored and logged
-  (FR-002a). An optional `pack.ini` (name, author, version, description) as 006's `mod.ini`.
+- Folders and names match without regard to case. Data files (`.dat .ide .ipl .cfg .zon .scm .rrr`)
+  and files under no game archive or folder are ignored and logged (FR-002a). An optional `pack.ini`
+  (name, author, version, description) as 006's `mod.ini`.
 
-**Rationale**: name matching is how the game itself finds entries and what pack authors already do
-with Mod Loader; fixed audio paths because sounds have no names, and Android's scheme is the game's
-own.
+**Rationale**: the pack says exactly which archive an entry belongs to (the same name can be in two
+archives, and the game keeps the first it registers); paths read like the game's own folder; no
+guessing between archive entries and loose files.
 
-**Alternatives considered**: mirroring the game's folders (`models/gta3.img/infernus.txd`: longer
-paths, and the same entry can sit in several archives); per-pack manifests listing every file (a
-burden on authors).
+**Alternatives considered**: matching by file name anywhere in the pack (shorter paths, but ambiguous
+across archives and between an archive entry and a loose file); per-pack manifests (a burden).
 
 ## R2. Archive entries (models, textures, collisions, animations in the IMGs)
 
 How the game does it (W `Renderer/streaming.cpp`, `Core/FileLoader_overlay.cpp`):
 `CStreaming::Init2` → `LoadCdDirectory()` → `LoadCdDirectory(const char*, int)` per registered image;
 each 32-byte directory entry (`posn`, `size` in 2048-byte sectors, `name[24]`) becomes a
-`CStreamingInfo` (image, posn, size) by name; **the first image to register an entry wins**;
-entries are chained by disc order (`nextOnCd`) and `RequestModelStream` reads up to 16 chained
-entries in one `CdStreamRead`, assuming they're contiguous. `CdStreamRead` only queues; the
-`CdStreamThread` reads.
+`CStreamingInfo` (image, posn, size) by name; the first image to register an entry wins; entries are
+chained by disc order (`nextOnCd`) and `RequestModelStream` reads up to 16 chained entries in one
+`CdStreamRead`, assuming they're contiguous. `CdStreamRead` only queues; the `CdStreamThread` reads.
+A read names its image by the handle in the position's top byte (`posn + ms_files[image].m_lsn`).
 
-**Decision** (all function starts or named data, VIII):
+**Decision: no stand-in archive.** An overridden entry keeps its archive and position; the core
+recognises its reads by (archive, position) and serves the pack's file instead (the user's,
+2026-12-29). All points are function starts or named data (VIII):
 
 | Point | Retail symbol | Kind | What the core does |
 |---|---|---|---|
-| Virtual image | `?LoadCdDirectory@CStreaming@@SAXXZ` (`005b82c0`) | before | registers a stub image of its own (`?AddImageToList@CStreaming@@SAHPBD_N@Z`, `00407610`) as image `V` |
-| Entries by name | `?LoadCdDirectory@CStreaming@@SAXPBDH@Z` (`005b6170`) | instead | the decomp's body, plus: an entry a pack has gets image `V`, a virtual position and the pack file's size, and is unchained (`prev`/`next` on CD = -1) so batches never span it; the buffer size bump kept so bigger files grow the buffer |
-| Added entries | `?LoadCdDirectory@CStreaming@@SAXXZ` | after | the same per-entry code for pack-only files, image `V` (FR-003) |
-| Reads | `?CdStreamRead@@YAHHPAXII@Z` (`00406a20`) | instead | for image `V`, read the pack file(s) into the buffer (zero-padded to whole sectors); else the original |
+| Entries by name | `?LoadCdDirectory@CStreaming@@SAXPBDH@Z` (`005b6170`) | instead | the decomp's body, plus: for an entry the pack overrides **in this archive**, record (archive handle, sector position) → pack file, set the entry's size to the pack file's (in sectors) and unchain it (`prev`/`next` on CD = -1) so it's always read alone; keep the buffer size bump so bigger files grow the buffer |
+| Added entries | `?LoadCdDirectory@CStreaming@@SAXXZ` (`005b82c0`) | after | for each pack file an archive hasn't got, the same per-entry code with a position **past that archive's end** (a sector range no real entry uses) in that archive's handle (FR-003) |
+| Reads | `?CdStreamRead@@YAHHPAXII@Z` (`00406a20`) | instead | if the read's (handle, position) is a recorded one, read the pack file into the buffer (zero-padded to whole sectors); else the original |
 | Completion | `?CdStreamGetStatus@@YAHH@Z` (`004063e0`), `?CdStreamSync@@YAHH@Z` (`00406460`) | instead | answer for channels with the core's own reads; else the original |
-| player.img | `?RequestFile@CStreaming@@SAXHHHHH@Z` (`0040a080`) | before | for the clothes image, map (posn, size) to the entry's name (the core's own read of player.img's directory) and swap in `V` |
+| player.img | `?RequestFile@CStreaming@@SAXHHHHH@Z` (`0040a080`) | before | for the clothes image: if (position) is a recorded player.img entry (the core's own read of its directory), pass the pack file's size; the read itself is then caught by `CdStreamRead` like any other |
 
 Data: `?ms_aInfoForModel@CStreaming@@2PAVCStreamingInfo@@A` (`008e4cc0`),
-`?ms_files@CStreaming@@0PAUCStreamingFile@@A` (`008e48d8`),
+`?ms_files@CStreaming@@0PAUCStreamingFile@@A` (`008e48d8`, for each archive's handle),
 `?ms_streamingBufferSize@CStreaming@@0HA` (`008e4ca8`).
 
 **Reads run off the main thread**: the core keeps one reader thread of its own; `CdStreamRead`
 queues to it and `GetStatus`/`Sync` report it busy until done, as the game's thread does (a
 synchronous read would stall a frame on a big texture).
 
+**Why unchaining is enough**: a batched read starts at the first entry and spans the following
+chained ones; an overridden entry is never in a chain, so a read that starts at its position is
+its read alone, and no real read covers it.
+
 **Not covered, reported unavailable** (FR-013): `cuts.img` (cutscene files, read with RW streams and
-seeks, W `Animation/CutsceneMgr_overlay.cpp`:392). And when all 8 image slots are used, archive
-overrides are unavailable for that session (the original reads past the end at 8).
+seeks, W `Animation/CutsceneMgr_overlay.cpp`:392).
 
-**Rationale**: the per-entry swap has to be where the name is known (COL slots carry no name;
-duplicates are never merged), which is the inner `LoadCdDirectory`. Mod Loader patches call sites
-inside these functions, which VIII forbids.
-
-**Alternatives considered**: rewriting `ms_aInfoForModel` after the directory load (COL slots can't be
-matched by name then); an extra IMG file built at start (rebuilding archives, and slow for big packs).
+**Alternatives considered**: a stand-in archive registered as an extra image (needs a stub file and
+one of the 8 image slots; rejected by the user); rewriting `ms_aInfoForModel` after the directory load
+(COL slots can't be matched by name then); an extra IMG file built at start (rebuilding archives).
 
 ## R3. Loose visual files (HUD, fonts, menus, generic textures, loose collisions, animations)
 
@@ -154,8 +156,8 @@ rebuilt on a change and published as an immutable snapshot (atomic pointer swap)
 thread and the stream thread never lock. On a change, at the per-frame hook (main thread):
 
 - **Archive entries** in status not-loaded or loaded get their `image`/`posn`/`size` rewritten
-  (to `V` or back to the game's original, kept from the core's own read of the IMG directories) and
-  are unchained; entries being requested or loading are left for the next change (FR-009). Loaded
+  (the size and the recorded (archive, position) for a pack file, or back to the game's original
+  size, kept from the core's own read of the IMG directories) and are unchained; entries being requested or loading are left for the next change (FR-009). Loaded
   ones reload the next time the game streams them; the core doesn't force removals.
 - **Sounds and tracks**: the next play or start uses the new snapshot.
 - **Loose files loaded once at start**: the window says the change applies at the next start.
@@ -193,8 +195,7 @@ the window; the others still work. sa_modern declares each from its game table.
 sa_modern has no redirect point of its own (its Linux/macOS path resolver isn't on Windows and has no
 retail equivalent), and gtasamf's embedded core never patches memory. So each point above is a call
 into the core at the same function in sa_modern's source, named after the retail symbol (VIII), and
-the game table gains what the core needs there: the streaming info table, the virtual image's
-registration, completing a CdStream channel (Linux's channels are the port's own), building an
+the game table gains what the core needs there: the streaming info table, each archive's handle, completing a CdStream channel (Linux's channels are the port's own), building an
 `OALBuffer` from PCM, and constructing a `CAEDataStream` and a WAV decoder
 ([contracts/embed-resources.md](contracts/embed-resources.md)). Its `CdStream` on Windows checks short
 reads, so pack files are served zero-padded to whole sectors (R2).

@@ -5,13 +5,13 @@ sa_modern (Linux x86-64 on Xvfb, then Windows x64).
 
 ## R1. A texture pack shows (US1, SC-001)
 
-A pack with `infernus.txd` (a recoloured Infernus) and `hud.txd` (a changed HUD texture): start a new
+A pack with `models/gta3.img/infernus.txd` (a recoloured Infernus) and `models/hud.txd` (a changed HUD texture): start a new
 game and spawn an Infernus. **Expect** both replacements on screen; `PACKS`, `PACK_FOUND`,
 `PACK_ORDER` in the log; the game's files' hashes unchanged after quitting (SC-005).
 
 ## R2. Priority (US2, SC-002)
 
-Two packs with different `infernus.txd`: the higher one's shows. Move the other up in the window, get
+Two packs with different `models/gta3.img/infernus.txd`: the higher one's shows. Move the other up in the window, get
 the car to reload (drive away and back). **Expect** the other one's; `PACK_CONFLICT key="infernus.txd"`
 names the winner each time; the order survives a restart.
 
@@ -28,7 +28,7 @@ in the pack's version (and `PACK_CACHE`), the rest of the bank and station uncha
 
 ## R5. A mod's files (US4)
 
-A mod with `files/infernus.txd`: shown while the mod is on, gone when it's off (or faults).
+A mod with `resources/models/gta3.img/infernus.txd`: shown while the mod is on, gone when it's off (or faults).
 
 ## R6. Scale (SC-003)
 

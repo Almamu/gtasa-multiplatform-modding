@@ -35,6 +35,11 @@ spec covers part of what #14 asks; the issue stays open for the rest.
   radio stream, and packs that touch different sounds of the same bank combine.
 - Q: Is a newly found pack on or off, and where in the list does it go? → A: **On, at the bottom**:
   it works at once but never overrides packs the player has already ordered.
+- Q: How does a pack say which archive an entry belongs to, and where do a mod's assets go? → A: **A
+  pack mirrors the game's folders, and an archive is a folder named like it**:
+  `models/gta3.img/infernus.txd` replaces (or adds) `infernus.txd` in `models/gta3.img`, `models/hud.txd`
+  replaces the loose `models/hud.txd`. A mod's assets are in `mods/<id>/resources/`, laid out the same
+  way. Archive entries must not need a stand-in archive.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -146,8 +151,9 @@ effect.
 
 ### Edge Cases
 
-- **Same file name in different folders of one pack** (the game names archive entries by name
-  only): the pack is reported with the duplicate, and one documented rule picks which copy is used.
+- **The same entry name in two archives** (`models/gta3.img/x.txd` and `models/gta_int.img/x.txd`):
+  each replaces its own archive's entry. A pack file whose folder isn't one of the game's archives
+  or folders is reported and ignored.
 - **A file name with a different case** than the game's (`Infernus.TXD` for `infernus.txd`): names
   match without regard to case, as the game's own lookups do.
 - **A file that's broken or the wrong kind** (a corrupt texture, a model in place of a texture): the
@@ -206,11 +212,12 @@ effect.
   start, and the window MUST say so when such a change is made in game.
 - **FR-009**: An item already in use MUST NOT be replaced under the game when the order changes; the
   new order applies the next time the game loads it.
-- **FR-010**: A mod MAY carry game files in its folder; they MUST appear in the priority list as an
+- **FR-010**: A mod MAY carry game files in its folder's `resources/` subfolder (laid out as a pack); they MUST appear in the priority list as an
   entry for that mod, ordered like any pack, and MUST be used only while the mod is enabled and
   running.
-- **FR-011**: File names MUST match without regard to case. A pack with two files that map to the
-  same name MUST be reported, and one documented rule MUST decide which is used.
+- **FR-011**: File names and folders MUST match without regard to case. A pack with two files that
+  map to the same game file (differing only in case) MUST be reported, and one documented rule MUST
+  decide which is used.
 - **FR-012**: The session log MUST record, at start and on each change, the active packs in order,
   how many files each supplies, and conflicts (a file several packs have, and which won). Each file
   served from a pack MUST be traceable to its pack in the log, at least in a debug level.
@@ -227,7 +234,7 @@ effect.
 
 - **Resource pack**: a folder of game files in the resource packs folder; its name, author, version
   and description (from its optional description file, else its folder name), and its files.
-- **Mod files**: the game files a mod folder carries; an entry in the priority list tied to its mod.
+- **Mod files**: the game files a mod carries in `mods/<id>/resources/`; an entry in the priority list tied to its mod.
 - **Priority list**: the ordered entries (packs and mods' files), each on or off, saved between
   runs.
 - **Sound or track override**: one sound in a bank or one track in a stream, identified by the
@@ -257,9 +264,9 @@ effect.
 - **The resource packs folder** sits next to the mods folder (in the game folder on retail, in the
   user folder on sa_modern), so the same pack folder works on both; its exact name is a plan
   decision.
-- **Layout inside a pack**: files meant for the game's archives can be anywhere in the pack (they're
-  matched by entry name, as the game names them); loose game files keep their path relative to the
-  game folder. The exact rule for telling the two apart is a plan decision.
+- **Layout inside a pack**: the game's folders mirrored, an archive as a folder of its name
+  (`models/gta3.img/`); audio as `audio/sfx/<PAK>/Bank_NNN/sound_NNN.wav` and
+  `audio/streams/<PAK>/Track_NNN.ogg` (contracts/pack-format.md).
 - **Data files are out of scope** for now (a later spec): so adding new game content (a new vehicle
   model with its own ID, which needs the data files that declare it) isn't possible through a pack
   yet; a pack replaces and adds assets the game's own data already names.

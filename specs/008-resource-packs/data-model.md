@@ -6,7 +6,7 @@
 |---|---|
 | id | the folder name (packs) or `mod:<mod id>` (mods' files); unique |
 | kind | `pack` or `mod` |
-| folder | `resourcepacks/<folder>` or `mods/<id>/files` |
+| folder | `resourcepacks/<folder>` or `mods/<id>/resources` |
 | name, author, version, description | from `pack.ini` (packs) or the mod's `mod.ini`; name defaults to the folder name |
 | enabled | saved; a mod's entry is in effect only while its mod is enabled and running |
 | position | its place in the priority list (0 = highest) |
@@ -20,13 +20,14 @@ removed).
 
 | Field | Rules |
 |---|---|
-| key | a visual asset: its lower-cased file name, at most 23 characters with at most 20 before the dot (the game's limit), one of `.dff .txd .col .ifp`; a sound: (bank, sound); a track: track ID |
+| key | an archive entry: (archive path, entry name), both lower-cased (`models/gta3.img`, `infernus.txd`), the name at most 23 characters with at most 20 before the dot (the game's limit); a loose file: its lower-cased path under the game folder (`models/hud.txd`); a sound: (bank, sound); a track: track ID. Visual extensions: `.dff .txd .col .ifp` |
 | path | its file in the entry's folder |
 | size | bytes (archive entries are served in whole 2048-byte sectors) |
 | kind | `archive` (the name is an archive entry), `loose` (a loose game file), `added` (neither: new), `sound`, `track` |
 
-Rules: two files in one entry with the same key → the entry is reported, and the first in
-path order (byte-wise, case-insensitive) is used. Files with other extensions are ignored, data
+Rules: two files in one entry with the same key (paths differing only in case) → the entry is
+reported, and the first in path order (byte-wise) is used. A file under no game archive or folder is
+reported and ignored. Files with other extensions are ignored, data
 files logged as not supported (FR-002a). Names too long for the game are reported and ignored.
 
 ## Priority list
@@ -44,16 +45,17 @@ The ordered entries with their on/off state; saved in `gtasamf/resourcepacks.ini
 
 Immutable, rebuilt on a change and swapped in atomically:
 
-- `visual[name]` → (entry, file) of the highest enabled entry with that name;
+- `visual[key]` → (entry, file) of the highest enabled entry with that archive entry or loose path;
 - `sounds[(bank, sound)]`, `tracks[track]` → (entry, file);
 - `conflicts`: per key with more than one enabled entry, the winner and the others;
 - per entry: how many of its files are in use and which are overridden (the window, FR-006).
 
 ## Streaming override (retail and sa_modern, through the backend)
 
-Per archive entry the core overrides: the streaming slot, the game's original (image, posn, size)
-from the core's read of the IMG directories, and the virtual (posn, size) when it's served from a
-pack. State: `original` / `overridden`; a slot is only switched while the game's status for it is
+Per archive entry the core overrides: the streaming slot, its archive and position (unchanged),
+the game's original size from the core's read of the IMG directories, and the pack file it's served
+from (the entry's size set to that file's, unchained). Added entries: a position past their
+archive's end, unique per added file. State: `original` / `overridden`; a slot is only switched while the game's status for it is
 not-loaded or loaded (never requested or loading).
 
 ## Audio override

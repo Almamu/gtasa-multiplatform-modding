@@ -39,3 +39,6 @@
 - Clarified 2026-12-29: data files out for now (assets only), audio in at the level of single sounds
   and tracks, new packs on at the bottom of the list. Re-run against the updated spec: every item
   still passes.
+- Clarified 2026-12-29 (2): a pack mirrors the game's folders with archives as folders
+  (`models/gta3.img/infernus.txd`), no stand-in archive, mods' assets in `mods/<id>/resources/`.
+  Every item still passes.
