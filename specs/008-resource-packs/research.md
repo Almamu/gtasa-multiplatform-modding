@@ -51,15 +51,15 @@ recognises its reads by (archive, position) and serves the pack's file instead (
 
 | Point | Retail symbol | Kind | What the core does |
 |---|---|---|---|
-| Entries by name | `?LoadCdDirectory@CStreaming@@SAXPBDH@Z` (`005b6170`) | instead | the decomp's body, plus: for an entry the pack overrides **in this archive**, record (archive handle, sector position) → pack file, set the entry's size to the pack file's (in sectors) and unchain it (`prev`/`next` on CD = -1) so it's always read alone; keep the buffer size bump so bigger files grow the buffer |
-| Added entries | `?LoadCdDirectory@CStreaming@@SAXXZ` (`005b82c0`) | after | for each pack file an archive hasn't got, the same per-entry code with a position **past that archive's end** (a sector range no real entry uses) in that archive's handle (FR-003) |
-| Reads | `?CdStreamRead@@YAHHPAXII@Z` (`00406a20`) | instead | if the read's (handle, position) is a recorded one, read the pack file into the buffer (zero-padded to whole sectors); else the original |
-| Completion | `?CdStreamGetStatus@@YAHH@Z` (`004063e0`), `?CdStreamSync@@YAHH@Z` (`00406460`) | instead | answer for channels with the core's own reads; else the original |
-| player.img | `?RequestFile@CStreaming@@SAXHHHHH@Z` (`0040a080`) | before | for the clothes image: if (position) is a recorded player.img entry (the core's own read of its directory), pass the pack file's size; the read itself is then caught by `CdStreamRead` like any other |
+| Entries by name | `CStreaming::LoadCdDirectory(char const*,int)` (`?LoadCdDirectory@CStreaming@@SAXPBDH@Z`) (`005b6170`) | instead | the decomp's body, plus: for an entry the pack overrides **in this archive**, record (archive handle, sector position) → pack file, set the entry's size to the pack file's (in sectors) and unchain it (`prev`/`next` on CD = -1) so it's always read alone; keep the buffer size bump so bigger files grow the buffer |
+| Added entries | `CStreaming::LoadCdDirectory()` (`?LoadCdDirectory@CStreaming@@SAXXZ`) (`005b82c0`) | after | for each pack file an archive hasn't got, the same per-entry code with a position **past that archive's end** (a sector range no real entry uses) in that archive's handle (FR-003) |
+| Reads | `CdStreamRead(int,void*,unsigned int,unsigned int)` (`?CdStreamRead@@YAHHPAXII@Z`) (`00406a20`) | instead | if the read's (handle, position) is a recorded one, read the pack file into the buffer (zero-padded to whole sectors); else the original |
+| Completion | `CdStreamGetStatus(int)` (`?CdStreamGetStatus@@YAHH@Z`) (`004063e0`), `CdStreamSync(int)` (`?CdStreamSync@@YAHH@Z`) (`00406460`) | instead | answer for channels with the core's own reads; else the original |
+| player.img | `CStreaming::RequestFile(int,int,int,int,int)` (`?RequestFile@CStreaming@@SAXHHHHH@Z`) (`0040a080`) | before | for the clothes image: if (position) is a recorded player.img entry (the core's own read of its directory), pass the pack file's size; the read itself is then caught by `CdStreamRead` like any other |
 
-Data: `?ms_aInfoForModel@CStreaming@@2PAVCStreamingInfo@@A` (`008e4cc0`),
-`?ms_files@CStreaming@@0PAUCStreamingFile@@A` (`008e48d8`, for each archive's handle),
-`?ms_streamingBufferSize@CStreaming@@0HA` (`008e4ca8`).
+Data: `CStreaming::ms_aInfoForModel` (`?ms_aInfoForModel@CStreaming@@2PAVCStreamingInfo@@A`) (`008e4cc0`),
+`CStreaming::ms_files` (`?ms_files@CStreaming@@0PAUCStreamingFile@@A`) (`008e48d8`, for each archive's handle),
+`CStreaming::ms_streamingBufferSize` (`?ms_streamingBufferSize@CStreaming@@0HA`) (`008e4ca8`).
 
 **Reads run off the main thread**: the core keeps one reader thread of its own; `CdStreamRead`
 queues to it and `GetStatus`/`Sync` report it busy until done, as the game's thread does (a
@@ -80,7 +80,7 @@ one of the 8 image slots; rejected by the user); rewriting `ms_aInfoForModel` af
 
 They're opened by name through two functions: `RwStreamOpen` (`007ecef0`; `CTxdStore::LoadTxd`,
 `CFileLoader`'s atomic/clump/txd loads, `CAnimManager::LoadAnimFile`) and `CFileMgr::OpenFile`
-(`?OpenFile@CFileMgr@@SAHPBD0@Z`, `00538900`; `CFileLoader::LoadCollisionFile`'s and others').
+(`CFileMgr::OpenFile(char const*,char const*)` (`?OpenFile@CFileMgr@@SAHPBD0@Z`), `00538900`; `CFileLoader::LoadCollisionFile`'s and others').
 
 **Decision**: **before** hooks on both, for read access only, that swap the path for a pack's file
 when its base name and an asset extension (`.txd .dff .col .ifp`) match; `.img` and data files pass
@@ -107,9 +107,9 @@ point; `CAEBankLoader::UpdateVirtualChannels` reads the slot headers to know whe
 
 | Retail symbol | What the core does |
 |---|---|
-| `?GetSoundBuffer@CAEMP3BankLoader@@QAEPAXGFPAIPAG@Z` (`004e0280`) | the original's checks; for an overridden (bank, sound) return the core's PCM (pointer, bytes, rate) |
-| `?GetLoopOffset@CAEMP3BankLoader@@QAEHGF@Z` (`004e0380`) | the override's loop start (from the WAV's `smpl` chunk; else the original's looping state) |
-| `?UpdateVirtualChannels@CAEBankLoader@@QAEXPAUtVirtualChannelSettings@@PAF1@Z` (`004e0450`) | the decomp's body, with the override's length for overridden sounds |
+| `CAEMP3BankLoader::GetSoundBuffer(unsigned short,short,unsigned int*,unsigned short*)` (`?GetSoundBuffer@CAEMP3BankLoader@@QAEPAXGFPAIPAG@Z`) (`004e0280`) | the original's checks; for an overridden (bank, sound) return the core's PCM (pointer, bytes, rate) |
+| `CAEMP3BankLoader::GetLoopOffset(unsigned short,short)` (`?GetLoopOffset@CAEMP3BankLoader@@QAEHGF@Z`) (`004e0380`) | the override's loop start (from the WAV's `smpl` chunk; else the original's looping state) |
+| `CAEBankLoader::UpdateVirtualChannels(tVirtualChannelSettings*,short*,short*)` (`?UpdateVirtualChannels@CAEBankLoader@@QAEXPAUtVirtualChannelSettings@@PAF1@Z`) (`004e0450`) | the decomp's body, with the override's length for overridden sounds |
 
 The core decodes pack sounds (WAV, or Ogg Vorbis) to 16-bit mono PCM once and keeps them for the
 session (a channel keeps reading the pointer while it loops). No slot limit, any length or rate
@@ -135,9 +135,9 @@ the oldest removed first), and:
 
 | Retail symbol | Kind | What the core does |
 |---|---|---|
-| `?GetDataStream@CAETrackLoader@@QAEPAVCAEDataStream@@I@Z` (`004e0d20`) | instead | for an overridden track, a `CAEDataStream` over the cached WAV (unencrypted, offset 0) built with the game's own constructor and allocator (`??0CAEDataStream@@QAE@HPADHH_N@Z`, `??2@YAPAXI@Z`, `??_U@YAPAXI@Z`, `?Initialise@CAEDataStream@@QAE_NXZ`); else the original |
-| `?Service@CAEStreamThread@@AAEXXZ` (`004f1290`) | instead | the decomp's body, choosing the WAV decoder for an overridden track |
-| `?ReadTrackHeader@CAETrackLoader@@QAEPAUtTrackHeader@@I@Z` (`004e0a70`) | instead | a header with no beats for an overridden track (the dance and lowrider games skip it); else the original |
+| `CAETrackLoader::GetDataStream(unsigned int)` (`?GetDataStream@CAETrackLoader@@QAEPAVCAEDataStream@@I@Z`) (`004e0d20`) | instead | for an overridden track, a `CAEDataStream` over the cached WAV (unencrypted, offset 0) built with the game's own constructor and allocator (`CAEDataStream::CAEDataStream(int,char*,int,int,bool)` (`??0CAEDataStream@@QAE@HPADHH_N@Z`), `operator new(unsigned int)` (`??2@YAPAXI@Z`), `operator new[](unsigned int)` (`??_U@YAPAXI@Z`), `CAEDataStream::Initialise()` (`?Initialise@CAEDataStream@@QAE_NXZ`)); else the original |
+| `CAEStreamThread::Service()` (`?Service@CAEStreamThread@@AAEXXZ`) (`004f1290`) | instead | the decomp's body, choosing the WAV decoder for an overridden track |
+| `CAETrackLoader::ReadTrackHeader(unsigned int)` (`?ReadTrackHeader@CAETrackLoader@@QAEPAUtTrackHeader@@I@Z`) (`004e0a70`) | instead | a header with no beats for an overridden track (the dance and lowrider games skip it); else the original |
 
 Same three on sa_modern through the game table. Applies the next time the track starts. The calls
 come on the stream thread: the core's lookup is a read-only snapshot (R7).
