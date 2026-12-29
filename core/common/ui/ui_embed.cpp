@@ -1,4 +1,5 @@
 #include "common/ui/ui_embed.h"
+#include "common/resources/embed_resource_backend.h"
 
 #include "common/mods/mods_session.h"
 #include "common/mods/gang_wars.h"
@@ -248,6 +249,8 @@ extern "C" void gtasamf_ui_embed_set_game(const gtasamf_embed_game* game)
     // the gang-war functions' access table: complete, or the gangs capability is off
     const gtasamf_embed_gang_wars* gw = g_have_game ? g_game.gang_wars : nullptr;
     gtasamf::mods::gang_wars::set_access(gw && gw->struct_size >= sizeof(gtasamf_embed_gang_wars) ? gw : nullptr);
+    // 008: the resources table (NULL: no resource kind is served)
+    gtasamf::resources::embed::set_table(g_have_game ? g_game.resources : nullptr);
 }
 
 namespace gtasamf::ui {

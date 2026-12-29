@@ -701,6 +701,150 @@ int run_embed_game()
     return 0;
 }
 
+// --- 008: the resources table (contracts/embed-resources.md), driven through each core entry ---
+namespace fake_streaming {
+struct Slot {
+    gtasamf_i32 image, status, next;
+    gtasamf_u32 posn, size;
+};
+Slot slots[4] = {{0, 0, -1, 0, 0}, {0, 0, -1, 0, 0}, {0, 0, -1, 1, 1}, {0, 0, -1, 0, 0}}; // slot 2: infernus.txd
+gtasamf_u32 buffer = 2;
+int completions = 0, completion_errors = 0;
+gtasamf_i32 archive_count() { return 1; }
+const char* archive_name(gtasamf_i32) { return "MODELS\\GTA3.IMG"; }
+gtasamf_u32 archive_handle(gtasamf_i32) { return 3; }
+gtasamf_i32 slot_count() { return 4; }
+void slot_get(gtasamf_i32 i, gtasamf_i32* image, gtasamf_u32* posn, gtasamf_u32* size, gtasamf_i32* status, gtasamf_i32* next)
+{
+    *image = slots[i].image;
+    *posn = slots[i].posn;
+    *size = slots[i].size;
+    *status = slots[i].status;
+    *next = slots[i].next;
+}
+void slot_set(gtasamf_i32 i, gtasamf_i32 image, gtasamf_u32 posn, gtasamf_u32 size)
+{
+    slots[i].image = image;
+    slots[i].posn = posn;
+    slots[i].size = size;
+}
+void slot_set_next(gtasamf_i32 i, gtasamf_i32 next) { slots[i].next = next; }
+gtasamf_u32 buffer_sectors() { return buffer; }
+gtasamf_i32 buffer_grow(gtasamf_u32 s)
+{
+    if (s > buffer) buffer = s;
+    return 1;
+}
+gtasamf_i32 slot_for_name(const char*) { return -1; }
+void cd_complete(gtasamf_i32, gtasamf_i32 error)
+{
+    ++completions;
+    completion_errors += error;
+}
+
+// a VER2 archive with one entry, infernus.txd at sector 1 (one sector)
+std::string img()
+{
+    std::string out = "VER2";
+    auto u32 = [&](gtasamf_u32 v) { for (int i = 0; i < 4; ++i) out.push_back(char((v >> (8 * i)) & 0xff)); };
+    u32(1);
+    u32(1);
+    out.push_back(1);
+    out.push_back(0);
+    out.push_back(0);
+    out.push_back(0);
+    char name[24] = "infernus.txd";
+    out.append(name, 24);
+    out.resize(2 * 2048, 'g');
+    return out;
+}
+} // namespace fake_streaming
+
+int run_resources()
+{
+    namespace fs = std::filesystem;
+#if defined(_WIN32)
+    const fs::path base = fs::path(exe_dir());
+#else
+    const fs::path base = fs::path(g_user_dir);
+#endif
+    std::error_code ec;
+    fs::create_directories(base / "game" / "models", ec);
+    std::ofstream(base / "game" / "models" / "gta3.img", std::ios::binary) << fake_streaming::img(); // lower case on disk
+    fs::create_directories(base / "resourcepacks" / "p" / "models" / "gta3.img", ec);
+    std::ofstream(base / "resourcepacks" / "p" / "models" / "gta3.img" / "infernus.txd", std::ios::binary)
+        << std::string(5000, 'X'); // three sectors
+    std::ofstream(base / "resourcepacks" / "p" / "models" / "hud.txd", std::ios::binary) << "hud";
+    const std::string game_dir = (base / "game").string();
+
+    using namespace fake_streaming;
+    gtasamf_embed_resources r;
+    std::memset(&r, 0, sizeof r);
+    r.struct_size = sizeof r;
+    r.calls = GTASAMF_EMBED_RES_LOOSE | GTASAMF_EMBED_RES_SOUNDS;
+    r.game_dir = game_dir.c_str();
+    r.archive_count = &archive_count;
+    r.archive_name = &archive_name;
+    r.archive_handle = &archive_handle;
+    r.slot_count = &slot_count;
+    r.slot_get = &slot_get;
+    r.slot_set = &slot_set;
+    r.slot_set_next_on_cd = &slot_set_next;
+    r.buffer_sectors = &buffer_sectors;
+    r.buffer_grow = &buffer_grow;
+    r.slot_for_name = &slot_for_name;
+    r.cd_complete = &cd_complete;
+    gtasamf_embed_game g;
+    std::memset(&g, 0, sizeof g);
+    g.struct_size = sizeof g;
+    g.resources = &r;
+    gtasamf_embed_host h = host();
+    h.game = &g;
+
+    char out[1024];
+    check(gtasamf_embed_open_path("models\\hud.txd", "rb", out, sizeof out) == 0, "before start: nothing served");
+    check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "start returns ready");
+    gtasamf_embed_cd_directory_loaded(0);
+    gtasamf_embed_cd_directories_done();
+    check(slots[2].size == 3 && slots[2].posn == 1 && slots[2].image == 0, "the entry keeps its place, three sectors");
+    check(buffer >= 3, "the streaming buffer grew for it");
+
+    std::vector<char> buf(3 * 2048, 'z');
+    gtasamf_i32 result = -1;
+    check(gtasamf_embed_cd_read(0, buf.data(), (3u << 24) | 1u, 3) == 1, "a read at the entry's position is the core's");
+    check(gtasamf_embed_cd_sync(0, &result) == 1 && result == 0, "sync waits for it: done");
+    check(buf[0] == 'X' && buf[4999] == 'X' && buf[5000] == 0 && buf[3 * 2048 - 1] == 0, "the pack's file, zero-padded");
+    check(completions == 1 && completion_errors == 0, "cd_complete told the host");
+    check(gtasamf_embed_cd_status(0, &result) == 0, "the channel is the game's again");
+    check(gtasamf_embed_cd_read(0, buf.data(), (3u << 24) | 7u, 1) == 0, "another position is the game's");
+    gtasamf_i32 size = 0;
+    check(gtasamf_embed_request_file_size((3u << 24) | 1u, 0, &size) == 0 || size == 3, "request_file_size answers sizes only");
+
+    check(gtasamf_embed_open_path("models\\hud.txd", "rb", out, sizeof out) == 1 &&
+              std::string(out).find("hud.txd") != std::string::npos && std::string(out).find("resourcepacks") != std::string::npos,
+          "a loose file opens the pack's");
+    check(gtasamf_embed_open_path("models\\fonts.txd", "rb", out, sizeof out) == 0, "a file no pack has is the game's");
+    check(gtasamf_embed_open_path("models\\hud.txd", "rb", out, 4) == 0, "a path that doesn't fit isn't half-written");
+    const gtasamf_i16* pcm = 0;
+    gtasamf_u32 samples = 0, rate = 0;
+    gtasamf_i32 loop = 0;
+    check(gtasamf_embed_sound(0, 0, -1, &pcm, &samples, &rate, &loop) == 0, "no pack sound: the game's");
+    check(gtasamf_embed_track(0, out, sizeof out) == 0, "tracks aren't called by this host: none");
+    gtasamf_embed_stop();
+    check(gtasamf_embed_cd_read(0, buf.data(), (3u << 24) | 1u, 3) == 0, "after stop: the game's");
+
+    auto ev = session();
+    check(has(ev, "PACKS: state=available") , "PACKS logged");
+    for (auto& e : ev)
+        if (e.rfind("PACKS:", 0) == 0)
+            check(e.find("kinds=archives,loose,sounds") != std::string::npos && e.find("tracks:not-called") != std::string::npos, e);
+    check(has(ev, "PACK_FOUND: id=p kind=pack"), "the pack found");
+    check(has(ev, "PACK_ARCHIVES: overridden=1"), "one archive entry overridden");
+    check(has(ev, "PACK_AUDIO: banks=0 tracks=0 cache=none"), "the sounds kind read the (absent) lookup files");
+    if (g_failures) dump(ev);
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -730,6 +874,7 @@ int main(int argc, char** argv)
     else if (c == "ui_none") run_ui_none();
     else if (c == "mods") run_mods();
     else if (c == "embed_game") run_embed_game();
+    else if (c == "resources") run_resources();
 #if !defined(_WIN32)
     else if (c == "no_user_dir") run_no_user_dir();
     else if (c == "host_log_no_file") run_host_log_no_file();

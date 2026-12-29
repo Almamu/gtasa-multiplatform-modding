@@ -52,4 +52,11 @@ What the core needs from sa_modern at those points, as C function pointers (exac
   loader);
 - `data_stream_new(track, path)` and `wave_decoder_new(stream)`.
 
+**As built (T037)**: `gtasamf_embed_resources` in `include/gtasamf/embed.h` (`gtasamf_embed_game.resources`,
+append-only). It uses accessors rather than raw layouts, so 64-bit builds keep their own structs. Sounds
+return PCM for the host to wrap (no `sound_buffer_from_pcm` callback), and tracks return a path for the
+host to stream (no `data_stream_new` or `wave_decoder_new`). The host chooses WAV or Ogg with
+`GTASAMF_EMBED_RES_TRACKS_WAV`. The core entries are listed in `docs/embedding.md` "Resource packs", and
+the embed harness case `resources` drives each one.
+
 Each sa_modern source change names its row above (VIII); the core's start and stop stay exempt.

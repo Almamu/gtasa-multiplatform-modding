@@ -47,6 +47,9 @@ public:
     // the streaming slot of a model or texture dictionary the game knows by name but no archive has
     // (added entries, FR-003), or -1
     virtual int slot_for_name(std::string_view entry_name) const = 0;
+    // A read the core made for `channel` finished (the reader thread), for a CdStream that waits on
+    // completions; polling builds ignore it.
+    virtual void read_completed(int /*channel*/, bool /*ok*/) {}
 };
 
 } // namespace gtasamf::resources

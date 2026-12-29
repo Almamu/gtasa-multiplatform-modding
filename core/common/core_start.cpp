@@ -13,6 +13,7 @@
 #endif
 
 #if defined(GTASAMF_EMBEDDED)
+#include "common/resources/embed_resource_backend.h"
 #include "common/ui/ui_embed.h"
 #endif
 
@@ -130,12 +131,20 @@ gtasamf_i32 CoreSession::start(const gtasamf_loader_info* info)
                                  [this](LogLevel l, const char* e, const std::string& m) { services_.write(l, e, m); });
             // 008: the resource packs, after the mods (their resources/ folders)
             std::error_code ec;
-            resources::session::Paths rp{paths->mods_dir.parent_path() / "resourcepacks", paths->state_dir,
-                                         std::filesystem::current_path(ec)};
-            resources::session::start(rp, services_.resource_kinds(), mods::session::mod_resources(),
+#if defined(GTASAMF_EMBEDDED)
+            const resources::session::Kinds kinds = resources::embed::kinds(); // the host's resources table
+            resources::StreamingAccess* streaming = resources::embed::streaming();
+            const std::filesystem::path game_root = resources::embed::game_dir().value_or(std::filesystem::current_path(ec));
+#else
+            const resources::session::Kinds kinds = services_.resource_kinds(); // the PC hooks that went in
+            resources::StreamingAccess* streaming = services_.resource_streaming();
+            const std::filesystem::path game_root = std::filesystem::current_path(ec);
+#endif
+            resources::session::Paths rp{paths->mods_dir.parent_path() / "resourcepacks", paths->state_dir, game_root};
+            resources::session::start(rp, kinds, mods::session::mod_resources(),
                                       mods::session::active_mod_ids(),
                                       [this](LogLevel l, const char* e, const std::string& m) { services_.write(l, e, m); });
-            resources::session::set_streaming(services_.resource_streaming());
+            resources::session::set_streaming(streaming);
         }
     if (id.decision.outcome == CoreOutcome::Ready)
         services_.write(LogLevel::Info, "STARTUP_OUTCOME", "ready");

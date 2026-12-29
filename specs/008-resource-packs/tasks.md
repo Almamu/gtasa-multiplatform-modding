@@ -267,7 +267,7 @@ sounds of a bank combine.
 
 **Goal**: the same packs on sa_modern (FR-013, SC-004).
 
-- [ ] T037 Append the game-table entries of contracts/embed-resources.md ("sa_modern's game table")
+- [X] T037 Append the game-table entries of contracts/embed-resources.md ("sa_modern's game table")
   to `include/gtasamf/embed.h` (append-only, `struct_size` grows), and implement the embedded
   resource backend over them in `core/common/resources/embed_resource_backend.cpp/.h`; extend
   `tests/embed/` with a harness case driving each core entry through a fake table.

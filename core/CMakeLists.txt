@@ -83,7 +83,8 @@ set(GTASAMF_CORE_MODS_PC
   platform/windows/pc_gang_wars.cpp
   platform/windows/pc_resources.cpp)
 set(GTASAMF_CORE_UI_EMBED
-  common/ui/ui_embed.cpp)
+  common/ui/ui_embed.cpp
+  common/resources/embed_resource_backend.cpp) # 008: the host's resources table
 if(WIN32)
   list(APPEND GTASAMF_CORE_UI_EMBED platform/windows/ui_guard_win32.cpp) # SEH for panels (T023)
 endif()

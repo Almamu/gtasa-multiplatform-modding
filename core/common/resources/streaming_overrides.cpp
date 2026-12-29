@@ -315,6 +315,7 @@ void StreamingOverrides::reader_main()
             channels_[job.channel] = ok ? Channel::Done : Channel::Failed;
         }
         done_cv_.notify_all();
+        access_.read_completed(job.channel, ok);
     }
 }
 

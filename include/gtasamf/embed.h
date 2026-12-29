@@ -116,6 +116,34 @@ typedef struct gtasamf_embed_gang_wars {
     void (GTASAMF_CDECL *TellGangMembersTo)(gtasamf_i32 Command);         /* CGangWars:: */
 } gtasamf_embed_gang_wars;
 
+/* Spec 008: what the resource packs need from the game (contracts/embed-resources.md). The archives
+ * kind needs every member of its group; the other kinds need only the host to make their calls
+ * (`calls`). Strings are UTF-8. */
+#define GTASAMF_EMBED_RES_LOOSE  1u /* the host calls gtasamf_embed_open_path */
+#define GTASAMF_EMBED_RES_SOUNDS 2u /* ... gtasamf_embed_sound */
+#define GTASAMF_EMBED_RES_TRACKS 4u /* ... gtasamf_embed_track */
+#define GTASAMF_EMBED_RES_TRACKS_WAV 8u /* replacement tracks are played as WAV (the core's cache) */
+typedef struct gtasamf_embed_resources {
+    gtasamf_u32 struct_size;   /* sizeof(gtasamf_embed_resources) as built by the host */
+    gtasamf_u32 calls;         /* GTASAMF_EMBED_RES_*: the points the host calls the core at */
+    const char* game_dir;      /* where the game's relative paths start; NULL: the current folder */
+    /* archives: CStreaming's table and archives (ms_aInfoForModel, ms_files, the streaming buffer) */
+    gtasamf_i32 (*archive_count)(void);                 /* registered archives (ms_files in use) */
+    const char* (*archive_name)(gtasamf_i32 image);     /* as registered: "MODELS\\GTA3.IMG" */
+    gtasamf_u32 (*archive_handle)(gtasamf_i32 image);   /* the top 8 bits of its read positions */
+    gtasamf_i32 (*slot_count)(void);                    /* streaming slots (26316 on 1.0 and Android) */
+    void (*slot_get)(gtasamf_i32 slot, gtasamf_i32* image, gtasamf_u32* posn, gtasamf_u32* size,
+                     gtasamf_i32* status, gtasamf_i32* next_on_cd); /* CStreamingInfo; sizes in sectors */
+    void (*slot_set)(gtasamf_i32 slot, gtasamf_i32 image, gtasamf_u32 posn, gtasamf_u32 size);
+    void (*slot_set_next_on_cd)(gtasamf_i32 slot, gtasamf_i32 next);
+    gtasamf_u32 (*buffer_sectors)(void);                /* ms_streamingBufferSize */
+    gtasamf_i32 (*buffer_grow)(gtasamf_u32 sectors);    /* 1 if done (the buffer isn't allocated yet) */
+    gtasamf_i32 (*slot_for_name)(const char* entry);    /* "infernus.dff" -> its slot, or -1 */
+    /* optional: a channel the core read for is done (0 ok, 1 error), for a CdStream that waits on
+       completions rather than polling CdStreamGetStatus; called on the core's reader thread */
+    void (*cd_complete)(gtasamf_i32 channel, gtasamf_i32 error);
+} gtasamf_embed_resources;
+
 typedef struct gtasamf_embed_game {
     gtasamf_u32 struct_size;   /* sizeof(gtasamf_embed_game) as built by the host */
     /* player: return 0 when there's no player (no game running) */
@@ -141,6 +169,9 @@ typedef struct gtasamf_embed_game {
     /* the gang-war policy: the data and functions gtasamf's five gang-war functions use; NULL and
        the gangs capability is unavailable */
     const struct gtasamf_embed_gang_wars* gang_wars;
+    /* Since gtasamf 0.5, spec 008. Optional: NULL (or an older struct_size) and no resource kind is
+       served. */
+    const struct gtasamf_embed_resources* resources;
 } gtasamf_embed_game;
 
 typedef struct gtasamf_embed_host {
@@ -228,6 +259,33 @@ gtasamf_i32 GTASAMF_CDECL gtasamf_embed_fill_zones_with_gang_colours(gtasamf_i32
 
 /* Right after CHud::Draw() returns, each frame in play: gtasamf draws the mods' notifications. */
 void GTASAMF_CDECL gtasamf_embed_after_hud_draw(gtasamf_i32 screen_w, gtasamf_i32 screen_h);
+
+/* Spec 008, the resource packs (contracts/embed-resources.md): each call is made at the start or end of
+ * the game function named beside it, as retail hooks it. All are no-ops returning 0 before start,
+ * after stop, and for a kind that isn't served. Main thread unless noted. Since gtasamf 0.5. */
+
+/* After CStreaming::LoadCdDirectory(const char*, int) and after CStreaming::LoadCdDirectory(). */
+void GTASAMF_CDECL gtasamf_embed_cd_directory_loaded(gtasamf_i32 image);
+void GTASAMF_CDECL gtasamf_embed_cd_directories_done(void);
+/* At the start of CdStreamRead: 1 if the core reads it (a pack file) and the game returns 1 at once. */
+gtasamf_i32 GTASAMF_CDECL gtasamf_embed_cd_read(gtasamf_i32 channel, void* buffer, gtasamf_u32 posn, gtasamf_u32 sectors);
+/* At the start of CdStreamGetStatus and CdStreamSync: 1 with *result for a channel the core reads for. */
+gtasamf_i32 GTASAMF_CDECL gtasamf_embed_cd_status(gtasamf_i32 channel, gtasamf_i32* result);
+gtasamf_i32 GTASAMF_CDECL gtasamf_embed_cd_sync(gtasamf_i32 channel, gtasamf_i32* result);
+/* At the start of CStreaming::RequestFile: 1 with *size (sectors) for a player.img entry a pack replaces. */
+gtasamf_i32 GTASAMF_CDECL gtasamf_embed_request_file_size(gtasamf_u32 posn, gtasamf_i32 image, gtasamf_i32* size);
+/* At the start of RwStreamOpen (file, read) and CFileMgr::OpenFile: 1 and the pack file's path (UTF-8,
+ * NUL-terminated, in out[cap]) to open instead. */
+gtasamf_i32 GTASAMF_CDECL gtasamf_embed_open_path(const char* path, const char* mode, char* out, gtasamf_u32 cap);
+/* In CAEMP3BankLoader::GetSoundBuffer (the game's bank and sound, 0-based): 1 and a pack's sound as 16-bit
+ * mono PCM, kept by the core until stop. *loop_start: in samples, -1 for none, given the game's own. */
+gtasamf_i32 GTASAMF_CDECL gtasamf_embed_sound(gtasamf_i32 bank, gtasamf_i32 sound, gtasamf_i32 original_loop,
+                                             const gtasamf_i16** pcm, gtasamf_u32* samples, gtasamf_u32* rate,
+                                             gtasamf_i32* loop_start);
+/* In CAETrackLoader::GetDataStream (any thread: the stream thread): 1 and the file to play for the game's
+ * track (UTF-8 in out[cap]): a 16-bit PCM WAV from the core's cache, or the pack's Ogg Vorbis file as is
+ * without GTASAMF_EMBED_RES_TRACKS_WAV. 0: the game's own track (also while a WAV is being made). */
+gtasamf_i32 GTASAMF_CDECL gtasamf_embed_track(gtasamf_u32 track, char* out, gtasamf_u32 cap);
 
 #if defined(_WIN32)
 /* Exported from the host executable. An ASI loader (ABI >= 1.1) that finds it calls it and stands

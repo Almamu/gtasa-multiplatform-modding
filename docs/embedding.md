@@ -184,6 +184,30 @@ apart from a host's own. Without that table the gangs capability is off and the 
 follows the game's initialisation. All these calls are main-thread only and no-ops before start, after stop, and with mods unavailable.
 Details: [contracts/embed-game.md](../specs/006-wasm-mod-runtime/contracts/embed-game.md).
 
+## Resource packs
+
+gtasamf serves resource packs from `<user dir>/resourcepacks/` and mods' `resources/` folders
+([guide](modding/resource-packs.md), [spec 008](../specs/008-resource-packs/)). The host describes
+its streaming table in `gtasamf_embed_game.resources` (a `gtasamf_embed_resources`) and calls gtasamf
+at the functions retail hooks:
+
+| Host call | Where | Retail equivalent (constitution VIII) |
+|---|---|---|
+| `gtasamf_embed_cd_directory_loaded(image)`, `gtasamf_embed_cd_directories_done()` | right after `CStreaming::LoadCdDirectory(const char*, int)` and `CStreaming::LoadCdDirectory()` return | after-hooks on both |
+| `gtasamf_embed_cd_read(ch, buf, posn, sectors)` | the first statement of `CdStreamRead`, returning 1 at once when it answers 1 | a before-hook on `CdStreamRead` |
+| `gtasamf_embed_cd_status(ch, &r)`, `gtasamf_embed_cd_sync(ch, &r)` | the first statement of `CdStreamGetStatus` and `CdStreamSync`, returning `r` when they answer 1 | before-hooks on both |
+| `gtasamf_embed_request_file_size(posn, image, &size)` | the first statement of `CStreaming::RequestFile` (use `size` when it answers 1) | a before-hook |
+| `gtasamf_embed_open_path(path, mode, out, cap)` | the first statement of `RwStreamOpen` (a file, for reading) and `CFileMgr::OpenFile`: open `out` instead | before-hooks on both |
+| `gtasamf_embed_sound(bank, sound, loop, &pcm, &samples, &rate, &loop_start)` | `CAEMP3BankLoader::GetSoundBuffer` (and its loop): a buffer from the core's 16-bit mono PCM | after-hooks on `GetSoundBuffer` and `GetLoopOffset` |
+| `gtasamf_embed_track(track, out, cap)` | `CAETrackLoader::GetDataStream`: a stream over `out` (a WAV with `GTASAMF_EMBED_RES_TRACKS_WAV`, else the pack's Ogg) | a before-hook on `GetDataStream` |
+
+The archives kind needs every streaming member of the table. The others need only the host to say
+it makes their calls (`calls`). A kind left out is logged on the `PACKS` line as unavailable.
+`cd_complete` is optional: it is for a CdStream that waits on completions instead of polling, and
+gtasamf calls it on its reader thread when a read it made finishes. `game_dir` is where the game's
+relative paths start, and archives are found in it without regard to case.
+Details: [contracts/embed-resources.md](../specs/008-resource-packs/contracts/embed-resources.md).
+
 ## Windows: when gtasamf.asi is also installed
 
 The glue exports `gtasamf_embed_note_entrypoint` from the game executable. A `gtasamf.asi` of ABI
