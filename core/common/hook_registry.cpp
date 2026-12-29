@@ -14,6 +14,7 @@ const char* to_string(HookPointId id)
     case HookPointId::Input: return "input";
     case HookPointId::GangPolicy: return "gang-policy";
     case HookPointId::HudDraw: return "hud-draw";
+    case HookPointId::Resources: return "resources";
     }
     return "?";
 }

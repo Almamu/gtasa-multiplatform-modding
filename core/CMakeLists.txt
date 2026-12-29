@@ -60,6 +60,7 @@ set(GTASAMF_CORE_MODS
   common/mods/storage.cpp
   common/mods/mods_session.cpp
   common/ui/ui_mods_window.cpp
+  common/ui/ui_resource_packs.cpp
   common/ui/ui_debug_menu.cpp
   common/ui/ui_notifications.cpp
   common/mods/handles.cpp
@@ -73,10 +74,12 @@ set(GTASAMF_CORE_MODS
   common/resources/img_directory.cpp
   common/resources/streaming_overrides.cpp
   common/resources/loose_files.cpp
+  common/resources/resources_session.cpp
   "${_gen}/mods/runtimes_data.inc")
 set(GTASAMF_CORE_MODS_PC
   platform/windows/pc_game_backend.cpp
-  platform/windows/pc_gang_wars.cpp)
+  platform/windows/pc_gang_wars.cpp
+  platform/windows/pc_resources.cpp)
 set(GTASAMF_CORE_UI_EMBED
   common/ui/ui_embed.cpp)
 if(WIN32)

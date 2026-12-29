@@ -5,6 +5,7 @@
 #include "common/mods/mod_manager.h"
 #include "common/mods/mods_session.h"
 #include "common/ui/ui_notifications.h"
+#include "common/ui/ui_resource_packs.h"
 #include "imgui.h"
 
 namespace gtasamf::ui {
@@ -68,8 +69,24 @@ void draw_mods_window(mods::ModManager* manager, const UiInfo& info, const std::
     ImGui::Text("gtasamf %s", label.c_str());
     if (!info.build.empty()) ImGui::TextDisabled("%s", info.build.c_str());
     ImGui::Separator();
+    // 008: two tabs, the mods and the resource packs
+    if (!ImGui::BeginTabBar("top")) {
+        ImGui::End();
+        return;
+    }
+    if (ImGui::BeginTabItem("Resource packs", nullptr, ImGuiTabItemFlags_Trailing)) { // after Mods
+        draw_resource_packs_page(mods::session::game_running());
+        ImGui::EndTabItem();
+    }
+    if (!ImGui::BeginTabItem("Mods")) {
+        ImGui::EndTabBar();
+        ImGui::End();
+        return;
+    }
     if (!manager || !manager->started()) {
         ImGui::TextWrapped("Mods are unavailable in this session.");
+        ImGui::EndTabItem();
+        ImGui::EndTabBar();
         ImGui::End();
         return;
     }
@@ -97,7 +114,10 @@ void draw_mods_window(mods::ModManager* manager, const UiInfo& info, const std::
             ImGui::TableNextColumn();
             bool on = r.on;
             ImGui::BeginDisabled(!r.can_toggle);
-            if (ImGui::Checkbox("##on", &on)) manager->set_enabled(r.id, on); // at once (research R12)
+            if (ImGui::Checkbox("##on", &on)) {
+                manager->set_enabled(r.id, on); // at once (research R12)
+                mods::session::resources_follow(); // 008: its resources/ too
+            }
             ImGui::EndDisabled();
             ImGui::TableNextColumn();
             ImGui::TextUnformatted(r.name.c_str());
@@ -148,6 +168,8 @@ void draw_mods_window(mods::ModManager* manager, const UiInfo& info, const std::
         });
         ImGui::EndTabBar();
     }
+    ImGui::EndTabItem();
+    ImGui::EndTabBar();
     ImGui::End();
 }
 

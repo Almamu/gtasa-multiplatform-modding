@@ -14,6 +14,7 @@
 #include "common/mods/game_backend.h"
 #include "common/mods/mod_manager.h"
 #include "common/mods/storage.h"
+#include "common/resources/packs.h"
 
 namespace gtasamf::mods {
 
@@ -55,6 +56,13 @@ void stop();
 void frame();    // the start of CGame::Process (a game is running)
 void game_end(); // the start of CGame::Shutdown / ShutDownForRestart
 ModManager* manager(); // nullptr when not started
+
+// 008: every mod's resources/ folder (mods/<folder>/resources), and the ids of those whose files count now
+// (enabled and running; a disabled or faulted mod's don't, FR-010).
+std::vector<resources::ModResources> mod_resources();
+std::vector<std::string> active_mod_ids();
+bool game_running(); // a game is being played (between its first frame and its end)
+void resources_follow(); // 008: the resource session follows the running mods (called each frame and after a toggle)
 
 } // namespace session
 

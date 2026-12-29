@@ -4,6 +4,7 @@
 #include <chrono>
 
 #include "common/ui/ui_debug_menu.h"
+#include "common/resources/resources_session.h"
 #include "common/ui/ui_mods_window.h"
 #include "common/ui/ui_notifications.h"
 #if defined(_WIN32)
@@ -21,6 +22,7 @@ struct State {
     std::unique_ptr<ModManager> manager;
     std::chrono::steady_clock::time_point last_frame{};
     bool have_last = false;
+    std::vector<std::string> active_seen; // 008: the mods whose resources/ counted last time
 };
 
 State& state()
@@ -45,6 +47,7 @@ void start(const StoragePaths& paths, bool dev_mode, GameBackend* backend, ModLo
     cfg.paths = paths;
     cfg.dev_mode = dev_mode;
     if (!s.manager->start(cfg)) s.manager.reset(); // MODS state=unavailable was logged
+    s.active_seen = active_mod_ids(); // 008: what the resource session starts with
     ui::set_mods_window(&ui::draw_session_mods_window); // the Mods window shows this session
     ui::set_debug_window(&ui::draw_session_debug_window); // and the debug menu (US5)
     ui::set_overlay(&ui::draw_session_overlay);         // and its notifications, in menus and in play
@@ -65,6 +68,17 @@ void stop()
     s.have_last = false;
 }
 
+// 008: tells the resource session when the set of running mods changed (a toggle, a fault, FR-010)
+void resources_follow()
+{
+    State& s = state();
+    if (!s.manager || !resources::session::started()) return;
+    std::vector<std::string> active = active_mod_ids();
+    if (active == s.active_seen) return;
+    s.active_seen = active;
+    resources::session::mods_changed(mod_resources(), std::move(active));
+}
+
 void frame()
 {
     State& s = state();
@@ -80,6 +94,7 @@ void frame()
         s.counters->time_ms += static_cast<std::int64_t>(dt * 1000.0f);
     }
     s.manager->frame(dt);
+    resources_follow(); // 008: a mod that faulted this frame drops its resources/
 }
 
 void game_end()
@@ -92,5 +107,38 @@ void game_end()
 }
 
 ModManager* manager() { return state().manager.get(); }
+
+std::vector<resources::ModResources> mod_resources()
+{
+    std::vector<resources::ModResources> out;
+    ModManager* m = state().manager.get();
+    if (!m) return out;
+    for (const auto& r : m->mods()) {
+        resources::ModResources res;
+        res.id = r->id;
+        res.name = r->manifest.ini.name;
+        res.author = r->manifest.ini.author;
+        res.version = r->manifest.ini.version;
+        res.description = r->manifest.ini.description;
+        res.resources = m->config().paths.mods_dir / r->folder / "resources";
+        out.push_back(std::move(res));
+    }
+    return out;
+}
+
+bool game_running()
+{
+    State& s = state();
+    return s.backend && s.backend->game_running();
+}
+
+std::vector<std::string> active_mod_ids()
+{
+    std::vector<std::string> out;
+    if (ModManager* m = state().manager.get())
+        for (const auto& r : m->mods())
+            if (r->enabled && r->state == ModState::Running) out.push_back(r->id);
+    return out;
+}
 
 } // namespace gtasamf::mods::session
