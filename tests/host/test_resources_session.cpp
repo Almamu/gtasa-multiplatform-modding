@@ -77,3 +77,32 @@ TEST_CASE("resource session: PACKS, PACK_FOUND, PACK_ORDER, PACK_CONFLICT; order
     CHECK_FALSE(session::started());
     CHECK(session::index() == nullptr);
 }
+
+TEST_CASE("resource session: sounds and tracks kinds read the game's lookup files (PACK_AUDIO)")
+{
+    Scratch s;
+    s.write("game/resourcepacks/p/models/hud.txd", "x");
+    Logged log;
+    session::Kinds kinds;
+    kinds.sounds = kinds.tracks = true;
+    session::start({s.root / "game/resourcepacks", s.root / "game/gtasamf", s.root / "game"}, kinds, {}, {}, log.sink());
+    CHECK(log.has("PACK_AUDIO", "banks=0 tracks=0 cache=none"));
+    REQUIRE(session::audio());
+    CHECK(session::audio()->cache() == nullptr);
+    session::stop();
+    CHECK(session::audio() == nullptr);
+}
+
+TEST_CASE("resource session: a WAV track on an Ogg-only build is a problem")
+{
+    Scratch s;
+    s.write("game/resourcepacks/p/audio/streams/CH/Track_001.wav", "RIFF");
+    s.write("game/resourcepacks/p/audio/streams/CH/Track_002.ogg", "OggS");
+    Logged log;
+    session::Kinds kinds;
+    kinds.tracks = kinds.tracks_ogg_only = true;
+    session::start({s.root / "game/resourcepacks", s.root / "game/gtasamf", s.root / "game"}, kinds, {}, {}, log.sink());
+    CHECK(log.has("PACK_PROBLEM", "file=\"Track_001.wav\" problem=track-format-not-supported"));
+    CHECK_FALSE(log.has("PACK_PROBLEM", "Track_002.ogg"));
+    session::stop();
+}

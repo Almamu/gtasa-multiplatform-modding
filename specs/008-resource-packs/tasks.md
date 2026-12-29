@@ -95,7 +95,7 @@ own phase later), US2 priority (P1), US3 live changes (P2), US4 mods' resources 
   table (entry count; get/set image, position, size, status, on-CD links), the streaming buffer
   size, completing a CdStream channel, a sound buffer from PCM, a data stream and a WAV decoder for
   a track; and a fake implementation for host tests in `tests/host/fake_resource_backend.h`.
-- [ ] T014 Add the log events of contracts/log-format-delta.md (`PACKS`, `PACK_FOUND`, `PACK_PROBLEM`,
+- [X] T014 Add the log events of contracts/log-format-delta.md (`PACKS`, `PACK_FOUND`, `PACK_PROBLEM`,
   `PACK_ORDER`, `PACK_CONFLICT` capped at 200 lines then a count, `PACK_SERVED` at debug,
   `PACK_CACHE`) in `core/common/resources/resources_session.cpp/.h`, which owns discovery, the list
   and the index for a core session (start, stop, rebuild on change); started and stopped with the
@@ -140,7 +140,7 @@ and a changed HUD texture (`models/hud.txd`) show; the game's files' hashes unch
   per-channel state the CdStream status/sync answers read; stopped and joined with the core.
 - [X] T019 [US1] Implement `resources_open_path` in `core/common/resources/loose_files.cpp/.h` until
   T016 passes.
-- [ ] T020 [US1] Retail: `core/platform/windows/pc_resources.cpp/.h`: the `archives` hooks
+- [X] T020 [US1] Retail: `core/platform/windows/pc_resources.cpp/.h`: the `archives` hooks
   (`CStreaming::LoadCdDirectory(char const*,int)` instead, `CStreaming::LoadCdDirectory()` after,
   `CdStreamRead(int,void*,unsigned int,unsigned int)` instead, `CdStreamGetStatus(int)` and
   `CdStreamSync(int)` instead, `CStreaming::RequestFile(int,int,int,int,int)` before) and the `loose`
@@ -149,8 +149,12 @@ and a changed HUD texture (`models/hud.txd`) show; the game's files' hashes unch
   `CStreaming::ms_aInfoForModel`, `CStreaming::ms_files`, `CStreaming::ms_streamingBufferSize`
   (layouts from W `Renderer/Streaming.h`:45-104, `Core/Directory.h`:10-16). A kind whose symbols
   don't all resolve is unavailable (research R9), logged in `PACKS`.
-- [ ] T021 [US1] Register the resources session and hooks in the PC core start
+  *Done differently*: `LoadCdDirectory(char const*,int)` is an **after** hook (the core reads the directory
+  itself and adjusts the registered slots), CdStream reads, status and sync are before hooks that go on to
+  the game for anything not the core's; contracts/embed-resources.md "As built".
+- [X] T021 [US1] Register the resources session and hooks in the PC core start
   (`core/platform/windows/core_entry.cpp`), after 004's hooks; `cuts.img` reported unavailable.
+  *Done*: `cuts.img` (not a streaming archive) is `PACK_PROBLEM problem=unknown-archive`.
 - [ ] T022 [US1] Build the core on the laptop (amf12, MSVC x86) and run quickstart R1 on retail
   (`C:\gtasa-test\sym3-game`, the 006 setup backed up and restored after as in 007): record in
   `docs/verification/resource-packs.md`, with SC-005's before/after hashes of every file under the
@@ -168,11 +172,11 @@ and a changed HUD texture (`models/hud.txd`) show; the game's files' hashes unch
 higher one's shows; reordering in the window and a restart shows the other's; `PACK_CONFLICT`
 names the winner.
 
-- [ ] T023 [P] [US2] Write `tests/host/test_ui_resource_packs.cpp` (with 005's UI test harness):
+- [X] T023 [P] [US2] Write `tests/host/test_ui_resource_packs.cpp` (with 005's UI test harness):
   the page lists entries highest first with name, folder, "N files, M overridden", a mod tag; up and
   down buttons reorder; the checkbox toggles; each change calls the session's save and rebuild;
   the empty state text; the kinds line (contracts/window.md).
-- [ ] T024 [US2] Implement `core/common/ui/ui_resource_packs.cpp/.h` (contracts/window.md) until T023
+- [X] T024 [US2] Implement `core/common/ui/ui_resource_packs.cpp/.h` (contracts/window.md) until T023
   passes, and add the page next to Mods in gtasamf's window (`core/common/ui/ui_mods_window.cpp`'s
   tab bar).
 - [ ] T025 [US2] Run quickstart R2 on retail (order applied at the next start in this phase);
@@ -191,7 +195,7 @@ a restart, and the window says so.
   entries whose status is not-loaded or loaded (never requested or loading, FR-009), restores the
   game's original size from the IMG directory read, fixes on-CD links; a file added live that's
   bigger than the streaming buffer is deferred to the next start and reported.
-- [ ] T027 [US3] Implement the live remap in `streaming_overrides.cpp`, run from the per-frame hook
+- [X] T027 [US3] Implement the live remap in `streaming_overrides.cpp`, run from the per-frame hook
   on the main thread when the session's index changed; the session records what applied now and
   what waits (once-loaded loose files: `models/hud.txd`, fonts, particle, generic) for the window
   (contracts/window.md "After a change in game").
@@ -208,7 +212,7 @@ sounds of a bank combine.
 
 ### Tests
 
-- [ ] T029 [P] [US1] Write `tests/host/test_resources_audio.cpp`: WAV (8/16-bit, mono/stereo, any
+- [X] T029 [P] [US1] Write `tests/host/test_resources_audio.cpp`: WAV (8/16-bit, mono/stereo, any
   rate; `smpl` loop) and Ogg decode; sounds downmixed to 16-bit mono, rates over 65,535 Hz
   rejected (`undecodable`); tracks kept stereo (mono duplicated) and written as WAV into a cache
   folder, cached by (path, size, time) hash, the cache capped with oldest-first removal; the audio
@@ -217,13 +221,15 @@ sounds of a bank combine.
 
 ### Implementation
 
-- [ ] T030 [US1] Implement `core/common/resources/audio_decode.cpp/.h`, `audio_keys.cpp/.h`,
+- [X] T030 [US1] Implement `core/common/resources/audio_decode.cpp/.h`, `audio_keys.cpp/.h`,
   `track_cache.cpp/.h` until T029 passes; tracks decoded in the background when the index is built
   (`PACK_CACHE`).
-- [ ] T031 [US1] Implement `resources_sound(bank, sound)` (PCM kept for the session) and
+  *Done differently*: keys in `audio_overrides.cpp` (`AudioKeys`), the cache there too (`TrackCache`), only
+  on builds that play tracks as WAV (`Kinds::tracks_as_wav`, sa_modern).
+- [X] T031 [US1] Implement `resources_sound(bank, sound)` (PCM kept for the session) and
   `resources_track(id)` (cached WAV path) in `core/common/resources/audio_overrides.cpp/.h`, reading
   the snapshot (the stream thread calls `resources_track`).
-- [ ] T032 [US1] Retail: add the `sounds` hooks
+- [X] T032 [US1] Retail: add the `sounds` hooks
   (`CAEMP3BankLoader::GetSoundBuffer(unsigned short,short,unsigned int*,unsigned short*)`,
   `CAEMP3BankLoader::GetLoopOffset(unsigned short,short)`,
   `CAEBankLoader::UpdateVirtualChannels(tVirtualChannelSettings*,short*,short*)`, all instead; the
@@ -233,6 +239,9 @@ sounds of a bank combine.
   `AEStreamThread.cpp`:193) to `pc_resources.cpp`, the stream objects built with the game's
   `CAEDataStream::CAEDataStream(int,char*,int,int,bool)`, `CAEDataStream::Initialise()`,
   `operator new(unsigned int)`, `operator new[](unsigned int)`.
+  *Done differently*: `GetSoundBuffer`/`GetLoopOffset` after, `GetDataStream` before (an Ogg override
+  streamed as is); `UpdateVirtualChannels`, `Service`, `ReadTrackHeader` not hooked on retail; WAV tracks
+  on retail are `track-format-not-supported` (research R4/R5 "As built").
 - [ ] T033 [US1] Run quickstart R4 on retail; record it.
 
 ---
@@ -243,11 +252,13 @@ sounds of a bank combine.
 
 **Independent Test**: quickstart R5.
 
-- [ ] T034 [P] [US4] Add to `tests/host/test_resources_packs.cpp` and `test_resources_index.cpp`: a
+- [X] T034 [P] [US4] Add to `tests/host/test_resources_packs.cpp` and `test_resources_index.cpp`: a
   mod's `resources/` is an entry `mod:<id>` named after the mod; it drops out of the index when the
   mod is disabled or faults, and comes back when it's enabled.
-- [ ] T035 [US4] Connect 006's mod manager to the resources session
+- [X] T035 [US4] Connect 006's mod manager to the resources session
   (`core/common/mods/mod_manager.cpp`): enable, disable and fault rebuild the index (live, as US3).
+  *Done differently*: in `mods_session.cpp` (`resources_follow`, each frame and after a toggle), not
+  `mod_manager.cpp`: the manager stays unaware of resources.
 - [ ] T036 [US4] Run quickstart R5 on retail; record it.
 
 ---

@@ -19,7 +19,7 @@ class PcResources {
 public:
     using Log = std::function<void(const HookLogLine&)>;
 
-    // Hooks the targets of the archives and loose kinds (sounds and tracks come with T032); logs a
+    // Hooks the targets of the archives, loose, sounds and tracks kinds; logs a
     // HOOK line per target.
     void install(CodePatcher& patcher, const SymbolTable& table, const std::filesystem::path& game_root, Log log);
     void remove(Log log);
@@ -29,7 +29,7 @@ public:
 
 private:
     resources::session::Kinds kinds_;
-    std::unique_ptr<HookRegistry> archives_, loose_;
+    std::unique_ptr<HookRegistry> archives_, loose_, sounds_, tracks_;
 };
 
 } // namespace gtasamf::pc

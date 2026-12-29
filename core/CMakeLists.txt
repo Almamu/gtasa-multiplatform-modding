@@ -75,6 +75,8 @@ set(GTASAMF_CORE_MODS
   common/resources/streaming_overrides.cpp
   common/resources/loose_files.cpp
   common/resources/resources_session.cpp
+  common/resources/audio_decode.cpp
+  common/resources/audio_overrides.cpp
   "${_gen}/mods/runtimes_data.inc")
 set(GTASAMF_CORE_MODS_PC
   platform/windows/pc_game_backend.cpp

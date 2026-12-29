@@ -7,24 +7,32 @@ function (constitution VIII). Both reach the same core entry with the same argum
 
 | Kind | Retail symbol | Retail address | Hook | Core entry | sa_modern (file) |
 |---|---|---|---|---|---|
-| archives | `CStreaming::LoadCdDirectory(char const*,int)` (`?LoadCdDirectory@CStreaming@@SAXPBDH@Z`) | `005b6170` | instead | `resources_cd_directory(name, image)`: the decomp's body; overridden entries recorded by (archive, position), resized, unchained | `CStreaming::LoadCdDirectory(const char*, int)` body |
+| archives | `CStreaming::LoadCdDirectory(char const*,int)` (`?LoadCdDirectory@CStreaming@@SAXPBDH@Z`) | `005b6170` | after | `resources_cd_directory(image)`: after the game registered the archive, overridden entries recorded by (archive, position), resized, unchained | `CStreaming::LoadCdDirectory(const char*, int)` body |
 | archives | `CStreaming::LoadCdDirectory()` (`?LoadCdDirectory@CStreaming@@SAXXZ`) | `005b82c0` | after | `resources_cd_directory_end()`: added entries, at positions past their archive's end | end of the same |
-| archives | `CdStreamRead(int,void*,unsigned int,unsigned int)` (`?CdStreamRead@@YAHHPAXII@Z`) | `00406a20` | instead (recorded positions only) | `resources_cd_read(ch, buf, posn, sectors)` → handled? | `CdStreamRead` (`eecdstream_osw.cpp`, `cdstream_linux.cpp`) |
-| archives | `CdStreamGetStatus(int)` (`?CdStreamGetStatus@@YAHH@Z`), `CdStreamSync(int)` (`?CdStreamSync@@YAHH@Z`) | `004063e0`, `00406460` | instead (core's channels only) | `resources_cd_status(ch)`, `resources_cd_sync(ch)` | the same functions |
+| archives | `CdStreamRead(int,void*,unsigned int,unsigned int)` (`?CdStreamRead@@YAHHPAXII@Z`) | `00406a20` | before: a recorded position is served, any other goes on to the game | `resources_cd_read(ch, buf, posn, sectors)` → handled? | `CdStreamRead` (`eecdstream_osw.cpp`, `cdstream_linux.cpp`) |
+| archives | `CdStreamGetStatus(int)` (`?CdStreamGetStatus@@YAHH@Z`), `CdStreamSync(int)` (`?CdStreamSync@@YAHH@Z`) | `004063e0`, `00406460` | before: the core's channels answered, others go on | `resources_cd_status(ch)`, `resources_cd_sync(ch)` | the same functions |
 | archives | `CStreaming::RequestFile(int,int,int,int,int)` (`?RequestFile@CStreaming@@SAXHHHHH@Z`) | `0040a080` | before | `resources_request_file(&size, posn, image)`: a recorded player.img entry's size | start of `CStreaming::RequestFile` (`streaming.cpp`) |
 | loose | `RwStreamOpen` | `007ecef0` | before | `resources_open_path(path)` → substitute or none | start of `RwStreamOpen` (`bastream.c`) |
 | loose | `CFileMgr::OpenFile(char const*,char const*)` (`?OpenFile@CFileMgr@@SAHPBD0@Z`) | `00538900` | before | the same | start of `CFileMgr::OpenFile` (`FileMgr.cpp`) |
-| sounds | `CAEMP3BankLoader::GetSoundBuffer(unsigned short,short,unsigned int*,unsigned short*)` (`?GetSoundBuffer@CAEMP3BankLoader@@QAEPAXGFPAIPAG@Z`) | `004e0280` | instead (override only) | `resources_sound(bank, sound)` → PCM or none | `CAEMP3BankLoader::GetSoundBuffer` |
-| sounds | `CAEMP3BankLoader::GetLoopOffset(unsigned short,short)` (`?GetLoopOffset@CAEMP3BankLoader@@QAEHGF@Z`) | `004e0380` | instead (override only) | the same | `CAEMP3BankLoader::GetLoopOffset` |
-| sounds | `CAEBankLoader::UpdateVirtualChannels(tVirtualChannelSettings*,short*,short*)` (`?UpdateVirtualChannels@CAEBankLoader@@QAEXPAUtVirtualChannelSettings@@PAF1@Z`) | `004e0450` | instead | the decomp's body with overrides' lengths | Android's `UpdateVirtualChannels` |
-| tracks | `CAETrackLoader::GetDataStream(unsigned int)` (`?GetDataStream@CAETrackLoader@@QAEPAVCAEDataStream@@I@Z`) | `004e0d20` | instead (override only) | `resources_track(id)` → cached WAV path or none | `CAETrackLoader::GetDataStream` |
-| tracks | `CAEStreamThread::Service()` (`?Service@CAEStreamThread@@AAEXXZ`) | `004f1290` | instead | the decomp's body; the WAV decoder for an override | `CAEStreamThread::Service` |
-| tracks | `CAETrackLoader::ReadTrackHeader(unsigned int)` (`?ReadTrackHeader@CAETrackLoader@@QAEPAUtTrackHeader@@I@Z`) | `004e0a70` | instead (override only) | an empty-beats header | the Android track loader's header read |
+| sounds | `CAEMP3BankLoader::GetSoundBuffer(unsigned short,short,unsigned int*,unsigned short*)` (`?GetSoundBuffer@CAEMP3BankLoader@@QAEPAXGFPAIPAG@Z`) | `004e0280` | after: the game found its sound; an override's 16-bit mono PCM, size and rate replace it | `resources_sound(bank, sound)` → PCM or none | `CAEMP3BankLoader::GetSoundBuffer` |
+| sounds | `CAEMP3BankLoader::GetLoopOffset(unsigned short,short)` (`?GetLoopOffset@CAEMP3BankLoader@@QAEHGF@Z`) | `004e0380` | after: an override's smpl loop, else from 0 if the game's looped, else -1 | the same | `CAEMP3BankLoader::GetLoopOffset` |
+| sounds | `CAEBankLoader::UpdateVirtualChannels(tVirtualChannelSettings*,short*,short*)` (`?UpdateVirtualChannels@CAEBankLoader@@QAEXPAUtVirtualChannelSettings@@PAF1@Z`) | `004e0450` | not hooked (see below) | — | Android's `UpdateVirtualChannels` |
+| tracks | `CAETrackLoader::GetDataStream(unsigned int)` (`?GetDataStream@CAETrackLoader@@QAEPAVCAEDataStream@@I@Z`) | `004e0d20` | before: an Ogg override is streamed as is (a `CAEDataStream` over the pack file, unencrypted, from 0, as user tracks); else the game's | PC: `track_source(id)`; sa_modern: `resources_track(id)` → cached WAV path or none | `CAETrackLoader::GetDataStream` |
+| tracks | `CAEStreamThread::Service()` (`?Service@CAEStreamThread@@AAEXXZ`) | `004f1290` | not hooked on retail: PC decodes game tracks with Vorbis, so Ogg overrides need no other decoder | sa_modern only: the WAV decoder for an override | `CAEStreamThread::Service` |
+| tracks | `CAETrackLoader::ReadTrackHeader(unsigned int)` (`?ReadTrackHeader@CAETrackLoader@@QAEPAUtTrackHeader@@I@Z`) | `004e0a70` | not hooked (see below) | — | the Android track loader's header read |
 
 Retail data used: `CStreaming::ms_aInfoForModel` (`?ms_aInfoForModel@CStreaming@@2PAVCStreamingInfo@@A`) (`008e4cc0`),
 `CStreaming::ms_files` (`?ms_files@CStreaming@@0PAUCStreamingFile@@A`) (`008e48d8`),
 `CStreaming::ms_streamingBufferSize` (`?ms_streamingBufferSize@CStreaming@@0HA`) (`008e4ca8`), and for streams `CAEDataStream::CAEDataStream(int,char*,int,int,bool)` (`??0CAEDataStream@@QAE@HPADHH_N@Z`), `CAEDataStream::Initialise()` (`?Initialise@CAEDataStream@@QAE_NXZ`),
 `operator new(unsigned int)` (`??2@YAPAXI@Z`), `operator new[](unsigned int)` (`??_U@YAPAXI@Z`).
+
+**As built on retail (T020, T032)**: every hook is before or after a function start, none replaces a body.
+The inner `LoadCdDirectory` runs first and the core then adjusts the slots the game registered (no reimplementation).
+Not hooked, so an override keeps the original's: the virtual-channel lengths (`UpdateVirtualChannels`: a
+replacement much longer or shorter than the original ends early or is cut when out of earshot) and a track's
+beat header (`ReadTrackHeader`: the dance and lowrider minigames' beats). A WAV track on retail is logged
+`PACK_PROBLEM problem=track-format-not-supported` and the game's track plays (retail has only the Vorbis decoder
+for game tracks); WAV tracks play on sa_modern through the track cache.
 
 **Thread**: `resources_cd_read`/`status`/`sync` may be called from the game's streaming code on the
 main thread; `resources_track` and `Service` from the stream thread; the rest on the main thread.

@@ -39,6 +39,7 @@ add_executable(gtasamf_host_tests
   test_resources_streaming.cpp
   test_resources_session.cpp
   test_ui_resource_packs.cpp
+  test_resources_audio.cpp
   test_ui_input.cpp
   test_ui_renderer.cpp
   test_log_line.cpp

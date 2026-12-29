@@ -51,10 +51,10 @@ recognises its reads by (archive, position) and serves the pack's file instead (
 
 | Point | Retail symbol | Kind | What the core does |
 |---|---|---|---|
-| Entries by name | `CStreaming::LoadCdDirectory(char const*,int)` (`?LoadCdDirectory@CStreaming@@SAXPBDH@Z`) (`005b6170`) | instead | the decomp's body, plus: for an entry the pack overrides **in this archive**, record (archive handle, sector position) → pack file, set the entry's size to the pack file's (in sectors) and unchain it (`prev`/`next` on CD = -1) so it's always read alone; keep the buffer size bump so bigger files grow the buffer |
+| Entries by name | `CStreaming::LoadCdDirectory(char const*,int)` (`?LoadCdDirectory@CStreaming@@SAXPBDH@Z`) (`005b6170`) | after (as built; planned instead) | after the game registered the archive's entries (the core reads the same directory itself, `img_directory.cpp`): for an entry the pack overrides **in this archive**, record (archive handle, sector position) → pack file, set the entry's size to the pack file's (in sectors) and unchain it (`prev`/`next` on CD = -1) so it's always read alone; keep the buffer size bump so bigger files grow the buffer |
 | Added entries | `CStreaming::LoadCdDirectory()` (`?LoadCdDirectory@CStreaming@@SAXXZ`) (`005b82c0`) | after | for each pack file an archive hasn't got, the same per-entry code with a position **past that archive's end** (a sector range no real entry uses) in that archive's handle (FR-003) |
-| Reads | `CdStreamRead(int,void*,unsigned int,unsigned int)` (`?CdStreamRead@@YAHHPAXII@Z`) (`00406a20`) | instead | if the read's (handle, position) is a recorded one, read the pack file into the buffer (zero-padded to whole sectors); else the original |
-| Completion | `CdStreamGetStatus(int)` (`?CdStreamGetStatus@@YAHH@Z`) (`004063e0`), `CdStreamSync(int)` (`?CdStreamSync@@YAHH@Z`) (`00406460`) | instead | answer for channels with the core's own reads; else the original |
+| Reads | `CdStreamRead(int,void*,unsigned int,unsigned int)` (`?CdStreamRead@@YAHHPAXII@Z`) (`00406a20`) | before (serves recorded positions, others go on to the game) | if the read's (handle, position) is a recorded one, read the pack file into the buffer (zero-padded to whole sectors); else the original |
+| Completion | `CdStreamGetStatus(int)` (`?CdStreamGetStatus@@YAHH@Z`) (`004063e0`), `CdStreamSync(int)` (`?CdStreamSync@@YAHH@Z`) (`00406460`) | before (the core's channels answered, others go on) | answer for channels with the core's own reads; else the original |
 | player.img | `CStreaming::RequestFile(int,int,int,int,int)` (`?RequestFile@CStreaming@@SAXHHHHH@Z`) (`0040a080`) | before | for the clothes image: if (position) is a recorded player.img entry (the core's own read of its directory), pass the pack file's size; the read itself is then caught by `CdStreamRead` like any other |
 
 Data: `CStreaming::ms_aInfoForModel` (`?ms_aInfoForModel@CStreaming@@2PAVCStreamingInfo@@A`) (`008e4cc0`),
@@ -111,6 +111,10 @@ point; `CAEBankLoader::UpdateVirtualChannels` reads the slot headers to know whe
 | `CAEMP3BankLoader::GetLoopOffset(unsigned short,short)` (`?GetLoopOffset@CAEMP3BankLoader@@QAEHGF@Z`) (`004e0380`) | the override's loop start (from the WAV's `smpl` chunk; else the original's looping state) |
 | `CAEBankLoader::UpdateVirtualChannels(tVirtualChannelSettings*,short*,short*)` (`?UpdateVirtualChannels@CAEBankLoader@@QAEXPAUtVirtualChannelSettings@@PAF1@Z`) (`004e0450`) | the decomp's body, with the override's length for overridden sounds |
 
+**As built on retail (T032)**: `GetSoundBuffer` and `GetLoopOffset` are **after** hooks: the game's own
+checks run, then an override replaces the pointer, size and rate (and the loop). `UpdateVirtualChannels`
+is not hooked: virtual channels keep the original sound's length (an inaudible channel's timing only).
+
 The core decodes pack sounds (WAV, or Ogg Vorbis) to 16-bit mono PCM once and keeps them for the
 session (a channel keeps reading the pointer while it loops). No slot limit, any length or rate
 (≤ 65,535 Hz), packs touching different sounds of one bank combine (one table entry per sound).
@@ -138,6 +142,12 @@ the oldest removed first), and:
 | `CAETrackLoader::GetDataStream(unsigned int)` (`?GetDataStream@CAETrackLoader@@QAEPAVCAEDataStream@@I@Z`) (`004e0d20`) | instead | for an overridden track, a `CAEDataStream` over the cached WAV (unencrypted, offset 0) built with the game's own constructor and allocator (`CAEDataStream::CAEDataStream(int,char*,int,int,bool)` (`??0CAEDataStream@@QAE@HPADHH_N@Z`), `operator new(unsigned int)` (`??2@YAPAXI@Z`), `operator new[](unsigned int)` (`??_U@YAPAXI@Z`), `CAEDataStream::Initialise()` (`?Initialise@CAEDataStream@@QAE_NXZ`)); else the original |
 | `CAEStreamThread::Service()` (`?Service@CAEStreamThread@@AAEXXZ`) (`004f1290`) | instead | the decomp's body, choosing the WAV decoder for an overridden track |
 | `CAETrackLoader::ReadTrackHeader(unsigned int)` (`?ReadTrackHeader@CAETrackLoader@@QAEPAUtTrackHeader@@I@Z`) (`004e0a70`) | instead | a header with no beats for an overridden track (the dance and lowrider games skip it); else the original |
+
+**As built on retail (T032)**: only `GetDataStream`, as a **before** hook: PC plays game tracks with its
+Vorbis decoder, so an `.ogg` override is streamed as is (unencrypted, from byte 0, as user tracks are),
+with no cache and no `Service` change. A `.wav` track on retail is logged
+`PACK_PROBLEM problem=track-format-not-supported` and the game's plays. `ReadTrackHeader` is not
+hooked: an override keeps the original's beats. The WAV cache and the `Service` change remain for sa_modern.
 
 Same three on sa_modern through the game table. Applies the next time the track starts. The calls
 come on the stream thread: the core's lookup is a read-only snapshot (R7).

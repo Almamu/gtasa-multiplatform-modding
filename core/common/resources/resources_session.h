@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "common/log_format.h"
+#include "common/resources/audio_overrides.h"
 #include "common/resources/index.h"
 #include "common/resources/packs.h"
 #include "common/resources/priority_list.h"
@@ -32,6 +33,8 @@ struct Paths {
 // What this build can serve (research R9); a kind left out is logged unavailable with its reason.
 struct Kinds {
     bool archives = false, loose = false, sounds = false, tracks = false;
+    bool tracks_as_wav = false; // the build plays replacement tracks only as WAV (the track cache, Android)
+    bool tracks_ogg_only = false; // the build streams replacement tracks only as Ogg Vorbis (retail PC)
     std::string unavailable; // "kind:reason,..."
 };
 
@@ -52,6 +55,8 @@ void directories_done();                      // CStreaming::LoadCdDirectory(), 
 // RwStreamOpen / CFileMgr::OpenFile, before: the pack file to open instead, or nothing.
 std::optional<std::filesystem::path> open_path(std::string_view path, std::string_view mode);
 void frame(); // the start of CGame::Process: applies a pending change live (research R6)
+// Sounds and tracks (nullptr without either kind): the game's lookup files read at start.
+AudioOverrides* audio();
 
 // --- the window ---------------------------------------------------------------------------------
 std::vector<ListItem> order();

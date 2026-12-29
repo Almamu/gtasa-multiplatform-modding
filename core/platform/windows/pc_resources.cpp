@@ -4,6 +4,7 @@
 #include "pc_resources.h"
 
 #include <cstdint>
+#include <cctype>
 #include <cstring>
 #include <string>
 
@@ -34,6 +35,19 @@ const char* const kBuffer = GTASAMF_SYMBOL("CStreaming::ms_pStreamingBuffer", "?
 const char* const kGetModelInfo =
     GTASAMF_SYMBOL("CModelInfo::GetModelInfo(char const*,int*)", "?GetModelInfo@CModelInfo@@SAPAVCBaseModelInfo@@PBDPAH@Z");
 const char* const kFindTxdSlot = GTASAMF_SYMBOL("CTxdStore::FindTxdSlot(char const*)", "?FindTxdSlot@CTxdStore@@SAHPBD@Z");
+// sounds (Audio/AEPCBankLoader.cpp) and tracks (Audio/AEPCTrackLoader.cpp, AEDataStream.cpp)
+const char* const kGetSoundBuffer =
+    GTASAMF_SYMBOL("CAEMP3BankLoader::GetSoundBuffer(unsigned short,short,unsigned int*,unsigned short*)",
+                   "?GetSoundBuffer@CAEMP3BankLoader@@QAEPAXGFPAIPAG@Z");
+const char* const kGetLoopOffset =
+    GTASAMF_SYMBOL("CAEMP3BankLoader::GetLoopOffset(unsigned short,short)", "?GetLoopOffset@CAEMP3BankLoader@@QAEHGF@Z");
+const char* const kGetDataStream =
+    GTASAMF_SYMBOL("CAETrackLoader::GetDataStream(unsigned int)", "?GetDataStream@CAETrackLoader@@QAEPAVCAEDataStream@@I@Z");
+const char* const kDataStreamCtor =
+    GTASAMF_SYMBOL("CAEDataStream::CAEDataStream(int,char*,int,int,bool)", "??0CAEDataStream@@QAE@HPADHH_N@Z");
+const char* const kDataStreamInit = GTASAMF_SYMBOL("CAEDataStream::Initialise()", "?Initialise@CAEDataStream@@QAE_NXZ");
+const char* const kNew = GTASAMF_SYMBOL("operator new(unsigned int)", "??2@YAPAXI@Z");
+const char* const kNewArray = GTASAMF_SYMBOL("operator new[](unsigned int)", "??_U@YAPAXI@Z");
 
 constexpr int kSlots = 26316;      // RESOURCE_ID_LISTS 26312 + 4 (Streaming.h:35)
 constexpr int kTxdBase = 20000;    // RESOURCE_ID_TXD (Streaming.h:28)
@@ -198,6 +212,75 @@ int __cdecl open_file_detour(const char* path, const char* mode)
     return g_open_file(path, mode);
 }
 
+// --- sounds: the game's bank slot (tBankSlot, Audio/AEBankLoader.h: Bank at 16, 4820 bytes; the loader has no
+// vtable, m_pBankSlotData first) names the bank; a pack's sound is handed over as 16-bit mono PCM -----------
+constexpr std::size_t kBankSlotBytes = 20 + 400 * 12, kBankSlotBank = 16;
+constexpr std::size_t kDataStreamBytes = 0x28; // CAEDataStream (Audio/AEDataStream.h)
+using GetSoundBufferFn = void*(__thiscall*)(void*, std::uint16_t, std::int16_t, std::uint32_t*, std::uint16_t*);
+using GetLoopOffsetFn = int(__thiscall*)(void*, std::uint16_t, std::int16_t);
+using GetDataStreamFn = void*(__thiscall*)(void*, unsigned int);
+using DataStreamCtorFn = void*(__thiscall*)(void*, int, char*, int, int, bool);
+using DataStreamInitFn = bool(__thiscall*)(void*);
+using NewFn = void*(__cdecl*)(unsigned int);
+GetSoundBufferFn g_get_sound_buffer = nullptr;
+GetLoopOffsetFn g_get_loop_offset = nullptr;
+GetDataStreamFn g_get_data_stream = nullptr;
+DataStreamCtorFn g_data_stream_ctor = nullptr;
+DataStreamInitFn g_data_stream_init = nullptr;
+NewFn g_new = nullptr, g_new_array = nullptr;
+
+const resources::Pcm* replacement(void* loader, std::uint16_t sound, std::int16_t slot)
+{
+    resources::AudioOverrides* a = rs::audio();
+    if (!a || slot < 0) return nullptr;
+    const std::uint8_t* slots = *static_cast<std::uint8_t* const*>(loader);
+    if (!slots) return nullptr;
+    const std::int16_t bank = *reinterpret_cast<const std::int16_t*>(slots + std::size_t(slot) * kBankSlotBytes + kBankSlotBank);
+    return a->sound(rs::index(), bank, sound);
+}
+
+// after: the game found its sound; a pack's replaces it
+void* __fastcall get_sound_buffer_detour(void* self, void* /*edx*/, std::uint16_t sound, std::int16_t slot,
+                                         std::uint32_t* bytes, std::uint16_t* freq)
+{
+    void* buffer = g_get_sound_buffer(self, sound, slot, bytes, freq);
+    if (!buffer) return buffer;
+    if (const resources::Pcm* p = replacement(self, sound, slot)) {
+        *bytes = static_cast<std::uint32_t>(p->samples.size() * 2);
+        *freq = static_cast<std::uint16_t>(p->rate);
+        return const_cast<std::int16_t*>(p->samples.data());
+    }
+    return buffer;
+}
+int __fastcall get_loop_offset_detour(void* self, void* /*edx*/, std::uint16_t sound, std::int16_t slot)
+{
+    const int original = g_get_loop_offset(self, sound, slot);
+    if (const resources::Pcm* p = replacement(self, sound, slot)) return resources::AudioOverrides::loop_start(*p, original);
+    return original;
+}
+
+// before: a pack's Ogg Vorbis track is streamed as is, unencrypted from its start, as user tracks are
+// (CAEStreamThread::Service plays game tracks with CAEVorbisDecoder only, so a WAV track is the game's)
+void* __fastcall get_data_stream_detour(void* self, void* /*edx*/, unsigned int track)
+{
+    if (resources::AudioOverrides* a = rs::audio())
+        if (std::optional<std::filesystem::path> src = a->track_source(rs::index(), int(track))) {
+            std::string ext = src->extension().string();
+            for (char& c : ext) c = char(std::tolower(static_cast<unsigned char>(c)));
+            std::error_code ec;
+            const auto size = std::filesystem::file_size(*src, ec);
+            if (ext == ".ogg" && !ec && size > 0 && size < 0x7fffffff) {
+                const std::string s = src->string();
+                char* name = static_cast<char*>(g_new_array(static_cast<unsigned int>(s.size() + 1))); // the stream's delete[]
+                std::memcpy(name, s.c_str(), s.size() + 1);
+                void* stream = g_data_stream_ctor(g_new(kDataStreamBytes), int(track), name, 0, int(size), false);
+                if (g_data_stream_init(stream)) return stream;
+                // not opened: the game's track instead (the stream's 40 bytes are left, a rare case)
+            }
+        }
+    return g_get_data_stream(self, track);
+}
+
 template <typename T>
 T* data_at(const SymbolTable& t, const char* name)
 {
@@ -265,18 +348,45 @@ void PcResources::install(CodePatcher& patcher, const SymbolTable& table, const 
         lookup);
     kinds_.loose = all_installed(*loose_);
     if (!kinds_.loose) unavailable += std::string(unavailable.empty() ? "" : ",") + "loose:hook-refused";
-    // sounds and tracks: T032
-    unavailable += std::string(unavailable.empty() ? "" : ",") + "sounds:not-yet,tracks:not-yet";
+    auto add_unavailable = [&](const char* why) { unavailable += std::string(unavailable.empty() ? "" : ",") + why; };
+
+    sounds_ = std::make_unique<HookRegistry>(patcher);
+    sounds_->install_all(
+        {
+            {HookPointId::Resources, kGetSoundBuffer, reinterpret_cast<void*>(&get_sound_buffer_detour),
+             reinterpret_cast<void**>(&g_get_sound_buffer), HookKind::After},
+            {HookPointId::Resources, kGetLoopOffset, reinterpret_cast<void*>(&get_loop_offset_detour),
+             reinterpret_cast<void**>(&g_get_loop_offset), HookKind::After},
+        },
+        lookup);
+    kinds_.sounds = all_installed(*sounds_);
+    if (!kinds_.sounds) add_unavailable("sounds:hook-refused");
+
+    g_data_stream_ctor = reinterpret_cast<DataStreamCtorFn>(data_at<void>(table, kDataStreamCtor));
+    g_data_stream_init = reinterpret_cast<DataStreamInitFn>(data_at<void>(table, kDataStreamInit));
+    g_new = reinterpret_cast<NewFn>(data_at<void>(table, kNew));
+    g_new_array = reinterpret_cast<NewFn>(data_at<void>(table, kNewArray));
+    tracks_ = std::make_unique<HookRegistry>(patcher);
+    if (g_data_stream_ctor && g_data_stream_init && g_new && g_new_array) {
+        tracks_->install_all({{HookPointId::Resources, kGetDataStream, reinterpret_cast<void*>(&get_data_stream_detour),
+                               reinterpret_cast<void**>(&g_get_data_stream), HookKind::Before}},
+                             lookup);
+        kinds_.tracks = all_installed(*tracks_);
+        if (!kinds_.tracks) add_unavailable("tracks:hook-refused");
+    } else {
+        add_unavailable("tracks:data-missing");
+    }
+    kinds_.tracks_ogg_only = true; // CAEStreamThread::Service plays game tracks with CAEVorbisDecoder only
     kinds_.unavailable = unavailable;
 
-    for (HookRegistry* r : {archives_.get(), loose_.get()})
+    for (HookRegistry* r : {archives_.get(), loose_.get(), sounds_.get(), tracks_.get()})
         for (const HookTarget& t : r->targets())
             if (log) log(format_hook_line(t));
 }
 
 void PcResources::remove(Log log)
 {
-    for (std::unique_ptr<HookRegistry>* r : {&archives_, &loose_}) {
+    for (std::unique_ptr<HookRegistry>* r : {&archives_, &loose_, &sounds_, &tracks_}) {
         if (!*r) continue;
         (*r)->remove_all();
         for (const HookTarget& t : (*r)->targets())

@@ -22,6 +22,7 @@ struct State {
     IndexHolder holder;
     StreamingAccess* access = nullptr;
     std::unique_ptr<StreamingOverrides> streaming;
+    std::unique_ptr<AudioOverrides> audio;
     bool remap_pending = false;
     std::string note;
 };
@@ -62,6 +63,11 @@ void rebuild(const char* changed)
                       " position=" + std::to_string(e + 1));
             for (const Problem& p : en.problems)
                 write(LogLevel::Warn, "PACK_PROBLEM", "id=" + en.id + " file=" + qstr(p.file) + " problem=" + p.problem);
+            if (g->kinds.tracks && g->kinds.tracks_ogg_only)
+                for (const AssetFile& f : en.files)
+                    if (f.kind == AssetKind::Track && f.path.extension() != ".ogg" && f.path.extension() != ".OGG")
+                        write(LogLevel::Warn, "PACK_PROBLEM",
+                              "id=" + en.id + " file=" + qstr(f.path.filename().string()) + " problem=track-format-not-supported");
         }
     }
     write(LogLevel::Info, "PACK_ORDER",
@@ -79,6 +85,7 @@ void rebuild(const char* changed)
               "key=" + qstr(c.key) + " winner=" + idx->entries[std::size_t(c.winner)].id + " others=" + qstr(others));
     }
     g->holder.publish(std::move(idx));
+    if (g->audio) g->audio->prepare(g->holder.current()); // tracks to the cache (Android)
 }
 
 std::string kinds_list(const Kinds& k)
@@ -115,6 +122,21 @@ void start(const Paths& paths, const Kinds& kinds, std::vector<ModResources> mod
     write(LogLevel::Info, "PACKS",
           "state=available folder=" + qstr(paths.packs_dir.string()) + " found=" + std::to_string(found.size()) +
               " kinds=" + kinds_list(kinds) + (kinds.unavailable.empty() ? "" : " unavailable=" + qstr(kinds.unavailable)));
+    if (kinds.sounds || kinds.tracks) {
+        AudioKeys keys;
+        keys.load(paths.game_root / "audio" / "CONFIG");
+        std::unique_ptr<TrackCache> cache;
+        if (kinds.tracks_as_wav)
+            cache = std::make_unique<TrackCache>(paths.state_dir / "cache" / "audio", 2ull << 30, [](const std::string& m) {
+                if (m.find("problem=") != std::string::npos) write(LogLevel::Warn, "PACK_PROBLEM", m);
+                else write(LogLevel::Info, "PACK_CACHE", m);
+            });
+        write(LogLevel::Info, "PACK_AUDIO",
+              "banks=" + std::to_string(keys.banks()) + " tracks=" + std::to_string(keys.tracks()) +
+                  " cache=" + (cache ? "wav" : "none"));
+        g->audio = std::make_unique<AudioOverrides>(std::move(keys), std::move(cache),
+                                                   [](const std::string& m) { write(LogLevel::Warn, "PACK_PROBLEM", m); });
+    }
     rebuild("start");
     save_list(paths.state_dir / "resourcepacks.ini", g->order);
 }
@@ -125,6 +147,7 @@ void stop()
     if (!g) return;
     if (g->streaming) g->streaming->stop();
     g->streaming.reset();
+    g->audio.reset(); // the cache's thread stops first
     g->holder.clear();
     g.reset();
 }
@@ -132,6 +155,8 @@ void stop()
 bool started() { return g != nullptr; }
 
 const Index* index() { return g ? g->holder.current() : nullptr; }
+
+AudioOverrides* audio() { return g ? g->audio.get() : nullptr; }
 
 void set_streaming(StreamingAccess* access)
 {
