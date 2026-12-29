@@ -44,7 +44,7 @@ own phase later), US2 priority (P1), US3 live changes (P2), US4 mods' resources 
 
 ## Phase 1: Setup
 
-- [ ] T001 Rebase `008-resource-packs` on `main` once gtasamf#17 (symbol keys) is merged, so
+- [X] T001 Rebase `008-resource-packs` on `main` once gtasamf#17 (symbol keys) is merged, so
   `GTASAMF_SYMBOL` and keyed lookups are available; resolve the conflict-free docs.
 - [ ] T002 [P] Vendor stb_vorbis (public domain, a pinned upstream commit) as
   `third_party/stb/stb_vorbis.c`; record its source, commit and licence in `third_party/stb/README.md`;
