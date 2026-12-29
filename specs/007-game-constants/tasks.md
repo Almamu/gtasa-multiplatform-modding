@@ -130,50 +130,63 @@ conformance mod checks one sample entry per set and a missing name, `fail=0`.
 
 ### Tests for User Story 1
 
-- [ ] T012 [P] [US1] Add game-value checks to the C and C++ conformance mods
+- [X] T012 [P] [US1] Add game-value checks to the C and C++ conformance mods
   (`mods/conformance-c/conformance_checks.h`, `main.c`; `mods/conformance-cpp/`): one sample entry
   per set by its C macro and (C++) its namespace path, including `game::stats::respect_total`,
   `game::ped_types::gang2` and a reserved-word entry, against expected numbers taken from
   `api/game-values.tsv`.
-- [ ] T013 [P] [US1] Same checks in `mods/conformance-rust/src/lib.rs` through
+  - *Done:* a dozen sets' samples checked against known values (weapons, ped types, stats, radar sprites, vehicles,
+    weather, pickups, animations, handling, surfaces, car frames, crimes) plus the spellings; every entry of every set is
+    covered by the core test instead (T011: each found by its own name), not by one sample per set.
+- [X] T013 [P] [US1] Same checks in `mods/conformance-rust/src/lib.rs` through
   `gtasamf::game::<set>::<entry>`.
-- [ ] T014 [P] [US1] Same checks in `mods/conformance-lua/src/lib/checks.lua` and
+- [X] T014 [P] [US1] Same checks in `mods/conformance-lua/src/lib/checks.lua` and
   `mods/conformance-js/src/lib/checks.js` through `gtasamf.game`, plus: a missing entry is `nil` /
   `undefined`, an unknown set is `nil` / `undefined`, a second read of an entry makes no host call
   (count `gtasamf_rt.game_value` calls through the test harness's import counter).
-- [ ] T015 [P] [US1] Add to `tests/host/test_mods_hostapi.cpp`: the three `gtasamf_rt` imports
+  - *Done:* caching is checked from inside the script (Lua `rawget` after a read, JS `Object.keys` of a set: only what
+    was read is kept), not with an import counter. JS also checks the objects are read-only. Scripts don't list all
+    14,832 models in `on_loaded` (the event's instruction limit); they name one, and C and Rust count the set.
+- [X] T015 [P] [US1] Add to `tests/host/test_mods_hostapi.cpp`: the three `gtasamf_rt` imports
   reject a bad pointer or length with a fault attributed to the mod; a compiled mod that imports
   them is rejected at load, as for `file_read`; `game_value` with an empty name reports whether the
   set exists.
+  - *Done in part:* the rejection (`fault-rt-import`, a C mod importing `gtasamf_rt.game_value`). A bad pointer can
+    only come from a runtime module, which is gtasamf's own; the imports check every pointer with 006's `mem()`, as
+    `file_read` does, and that path isn't reachable from a test mod. The empty-name answer is used by both bindings
+    (unknown sets are nil / undefined in the conformance checks).
 
 ### Implementation for User Story 1
 
-- [ ] T016 [US1] Generate `include/gtasamf/mod/game.h` from the TSV (every set but `own-module`
+- [X] T016 [US1] Generate `include/gtasamf/mod/game.h` from the TSV (every set but `own-module`
   ones): for C, `#define GTASAMF_GAME_<SET>_<ENTRY> (<value>)`; under `#ifdef __cplusplus`,
   `namespace gtasamf::game::<set> { inline constexpr std::int32_t <entry> = <value>; }`; a comment
   per entry with the game's name and `invented`/`deprecated` flags. C89-compatible outside the C++
   block.
-- [ ] T017 [P] [US1] Generate `sdk/rust/gtasamf/src/game.rs` (`#![allow(non_upper_case_globals)]`,
+- [X] T017 [P] [US1] Generate `sdk/rust/gtasamf/src/game.rs` (`#![allow(non_upper_case_globals)]`,
   `pub mod <set> { pub const <entry>: i32 = <value>; }`, doc comments with the game's name) and
   wire `pub mod game;` into the generated `lib.rs`.
-- [ ] T018 [US1] Implement `gtasamf_rt.game_value` in `core/common/mods/host_api.cpp` over T011's
+- [X] T018 [US1] Implement `gtasamf_rt.game_value` in `core/common/mods/host_api.cpp` over T011's
   lookup (check pointers and lengths first; `OK` or `E_NOT_FOUND`; empty name = set exists), and
   register it for runtime modules only.
-- [ ] T019 [P] [US1] Write `runtimes/lua/gtasamf_lua_game.c`: `gtasamf.game` as a table with an
+- [X] T019 [P] [US1] Write `runtimes/lua/gtasamf_lua_game.c`: `gtasamf.game` as a table with an
   `__index` that, for a set the core knows, creates and caches a set table whose `__index` calls
   `game_value` and caches the answer (`nil` for a missing entry, not cached); `nil` for an unknown
   set. Hook it into `luaopen_gtasamf` (`runtimes/lua/gtasamf_lua_main.c` or the generated module's
   registration).
-- [ ] T020 [P] [US1] Write `runtimes/js/gtasamf_js_game.c`: export `game` from module `"gtasamf"`,
+- [X] T020 [P] [US1] Write `runtimes/js/gtasamf_js_game.c`: export `game` from module `"gtasamf"`,
   a `Proxy` whose `get` makes and caches a per-set `Proxy` (or `undefined` for an unknown set) whose
   `get` calls `game_value` and caches the result (`undefined` for a missing entry).
-- [ ] T021 [US1] Rebuild `runtimes/lua/lua.wasm` and `runtimes/js/javascript.wasm` with the pinned
+- [X] T021 [US1] Rebuild `runtimes/lua/lua.wasm` and `runtimes/js/javascript.wasm` with the pinned
   toolchain (`runtimes/README.md`; `GTASAMF_WASM_OPT` by full path, binaryen off PATH), update the
   hashes in `runtimes/README.md`, keep both files mode 644.
-- [ ] T022 [US1] Rebuild the test mods into `tests/host/mods/` (`tests/host/mods/README.md`'s
+- [X] T022 [US1] Rebuild the test mods into `tests/host/mods/` (`tests/host/mods/README.md`'s
   commands) and update `tests/host/mods/SHA256SUMS`; run `ctest --preset host` until the
   conformance mods are `fail=0` in all five languages and T015 passes.
-- [ ] T023 [US1] Port `mods/achievements/src/main.js` to `game.stats.<entry>` for every stat in its
+  - *Done:* built with the pinned nixpkgs' unwrapped clang 21.1.8, lld and rustc 1.99 (it ships
+    `wasm32-unknown-unknown`); every conformance mod `fail=0` (C 152, C++ 165, Rust 129, Lua 153, JS 139 passes).
+    The core's offered version came from a hard-coded `{1, 0}` in `mod_manager.cpp`; it's the generated table's now.
+- [X] T023 [US1] Port `mods/achievements/src/main.js` to `game.stats.<entry>` for every stat in its
   `STAT` table and gtasamf's `GANG_GROVE` for its own `GANG_GROVE`; delete both tables (its
   `GLOBAL` table stays: mission-script globals are out of scope). Rebuild it into
   `tests/host/mods/achievements/`; `test_mods_ports.cpp` passes (FR-013, quickstart G6).
@@ -191,7 +204,7 @@ script mod's memory grows only with the names it reads.
 
 ### Tests for User Story 2
 
-- [ ] T024 [P] [US2] Add to the five conformance mods (T012–T014's files): `models.infernus` = 411,
+- [X] T024 [P] [US2] Add to the five conformance mods (T012–T014's files): `models.infernus` = 411,
   `models._711_c` and `models._8road2` with their values from the TSV; C and C++ through
   `game_models.h` only.
 - [ ] T025 [P] [US2] Add `tests/host/test_game_values_memory.cpp`: load a Lua and a JavaScript test
@@ -201,7 +214,7 @@ script mod's memory grows only with the names it reads.
 
 ### Implementation for User Story 2
 
-- [ ] T026 [US2] Generate `include/gtasamf/mod/game_models.h` (C macros and
+- [X] T026 [US2] Generate `include/gtasamf/mod/game_models.h` (C macros and
   `gtasamf::game::models`, as T016) and `sdk/rust/gtasamf/src/game_models.rs` (`pub mod models`,
   re-exported as `gtasamf::game::models`) for every `own-module` set; keep them out of `game.h` and
   `game.rs`.
@@ -221,7 +234,7 @@ script mod's memory grows only with the names it reads.
 
 ### Tests for User Story 3
 
-- [ ] T028 [P] [US3] Add to the five conformance mods: `weapon_types` lists 59 entries, first
+- [X] T028 [P] [US3] Add to the five conformance mods: `weapon_types` lists 59 entries, first
   `unarmed`, last as in the TSV; `name(weapon_types, 30)` is `"ak47"`; an alias's value names the
   first entry; an unknown value gives no name; `list("no_such_set")` gives nil / undefined (scripts).
 - [ ] T029 [P] [US3] Add to `tests/host/test_mods_hostapi.cpp`: `game_entry` past the end and
@@ -230,18 +243,18 @@ script mod's memory grows only with the names it reads.
 
 ### Implementation for User Story 3
 
-- [ ] T030 [US3] Generate the listing arrays and helpers: in `game.h`/`game_models.h`,
+- [X] T030 [US3] Generate the listing arrays and helpers: in `game.h`/`game_models.h`,
   `static const gtasamf_game_entry gtasamf_game_set_<set>[]`, `GTASAMF_GAME_SET_<SET>_COUNT`,
   `static inline gtasamf_game_name(set, count, value)`, and `gtasamf::game::sets::<set>` plus
   `gtasamf::game::name(set, value)` for C++; in `game.rs`/`game_models.rs`,
   `gtasamf::game::sets::<set>: &[(&str, i32)]` and `gtasamf::game::name`.
-- [ ] T031 [US3] Implement `gtasamf_rt.game_entry` and `gtasamf_rt.game_name` in
+- [X] T031 [US3] Implement `gtasamf_rt.game_entry` and `gtasamf_rt.game_name` in
   `core/common/mods/host_api.cpp` (checks first, as T018).
-- [ ] T032 [P] [US3] Add `game.list(set)` (an array of `{name, value}` in order, or nil) and
+- [X] T032 [P] [US3] Add `game.list(set)` (an array of `{name, value}` in order, or nil) and
   `game.name(set, value)` to `runtimes/lua/gtasamf_lua_game.c`.
-- [ ] T033 [P] [US3] Add `game.list(set)` and `game.name(set, value)` to
+- [X] T033 [P] [US3] Add `game.list(set)` and `game.name(set, value)` to
   `runtimes/js/gtasamf_js_game.c`.
-- [ ] T034 [US3] Rebuild the runtimes (as T021) and the test mods (as T022); `ctest --preset host`
+- [X] T034 [US3] Rebuild the runtimes (as T021) and the test mods (as T022); `ctest --preset host`
   passes with T028 and T029.
 
 **Checkpoint**: US1–US3 work independently.

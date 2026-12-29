@@ -19,13 +19,8 @@
 //   locals and memory v1 doesn't offer.
 import * as g from "gtasamf";
 
-// the game's stat ids (CStats: floats from 0, integers from 120)
-const STAT = {
-  PROPERTY_BUDGET: 15, FAT: 21, SEX_APPEAL: 25, MONEY_WON_GAMBLING: 37, BEST_TIME_BMX: 49,
-  RESPECT_TOTAL: 64, PISTOL_SKILL: 69, M4_SKILL: 78, PEOPLE_KILLED_BY_PLAYER: 121,
-  SPRAYINGS: 138, TIMES_DROWNED: 170, VEHICLES_EXPORTED: 213, HIGHEST_BASKETBALL_SCORE: 215,
-  BEST_TIME_NRG: 222, GIRLFRIEND_DENISE: 252, GIRLFRIEND_MILLIE: 257,
-};
+// the game's stat IDs (spec 007: gtasamf's game values, gtasamf.game.stats)
+const STAT = g.game.stats;
 // the main script's globals (ScriptSpace indices, as the original names them)
 const GLOBAL = {
   FLAG_INTRO_MISSION_COUNTER: 448, FLAG_LA1FIN1_MISSION_COUNTER: 458, FLAG_SYND_MISSION_COUNTER: 545,
@@ -35,7 +30,6 @@ const GLOBAL = {
   TORENO_DIRECTIONS: 7321, ROULETTE_ACTIVE: 3505, ROULETTE_RED: 8536, ROULETTE_BLACK: 8537,
   ROULETTE_STAKE: 8551, WOF_INITIAL_STAKE: 9438, WOF_REFUND: 9439, PROP_SAVE_HOUSE_BLIP_BASE: 1621,
 };
-const GANG_GROVE = 1;
 const CLEAN_DAY_MS = 24 * 60 * 1000; // 24 game hours: a game minute is a second of play
 const WATCH_EVERY = 1.0;              // seconds between the stateful checks
 const CHECKS_PER_FRAME = 1;          // the others, round-robin (a round a second at 30 fps)
@@ -65,7 +59,7 @@ function ownsEveryTurf() {
     if (!z) return false;
     const total = z.densities.reduce((a, b) => a + b, 0);
     if (total === 0) continue;
-    if (z.owner !== GANG_GROVE) return false;
+    if (z.owner !== g.GANG_GROVE) return false;
     held++;
   }
   return held > 0;
@@ -84,7 +78,7 @@ const ACHIEVEMENTS = [
   { id: "ACH23", icon: "story", title: "All Dressed Up for San Fierro", desc: "Complete \"The Green Sabre\".",
     check: () => flag(GLOBAL.FLAG_LA1FIN1_MISSION_COUNTER, 2) },
   { id: "ACH07", icon: "money", title: "The American Dream", desc: "Purchase any house.",
-    check: () => stat(STAT.PROPERTY_BUDGET) >= 1 },
+    check: () => stat(STAT.property_budget) >= 1 },
   { id: "ACH13", icon: "jobs", title: "School's Out", desc: "Fully complete a vehicle school.",
     check: () => flag(GLOBAL.F1_BRONZE_AWARD) || flag(GLOBAL.FLAG_BIKESCHOOL_PASSED) || flag(GLOBAL.BOAT_PASSED_ONCE) },
   { id: "ACH22", icon: "story", title: "What happens in Las Venturas...", desc: "Complete \"Yay Ka-Boom-Boom\".",
@@ -93,9 +87,9 @@ const ACHIEVEMENTS = [
     desc: "Go 24 hours (in game) without being wanted or killing anyone.",
     watch: true, check: (s) => w.cleanSince >= 0 && s.now - w.cleanSince >= CLEAN_DAY_MS },
   { id: "ACH14", icon: "feat", title: "Horror of the Santa Maria", desc: "Drown.",
-    check: () => stat(STAT.TIMES_DROWNED) >= 1 },
+    check: () => stat(STAT.times_drowned) >= 1 },
   { id: "ACH28", icon: "body", title: "Original Gangster", desc: "Reach maximum respect.",
-    check: () => stat(STAT.RESPECT_TOTAL) >= 1000 },
+    check: () => stat(STAT.respect_total) >= 1000 },
   { id: "ACH11", icon: "story", title: "Liberty City State of Mind", desc: "Complete \"Saint Mark's Bistro\".",
     check: () => flag(GLOBAL.FLAG_CASINO_MISSION_COUNTER, 9) },
   { id: "ACH03", icon: "story", title: "The End of the Line", desc: "Complete \"End of the Line\".",
@@ -105,36 +99,36 @@ const ACHIEVEMENTS = [
   { id: "ACH19", icon: "jobs", title: "Rescue a Kitten Too?", desc: "Complete 12 levels of Firefighter.",
     check: () => flag(GLOBAL.DONE_FIRETRUCK_PROGRESS) },
   { id: "ACH06", icon: "body", title: "I'll Have Two Number 9s", desc: "Reach maximum weight.",
-    check: () => stat(STAT.FAT) >= 1000 },
+    check: () => stat(STAT.fat) >= 1000 },
   { id: "ACH30", icon: "feat", title: "Public Enemy No. 1", desc: "Reach 6 wanted stars.",
     check: () => wanted() >= 6 },
   { id: "ACH26", icon: "money", title: "Double or Nothin'",
     desc: "Put all your money or the maximum bet on red or black and win.",
     watch: true, check: (s) => s.wonRose && w.roulette !== null && w.roulette.valid },
   { id: "ACH12", icon: "body", title: "Swiss Army Strife", desc: "Max all weapon skills.",
-    check: () => { for (let id = STAT.PISTOL_SKILL; id <= STAT.M4_SKILL; id++) if (stat(id) < 1000) return false; return true; } },
+    check: () => { for (let id = STAT.weapontype_pistol_skill; id <= STAT.weapontype_m4_skill; id++) if (stat(id) < 1000) return false; return true; } },
   { id: "ACH17", icon: "jobs", title: "What the City Needs", desc: "Complete 12 levels of Vigilante.",
     check: () => flag(GLOBAL.DONE_COPCAR_PROGRESS) },
   { id: "ACH09", icon: "jobs", title: "Bike or Biker", desc: "Complete the BMX or NRG challenge.",
-    check: () => stat(STAT.BEST_TIME_BMX) >= 1 || stat(STAT.BEST_TIME_NRG) >= 1 },
+    check: () => stat(STAT.best_time_bmx) >= 1 || stat(STAT.best_time_nrg) >= 1 },
   { id: "ACH20", icon: "jobs", title: "Yes I Speak English", desc: "Reach 50 fares in Taxi Mode.",
     check: () => flag(GLOBAL.DONE_TAXIODD_PROGRESS) },
   { id: "ACH10", icon: "feat", title: "Who Needs Directions?",
     desc: "Find Mike Toreno without any of the referenced locations during \"Mike Toreno\".",
     watch: true, check: (s) => s.torenoSkipped },
   { id: "ACH31", icon: "body", title: "Chick Magnet", desc: "Achieve maximum sex appeal.",
-    check: () => stat(STAT.SEX_APPEAL) >= 1000 },
+    check: () => stat(STAT.sex_appeal) >= 1000 },
   { id: "ACH32", icon: "money", title: "Ain't Nothing But a G Thing",
     desc: "Own all gang warfare turfs, properties and have $1,000,000.",
     check: () => money() >= 1000000 && ownsEveryProperty() && ownsEveryTurf() },
   { id: "ACH21", icon: "money", title: "Lucky Spinner", desc: "Win at least $1,000 in a single spin of the Wheel of Fortune.",
     watch: true, check: (s) => s.wonBy >= 1000 && glob(GLOBAL.WOF_INITIAL_STAKE) > 0 && glob(GLOBAL.WOF_REFUND) === 0 },
   { id: "ACH04", icon: "body", title: "Hoopin' it Up", desc: "Score at least 30 points in the basketball mini-game.",
-    check: () => stat(STAT.HIGHEST_BASKETBALL_SCORE) >= 30 },
+    check: () => stat(STAT.highest_score_in_basketball_challenge) >= 30 },
   { id: "ACH05", icon: "money", title: "A Legitimate Business", desc: "Export all three car lists.",
-    check: () => stat(STAT.VEHICLES_EXPORTED) >= 30 },
+    check: () => stat(STAT.vehicles_exported) >= 30 },
   { id: "ACH24", icon: "feat", title: "Not a Player", desc: "Go on at least one date with every potential girlfriend.",
-    check: () => { for (let id = STAT.GIRLFRIEND_DENISE; id <= STAT.GIRLFRIEND_MILLIE; id++) if (stat(id) < 1) return false; return true; } },
+    check: () => { for (let id = STAT.girlfriend_denise; id <= STAT.girlfriend_millie; id++) if (stat(id) < 1) return false; return true; } },
   { id: "ACH35", icon: "master", title: "I Ain't No Buster", desc: "Unlock all achievements.",
     check: () => ACHIEVEMENTS.every((a) => a.id === "ACH35" || unlocked[a.id]) },
 ];
@@ -204,7 +198,7 @@ function grant(a) {
 // and the achievements that need it.
 function watchStep(now) {
   const s = { now, spraysRose: false, wonRose: false, wonBy: 0, torenoSkipped: false };
-  const sprays = stat(STAT.SPRAYINGS), won = stat(STAT.MONEY_WON_GAMBLING), kills = stat(STAT.PEOPLE_KILLED_BY_PLAYER);
+  const sprays = stat(STAT.sprayings), won = stat(STAT.money_won_gambling), kills = stat(STAT.people_killed_by_player);
   const wantedNow = wanted();
   if (w.sprays >= 0) s.spraysRose = sprays > w.sprays;
   if (w.won >= 0) { s.wonBy = won - w.won; s.wonRose = s.wonBy > 0; }

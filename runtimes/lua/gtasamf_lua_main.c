@@ -25,6 +25,7 @@ RT_IMPORT("entry") int32_t rt_entry(char* buffer, uint32_t capacity);
 RT_IMPORT("fail") void rt_fail(const char* message, uint32_t len);
 
 int luaopen_gtasamf(lua_State* L); /* gtasamf_lua.c, generated */
+void gl_open_game(lua_State* L);      /* gtasamf_lua_game.c: gtasamf.game (spec 007) */
 
 /* The io and os libraries aren't part of the sandbox (no files, no processes). */
 int luaopen_io(lua_State* L)
@@ -137,6 +138,7 @@ RT_EXPORT("gtasamf_rt_start") void gtasamf_rt_start(void)
     g_L = L;
     luaL_openselectedlibs(L, ~(LUA_IOLIBK | LUA_OSLIBK | LUA_DBLIBK), 0);
     luaL_requiref(L, "gtasamf", luaopen_gtasamf, 1);
+    gl_open_game(L);
     lua_pop(L, 1);
 
     /* require: preload, then the mod's own scripts; no C modules, no files */

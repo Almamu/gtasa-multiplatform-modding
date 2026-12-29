@@ -19,8 +19,8 @@ tests.
 
 | File | Built with | sha256 |
 |---|---|---|
-| `lua/lua.wasm` | Lua 5.5.1 + `lua/gtasamf_lua*.{c,h}` and `lua/shim/setjmp.h`, clang 21.1.8 + wasi-libc 32 (nixpkgs `c555305170f8bdcc9d420912c04cdf3d6d61d08c`, `pkgsCross.wasi32`), then Binaryen 133's `wasm-opt --asyncify` (the same nixpkgs; research R18) | `8d67e3d5a33ec37cb10ec2df3d2c6beaa50699914d050fe4e7e85eabfa3acca8` |
-| `js/javascript.wasm` | quickjs-ng 0.19.0 + `js/gtasamf_js*.{c,h}`, the same toolchain | `eb4f55624f1e170f4cb1bd00d38e71f4307ade266eca07c457bb66132fb9745e` |
+| `lua/lua.wasm` | Lua 5.5.1 + `lua/gtasamf_lua*.{c,h}` and `lua/shim/setjmp.h`, clang 21.1.8 + wasi-libc 32 (nixpkgs `c555305170f8bdcc9d420912c04cdf3d6d61d08c`, `pkgsCross.wasi32`), then Binaryen 133's `wasm-opt --asyncify` (the same nixpkgs; research R18) | `bbc8f93a7d24fa74ce8be0a8e77ccc2b3ea6ac0dad1a04cc59b9ceab036185ec` |
+| `js/javascript.wasm` | quickjs-ng 0.19.0 + `js/gtasamf_js*.{c,h}`, the same toolchain | `2f7662178bdd821b0c194fe63293f4d14c7a8b57970aed2a1bd1a0195ce5a921` |
 
 Rebuild with `cmake -S runtimes -B build/runtimes -DGTASAMF_WASI_CC=wasm32-unknown-wasip1-clang
 -DGTASAMF_WASM_OPT=<full path of binaryen's wasm-opt>` and `cmake --build build/runtimes`, with binaryen

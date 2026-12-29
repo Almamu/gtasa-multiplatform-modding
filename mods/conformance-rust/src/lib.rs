@@ -53,6 +53,44 @@ fn check(ok: bool, name: &str) {
     }
 }
 
+// 007: the game's values through gtasamf::game (the same samples as conformance-c's)
+fn game_values() {
+    use gtasamf::game::{self, sets};
+    let samples: &[(i32, i32, &str)] = &[
+        (game::weapon_types::ak47, 30, "game.weapon_types.ak47"),
+        (game::weapon_types::flare, 58, "game.weapon_types.flare"),
+        (game::ped_types::gang2, 8, "game.ped_types.gang2"),
+        (game::stats::respect_total, 64, "game.stats.respect_total"),
+        (game::radar_sprites::spray, 63, "game.radar_sprites.spray"),
+        (game::vehicle_types::bike, 9, "game.vehicle_types.bike"),
+        (game::weather_types::sunny_la, 1, "game.weather_types.sunny_la"),
+        (game::pickup_types::on_street, 2, "game.pickup_types.on_street"),
+        (game::animations::bike_walkback, 200, "game.animations.bike_walkback"),
+        (game::handling_ids::manana, 10, "game.handling_ids.manana"),
+        (game::surface_types::grass_medium_lush, 10, "game.surface_types.grass_medium_lush"),
+        (game::car_nodes::wheel_lf, 5, "game.car_nodes.wheel_lf"),
+        (game::crime_types::shoot_cop, 5, "game.crime_types.shoot_cop"),
+        (game::handling_flags::_1gear_boost, 1, "game.handling_flags._1gear_boost"),
+        (game::surface_types::default_, 0, "game.surface_types.default_"),
+        (game::car_nodes::null_, 0, "game.car_nodes.null_"),
+        (game::models::infernus, 411, "game.models.infernus"),
+        (game::models::_711_c, 14668, "game.models._711_c"),
+        (game::models::_8road2, 13626, "game.models._8road2"),
+        (game::stats::first_int_stat, 120, "game.stats.first_int_stat"),
+    ];
+    for &(got, want, name) in samples {
+        check(got == want, name);
+    }
+    check(sets::weapon_types.len() == 59, "game.list.weapon_types.count");
+    check(sets::weapon_types[0] == ("unarmed", 0), "game.list.weapon_types.first");
+    check(sets::weapon_types[58] == ("flare", 58), "game.list.weapon_types.last");
+    check(game::name(sets::weapon_types, 30) == Some("ak47"), "game.name.weapon_types");
+    check(game::name(sets::weapon_types, 12345).is_none(), "game.name.unknown");
+    check(game::name(sets::stats, 120) == Some("people_killed_by_others"), "game.name.alias");
+    check(game::models::SET.len() == 14832, "game.list.models.count");
+    check(game::name(game::models::SET, 411) == Some("infernus"), "game.name.models");
+}
+
 fn is<T>(r: Result<T>, code: i32, name: &str) {
     match r {
         Err(Error(c)) if c == code => check(true, name),
@@ -79,11 +117,12 @@ fn strict() -> bool {
 #[no_mangle]
 pub extern "C" fn gtasamf_on_loaded(api_minor: i32) {
     log!(LOG_INFO, "conformance-rust on_loaded api_minor={}", api_minor);
-    check(api_minor == 0, "on_loaded.api_minor");
+    check(api_minor == 1, "on_loaded.api_minor");
     STRICT.store(setting_get_i32("conformance.strict", 0).unwrap_or(0), Relaxed);
 
     // core
-    check(api_version() == Ok(0x10000), "api_version");
+    check(api_version() == Ok(0x10001), "api_version");
+    game_values();
     for cap in CAP_PLAYER..=CAP_NOTIFY {
         let r = capability(cap);
         check(if strict() { r == Ok(1) } else { r == Ok(0) || r == Ok(1) }, "capability");

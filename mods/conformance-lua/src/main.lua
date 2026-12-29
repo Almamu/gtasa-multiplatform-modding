@@ -2,6 +2,7 @@
 -- conformance_checks.h) through the gtasamf table: results are return values, errors nil + code.
 local g = gtasamf
 local C = require("lib.checks")
+local game_values = require("lib.game_values")
 local check, is, near = C.check, C.is, C.near
 
 -- mods/conformance-c/known_state.h
@@ -14,17 +15,18 @@ local KS = {
 local strict, frames, starts, actions, texture, page = false, 0, 0, 0, 0, 0
 local cells = {}
 
-check(g.API_VERSION == "1.0", "API_VERSION")
+check(g.API_VERSION == "1.1", "API_VERSION")
 -- the entry script runs in the loading phase, like on_loaded
 is(g.E_PHASE, "game_time_ms.phase.entry", g.game_time_ms())
 
 function on_loaded(api_minor)
   g.log(g.LOG_INFO, "conformance-lua on_loaded api_minor=" .. api_minor)
-  check(api_minor == 0, "on_loaded.api_minor", api_minor)
+  check(api_minor == 1, "on_loaded.api_minor", api_minor)
   strict = (g.setting_get_i32("conformance.strict", 0)) == 1
 
   -- core
-  check(g.api_version() == 0x10000, "api_version")
+  check(g.api_version() == 0x10001, "api_version")
+  game_values()
   for cap = g.CAP_PLAYER, g.CAP_NOTIFY do
     local r = g.capability(cap)
     check(strict and r == 1 or (not strict and (r == 0 or r == 1)), "capability", r)

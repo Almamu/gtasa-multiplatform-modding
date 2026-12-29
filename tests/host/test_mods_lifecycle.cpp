@@ -14,7 +14,7 @@ TEST_CASE("lifecycle: an empty or missing mods folder starts with found=0")
     fs::remove_all(f.root / "mods");
     REQUIRE(f.start());
     REQUIRE(f.events("MODS").size() == 1);
-    CHECK(f.has("MODS", "state=available runtime=wamr-2.4.6 api=1.0"));
+    CHECK(f.has("MODS", "state=available runtime=wamr-2.4.6 api=1.1"));
     CHECK(f.has("MODS", "dev_mode=off"));
     CHECK(f.has("MODS", "found=0"));
     REQUIRE(f.events("MOD_CAPABILITY").size() == 1);
@@ -29,13 +29,13 @@ TEST_CASE("lifecycle: MOD_FOUND, MOD_LOADED and on_loaded in the loading phase")
     f.install("test-lifecycle");
     REQUIRE(f.start());
     CHECK(f.has("MODS", "found=1"));
-    CHECK(f.has("MOD_FOUND", "id=test-lifecycle name=\"Lifecycle test\" version=1.0 api=1.0 kind=compiled"));
+    CHECK(f.has("MOD_FOUND", "id=test-lifecycle name=\"Lifecycle test\" version=1.0 api=1.1 kind=compiled"));
     CHECK(f.has("MOD_LOADED", "id=test-lifecycle load_ms="));
     CHECK(f.has("MOD_LOADED", "source=module"));
     CHECK(f.has("MOD_LOADED", "memory_kib=128"));
     auto log = f.mod_log("test-lifecycle");
     REQUIRE(log.size() >= 2);
-    CHECK(log[0] == "on_loaded api_minor=0 api=10000");
+    CHECK(log[0] == "on_loaded api_minor=1 api=10001");
     CHECK(log[1] == "phase loading game_time_ms=-1"); // GTASAMF_E_PHASE
     CHECK(f.index_of("MOD_FOUND") < f.index_of("MOD_LOADED"));
     CHECK(f.index_of("MODS") < f.index_of("MOD_FOUND"));

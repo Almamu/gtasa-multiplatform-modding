@@ -241,6 +241,8 @@ static void* gj_new_cell(JSContext* ctx, const char* kind, JSValueConst init, ui
     return &c->v;
 }
 
+JSValue gj_make_game(JSContext* ctx); /* gtasamf_js_game.c */
+
 static int gj_init_classes(JSContext* ctx, JSModuleDef* m)
 {
     static const char kError[] =
@@ -258,9 +260,18 @@ static int gj_init_classes(JSContext* ctx, JSModuleDef* m)
 
     g_error_class = JS_Eval(ctx, kError, sizeof kError - 1, "<gtasamf>", JS_EVAL_TYPE_GLOBAL);
     if (JS_IsException(g_error_class)) return -1;
-    return JS_SetModuleExport(ctx, m, "GtasamfError", JS_DupValue(ctx, g_error_class));
+    if (JS_SetModuleExport(ctx, m, "GtasamfError", JS_DupValue(ctx, g_error_class))) return -1;
+    {
+        JSValue game = gj_make_game(ctx); /* spec 007: import { game } from "gtasamf" */
+        if (JS_IsException(game)) return -1;
+        return JS_SetModuleExport(ctx, m, "game", game);
+    }
 }
 
-static void gj_add_class_exports(JSContext* ctx, JSModuleDef* m) { JS_AddModuleExport(ctx, m, "GtasamfError"); }
+static void gj_add_class_exports(JSContext* ctx, JSModuleDef* m)
+{
+    JS_AddModuleExport(ctx, m, "GtasamfError");
+    JS_AddModuleExport(ctx, m, "game");
+}
 
 #endif

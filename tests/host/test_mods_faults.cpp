@@ -8,7 +8,7 @@ using namespace mods_test;
 
 namespace {
 
-const char* kAll[] = {"fault-not-a-module", "fault-wrong-major", "fault-bad-import", "fault-trap",
+const char* kAll[] = {"fault-not-a-module", "fault-wrong-major", "fault-bad-import", "fault-rt-import", "fault-trap",
                       "fault-loop", "fault-memory-hog", "fault-bad-pointer", "fault-bad-handle",
                       "fault-lua-error", "fault-js-throw", "test-lifecycle"};
 
@@ -41,9 +41,12 @@ TEST_CASE("faults: bad modules are rejected with their reasons")
 {
     Run f;
     CHECK(f.has("MOD_REJECTED", "id=fault-not-a-module reason=\"mod.wasm isn't a WebAssembly module"));
-    CHECK(f.has("MOD_REJECTED", "id=fault-wrong-major reason=\"targets host interface 2.0; this gtasamf offers 1.0\""));
+    CHECK(f.has("MOD_REJECTED", "id=fault-wrong-major reason=\"targets host interface 2.0; this gtasamf offers 1.1\""));
     CHECK(f.has("MOD_REJECTED",
                 "id=fault-bad-import reason=\"imports gtasamf.no_such_function, which the host interface doesn't define\""));
+    // 007 T015: the game values' runtime-only lookup can't be imported by a compiled mod
+    CHECK(f.has("MOD_REJECTED",
+                "id=fault-rt-import reason=\"imports gtasamf_rt.game_value: mods may import only from gtasamf\""));
     CHECK(f.events("MOD_LOADED").size() == 8);
 }
 

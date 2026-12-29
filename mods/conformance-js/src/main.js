@@ -3,6 +3,7 @@
 // GtasamfError with the code.
 import * as g from "gtasamf";
 import { check, is, near, summary, state } from "./lib/checks.js";
+import { gameValues } from "./lib/game_values.js";
 
 // mods/conformance-c/known_state.h
 const KS = {
@@ -14,7 +15,7 @@ const KS = {
 let strict = false, frames = 0, starts = 0, actions = 0, texture = 0, page = 0;
 const cells = {};
 
-check(g.API_VERSION === "1.0", "API_VERSION");
+check(g.API_VERSION === "1.1", "API_VERSION");
 // the entry module runs in the loading phase, like on_loaded
 is(g.E_PHASE, "game_time_ms.phase.entry", () => g.game_time_ms());
 // and promises run: a resolved one settles before on_loaded
@@ -23,12 +24,13 @@ Promise.resolve().then(() => { settled = true; });
 
 export function on_loaded(apiMinor) {
   console.log(`conformance-js on_loaded api_minor=${apiMinor}`);
-  check(apiMinor === 0, "on_loaded.api_minor", apiMinor);
+  check(apiMinor === 1, "on_loaded.api_minor", apiMinor);
   check(settled, "promise.jobs");
   strict = g.setting_get_i32("conformance.strict", 0) === 1;
 
   // core
-  check(g.api_version() === 0x10000, "api_version");
+  check(g.api_version() === 0x10001, "api_version");
+  gameValues();
   for (let cap = g.CAP_PLAYER; cap <= g.CAP_NOTIFY; cap++) {
     const r = g.capability(cap);
     check(strict ? r === 1 : r === 0 || r === 1, "capability", r);

@@ -2,7 +2,8 @@
 # binding and the loader. Included by runtimes/CMakeLists.txt (GTASAMF_WASI_CC, GTASAMF_WASI_FLAGS).
 set(_qjs "${CMAKE_CURRENT_LIST_DIR}/quickjs-ng-0.19.0")
 set(_js_sources "${_qjs}/quickjs.c" "${_qjs}/libregexp.c" "${_qjs}/libunicode.c" "${_qjs}/dtoa.c"
-    "${CMAKE_CURRENT_LIST_DIR}/gtasamf_js.c" "${CMAKE_CURRENT_LIST_DIR}/gtasamf_js_main.c")
+    "${CMAKE_CURRENT_LIST_DIR}/gtasamf_js.c" "${CMAKE_CURRENT_LIST_DIR}/gtasamf_js_main.c"
+    "${CMAKE_CURRENT_LIST_DIR}/gtasamf_js_game.c")
 set(_js_out "${CMAKE_CURRENT_LIST_DIR}/javascript.wasm")
 add_custom_command(OUTPUT "${_js_out}"
   COMMAND "${GTASAMF_WASI_CC}" ${GTASAMF_WASI_FLAGS} -D_GNU_SOURCE "-I${_qjs}" "-I${_root}/include"

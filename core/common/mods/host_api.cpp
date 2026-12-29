@@ -1,4 +1,5 @@
 #include "common/mods/host_api.h"
+#include "common/mods/game_values.h"
 
 #include <algorithm>
 #include <climits>
@@ -893,12 +894,93 @@ void rt_fail(wasm_exec_env_t env, std::uint32_t msg, std::uint32_t len)
     c->manager->fault_in_call(*c, c->current ? c->current : "script", what);
 }
 
+// --- the game values, for the script runtimes' gtasamf.game (spec 007, contracts/bindings.md) ---
+// Names are gtasamf's spellings (`weapon_types`, `ak47`). No game access: valid in every phase.
+
+// A set or entry name from the mod's memory, or nothing
+// (and the mod has faulted if the pointer was bad).
+std::optional<std::string_view> rt_name(ModContext* c, const char* fn, std::uint32_t ptr, std::uint32_t len)
+{
+    std::uint8_t* p = mem(c, fn, ptr, len);
+    if (!p) return std::nullopt;
+    return std::string_view(reinterpret_cast<const char*>(p), len);
+}
+
+// The value of set.name into out_value: OK or E_NOT_FOUND. An empty name asks whether the set
+// exists, and gives its entry count.
+std::int32_t rt_game_value(wasm_exec_env_t env, std::uint32_t set, std::uint32_t set_len, std::uint32_t name,
+                           std::uint32_t name_len, std::uint32_t out_value)
+{
+    ModContext* c = ctx_of(env);
+    if (!c) return kEArg;
+    auto s = rt_name(c, "gtasamf_rt.game_value", set, set_len);
+    if (!s) return kEArg;
+    auto n = rt_name(c, "gtasamf_rt.game_value", name, name_len);
+    if (!n || !mem(c, "gtasamf_rt.game_value", out_value, 4)) return kEArg;
+    if (n->empty()) {
+        if (!game_values::has_set(*s)) return kENotFound;
+        put(c, "gtasamf_rt.game_value", out_value, static_cast<std::int32_t>(game_values::count(*s)));
+        return kOk;
+    }
+    auto v = game_values::find(*s, *n);
+    if (!v) return kENotFound;
+    put(c, "gtasamf_rt.game_value", out_value, *v);
+    return kOk;
+}
+
+// Writes a name into the mod's buffer (as much as fits) and its full length into out_len.
+bool rt_put_name(ModContext* c, const char* fn, std::string_view text, std::uint8_t* buf, std::uint32_t cap,
+                 std::uint32_t out_len)
+{
+    std::memcpy(buf, text.data(), std::min<std::size_t>(text.size(), cap));
+    return put(c, fn, out_len, static_cast<std::int32_t>(text.size()));
+}
+
+// The index-th entry of set, in the game's order: its name and value. OK or E_NOT_FOUND.
+std::int32_t rt_game_entry(wasm_exec_env_t env, std::uint32_t set, std::uint32_t set_len, std::int32_t index,
+                           std::uint32_t name, std::uint32_t cap, std::uint32_t out_len, std::uint32_t out_value)
+{
+    ModContext* c = ctx_of(env);
+    if (!c) return kEArg;
+    const char* fn = "gtasamf_rt.game_entry";
+    auto s = rt_name(c, fn, set, set_len);
+    if (!s) return kEArg;
+    std::uint8_t* buf = mem(c, fn, name, cap);
+    if (!buf || !mem(c, fn, out_len, 4) || !mem(c, fn, out_value, 4)) return kEArg;
+    if (index < 0) return kENotFound;
+    auto e = game_values::entry_at(*s, static_cast<std::uint32_t>(index));
+    if (!e) return kENotFound;
+    rt_put_name(c, fn, e->name, buf, cap, out_len);
+    put(c, fn, out_value, e->value);
+    return kOk;
+}
+
+// The first name set gives value (aliases come after it). OK or E_NOT_FOUND.
+std::int32_t rt_game_name(wasm_exec_env_t env, std::uint32_t set, std::uint32_t set_len, std::int32_t value,
+                          std::uint32_t name, std::uint32_t cap, std::uint32_t out_len)
+{
+    ModContext* c = ctx_of(env);
+    if (!c) return kEArg;
+    const char* fn = "gtasamf_rt.game_name";
+    auto s = rt_name(c, fn, set, set_len);
+    if (!s) return kEArg;
+    std::uint8_t* buf = mem(c, fn, name, cap);
+    if (!buf || !mem(c, fn, out_len, 4)) return kEArg;
+    auto n = game_values::name_of(*s, value);
+    if (!n) return kENotFound;
+    rt_put_name(c, fn, *n, buf, cap, out_len);
+    return kOk;
+}
+
 NativeFunction g_rt_natives[] = {
     {"file_count", raw_native<&rt_file_count>(), "()i", nullptr},
     {"file_info", raw_native<&rt_file_info>(), "(iiiii)i", nullptr},
     {"file_read", raw_native<&rt_file_read>(), "(iii)i", nullptr},
     {"entry", raw_native<&rt_entry>(), "(ii)i", nullptr},
     {"fail", raw_native<&rt_fail>(), "(ii)", nullptr},
+    {"game_value", raw_native<&rt_game_value>(), "(iiiii)i", nullptr},
+    {"game_entry", raw_native<&rt_game_entry>(), "(iiiiiii)i", nullptr},
+    {"game_name", raw_native<&rt_game_name>(), "(iiiiii)i", nullptr},
 };
 
 } // namespace

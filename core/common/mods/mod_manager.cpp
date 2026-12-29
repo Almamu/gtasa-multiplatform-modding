@@ -7,6 +7,7 @@
 #include <sstream>
 #include <system_error>
 
+#include "common/mods/host_api_table.inc" // GTASAMF_HOST_API_MAJOR/MINOR (generated)
 #include "runtimes_data.inc" // kLuaRuntime, kJsRuntime (generated)
 
 namespace gtasamf::mods {
@@ -39,7 +40,8 @@ const char* export_name(Event e)
 
 namespace {
 
-constexpr ApiVersion kCoreApi{1, 0};
+// the interface version this core offers, from api/host-interface.json
+constexpr ApiVersion kCoreApi{GTASAMF_HOST_API_MAJOR, GTASAMF_HOST_API_MINOR};
 constexpr const char* kRuntimeName = "wamr-2.4.6";
 
 std::string quote_field(std::string_view s)
