@@ -37,6 +37,20 @@ Verification: [verification/pc-bootstrap.md](verification/pc-bootstrap.md),
 [verification/pc-ui.md](verification/pc-ui.md),
 [verification/pc-mods.md](verification/pc-mods.md).
 
+## The game's values (spec 007)
+
+The game's own numbers by set (`gtasamf.game.weapon_types.ak47`; [reference](api/game-values.md)), host
+interface 1.1. They don't touch the game, so there's no per-build capability: a value is exported only
+if the PC and Android decompilations agree on it, which makes it the same on retail PC 1.0 and on
+sa_modern. PS2's differences are reported for when PS2 is supported
+([verification/game-values.md](verification/game-values.md)).
+
+| Target | game values |
+|---|---|
+| host tests (Linux x86-64) | supported (verified 2026-12-29: G1–G5, every language) |
+| sa_modern, Linux x86-64 | supported (verified 2026-12-29: G6, G7 in game) |
+| retail PC 1.0, sa_modern Windows and macOS | pending (G7 in game) |
+
 ## sa_modern (embedded)
 
 | Target | bootstrap | UI | mods | How it was verified |

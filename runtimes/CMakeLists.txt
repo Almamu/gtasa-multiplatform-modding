@@ -46,13 +46,13 @@ add_custom_command(OUTPUT "${_lua_out}"
   COMMAND "${GTASAMF_WASI_CC}" ${GTASAMF_WASI_FLAGS} -D_WASI_EMULATED_SIGNAL -Wno-invalid-noreturn
           "-I${_lua_dir}/shim" -include "${_lua_dir}/gtasamf_lua_throw.h"
           "-I${_lua}" "-I${_root}/include" "-I${_lua_dir}"
-          ${_lua_sources} "${_lua_dir}/gtasamf_lua.c" "${_lua_dir}/gtasamf_lua_main.c"
+          ${_lua_sources} "${_lua_dir}/gtasamf_lua.c" "${_lua_dir}/gtasamf_lua_main.c" "${_lua_dir}/gtasamf_lua_game.c"
           "${_lua_dir}/gtasamf_lua_throw.c"
           -o "${_lua_linked}" -lwasi-emulated-signal -Wl,--strip-debug
           "-Wl,-z,stack-size=262144" -Wl,--initial-memory=1048576 -Wl,--max-memory=33554432
   COMMAND "${GTASAMF_WASM_OPT}" "${_lua_linked}" --asyncify
           --pass-arg=asyncify-removelist@gtasamf_lua_try -O2 -o "${_lua_out}"
-  DEPENDS ${_lua_sources} "${_lua_dir}/gtasamf_lua.c" "${_lua_dir}/gtasamf_lua_main.c"
+  DEPENDS ${_lua_sources} "${_lua_dir}/gtasamf_lua.c" "${_lua_dir}/gtasamf_lua_main.c" "${_lua_dir}/gtasamf_lua_game.c"
           "${_lua_dir}/gtasamf_lua_throw.c" "${_lua_dir}/gtasamf_lua_throw.h" "${_lua_dir}/shim/setjmp.h"
           "${_lua_dir}/gtasamf_lua_util.h" "${_root}/include/gtasamf/mod/gtasamf.h"
   VERBATIM)

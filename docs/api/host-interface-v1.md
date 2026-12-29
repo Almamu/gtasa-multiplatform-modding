@@ -1,5 +1,5 @@
 <!-- GENERATED from api/host-interface.json by cmake/GenerateHostInterface.cmake. Do not edit. -->
-# gtasamf host interface v1.0
+# gtasamf host interface v1.1
 
 What mods can call (imports from module `gtasamf`) and the events they can handle. Every
 function returns `GTASAMF_OK` (0), a warning (> 0) or an error (< 0) and runs on the game's main
@@ -136,6 +136,9 @@ A mod defines (exports) the events it handles. The limit is the instructions one
 | `gtasamf_on_unloading()` | 5000000 | Before the mod is unloaded. |
 
 ## Constants
+
+gtasamf's own constants. The game's values (weapon types, stats, model IDs...) are in
+[game-values.md](game-values.md), by set: `gtasamf.game.weapon_types.ak47`.
 
 | Name | Value | Meaning |
 |---|---|---|

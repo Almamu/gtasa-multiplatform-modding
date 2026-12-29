@@ -96,7 +96,7 @@ TEST_CASE("devmode: src/ overrides a packed mod's scripts only when on")
             CHECK(log == std::vector<std::string>{"from src"});
         } else {
             CHECK(f.has("MOD_LOADED", "source=module"));
-            CHECK(log[0] == "conformance-lua on_loaded api_minor=0"); // the packed script
+            CHECK(log[0] == "conformance-lua on_loaded api_minor=1"); // the packed script
         }
     }
 }

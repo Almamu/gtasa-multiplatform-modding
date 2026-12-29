@@ -2,7 +2,7 @@
 set(_d "${CMAKE_CURRENT_SOURCE_DIR}")
 gtasamf_add_compiled_mod(fault-wrong-major INI "${_d}/wrong-major/mod.ini" SOURCES "${_d}/wrong-major/main.c"
   NO_RUNTIME) # only its own version section, 2.0
-foreach(m bad-import trap loop memory-hog bad-pointer bad-handle)
+foreach(m bad-import rt-import trap loop memory-hog bad-pointer bad-handle)
   gtasamf_add_compiled_mod(fault-${m} INI "${_d}/${m}/mod.ini" SOURCES "${_d}/${m}/main.c")
 endforeach()
 # a module that isn't one: copied as it is

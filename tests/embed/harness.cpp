@@ -482,7 +482,7 @@ int run_mods()
 
     auto ev = session();
     expect_ready_session(ev);
-    expect_order(ev, {"MODS: state=available runtime=wamr-2.4.6 api=1.0 languages=c,cpp,rust,lua-5.5.1,"
+    expect_order(ev, {"MODS: state=available runtime=wamr-2.4.6 api=1.1 languages=c,cpp,rust,lua-5.5.1,"
                       "quickjs-ng-0.19.0 dev_mode=off folder=",
                       "MOD_CAPABILITY: player=unavailable", "MOD_FOUND: id=conformance-c ", "MOD_LOADED: id=conformance-c ",
                       "STARTUP_OUTCOME: ready", "MOD_LOG: id=test-lifecycle on_game_start mid_game=0 running=1",

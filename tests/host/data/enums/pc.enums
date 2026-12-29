@@ -1,0 +1,16 @@
+# enums fixture-pc, pc-1.0, revision 1111111111111111111111111111111111111111
+eWeapon	WEAPON_FIST	0	W.h	original
+eWeapon	WEAPON_AK47	30	W.h	original
+eWeapon	WEAPON_LAST	30	W.h	original
+@COLOUR_RED	COLOUR_RED	0	C.h	original
+@COLOUR_RED	COLOUR_BLUE	1	C.h	original
+#NUM_THINGS	NUM_THINGS	10	T.h	invented
+@FAT	FAT	21	S.h	original
+@FAT	MUSCLE	23	S.h	invented
+eRadio	RS_POP	0	R.h	original
+eRadio	RS_OFF	13	R.h	original
+@NODE_NULL	NODE_NULL	0	N.h	original
+@NODE_NULL	NODE_DOOR	4	N.h	original
+eModelId	MODEL_INFERNUS	411	M.h	original
+eModelId	MODEL_711_C	14668	M.h	original
+eModelId	MODEL_DEFAULT	5	M.h	original

@@ -65,7 +65,7 @@ Details: [specs/001-pc-bootstrap/quickstart.md](specs/001-pc-bootstrap/quickstar
 | `third_party/wamr/` | WAMR 2.4.6 (Apache-2.0 with LLVM exception), the mods' WebAssembly engine: the fast interpreter, a vendored subset with two local patches ([its README](third_party/wamr/README.md); [spec 006](specs/006-wasm-mod-runtime/spec.md)) |
 | `third_party/stb/` | stb_image (public domain / MIT), mods' PNG textures |
 | `runtimes/` | the Lua and JavaScript runtimes, built to WebAssembly and committed with their provenance ([its README](runtimes/README.md)) |
-| `api/` | `host-interface.json`, the one definition of the mods' interface; the header, the bindings and the [reference](docs/api/host-interface-v1.md) are generated from it |
+| `api/` | `host-interface.json`, the one definition of the mods' interface, and `game-values.tsv`, the game's values by set (imported from the decompilations, [spec 007](specs/007-game-constants/spec.md)); the headers, the bindings and the references ([interface](docs/api/host-interface-v1.md), [game values](docs/api/game-values.md)) are generated from them ([its README](api/README.md)) |
 | `sdk/` | what mod authors build with: the CMake helper, the C runtime, the Rust crate, `gtasamf-pack` (script mods) |
 | `mods/` | the conformance mods (one per language) and the ports of issue #11: ExGangWars (C++), Collectibles on Radar (Lua), Achievements (JavaScript) |
 | `tests/host/`, `tests/embed/` | unit tests and the embed harness (`tests/host/mods/`: the built mods the tests load) |

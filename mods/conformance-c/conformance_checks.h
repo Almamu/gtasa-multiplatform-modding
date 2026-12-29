@@ -8,6 +8,8 @@
 #define GTASAMF_CONFORMANCE_CHECKS_H
 
 #include <gtasamf/mod/gtasamf.h>
+#include <gtasamf/mod/game.h>
+#include <gtasamf/mod/game_models.h>
 
 #include "gtasamf_rt.h"
 #include "known_state.h"
@@ -49,6 +51,66 @@ static void summary(const char* event)
 
 static int near_f(float a, float b) { return a - b < 0.001f && b - a < 0.001f; }
 
+/* --- 007: the game's values (gtasamf/mod/game.h, game_models.h), compile-time constants --- */
+static int c_streq(const char* a, const char* b)
+{
+    if (!a || !b) return a == b;
+    while (*a && *a == *b) ++a, ++b;
+    return *a == *b;
+}
+static void conformance_game_values(void)
+{
+    const char* n;
+    /* one sample in each of a dozen sets, against the game's numbers */
+    EXPECT(GTASAMF_GAME_WEAPON_TYPES_AK47, 30, "game.weapon_types.ak47");
+    EXPECT(GTASAMF_GAME_WEAPON_TYPES_FLARE, 58, "game.weapon_types.flare");
+    EXPECT(GTASAMF_GAME_PED_TYPES_GANG2, 8, "game.ped_types.gang2");
+    EXPECT(GTASAMF_GAME_STATS_RESPECT_TOTAL, 64, "game.stats.respect_total");
+    EXPECT(GTASAMF_GAME_RADAR_SPRITES_SPRAY, 63, "game.radar_sprites.spray");
+    EXPECT(GTASAMF_GAME_VEHICLE_TYPES_BIKE, 9, "game.vehicle_types.bike");
+    EXPECT(GTASAMF_GAME_WEATHER_TYPES_SUNNY_LA, 1, "game.weather_types.sunny_la");
+    EXPECT(GTASAMF_GAME_PICKUP_TYPES_ON_STREET, 2, "game.pickup_types.on_street");
+    EXPECT(GTASAMF_GAME_ANIMATIONS_BIKE_WALKBACK, 200, "game.animations.bike_walkback");
+    EXPECT(GTASAMF_GAME_HANDLING_IDS_MANANA, 10, "game.handling_ids.manana");
+    EXPECT(GTASAMF_GAME_SURFACE_TYPES_GRASS_MEDIUM_LUSH, 10, "game.surface_types.grass_medium_lush");
+    EXPECT(GTASAMF_GAME_CAR_NODES_WHEEL_LF, 5, "game.car_nodes.wheel_lf");
+    EXPECT(GTASAMF_GAME_CRIME_TYPES_SHOOT_COP, 5, "game.crime_types.shoot_cop");
+    /* spellings: a leading digit, a reserved word */
+    EXPECT(GTASAMF_GAME_HANDLING_FLAGS__1GEAR_BOOST, 1, "game.handling_flags._1gear_boost");
+    EXPECT(GTASAMF_GAME_SURFACE_TYPES_DEFAULT_, 0, "game.surface_types.default_");
+    EXPECT(GTASAMF_GAME_CAR_NODES_NULL_, 0, "game.car_nodes.null_");
+    /* the models, in a header of their own */
+    EXPECT(GTASAMF_GAME_MODELS_INFERNUS, 411, "game.models.infernus");
+    EXPECT(GTASAMF_GAME_MODELS__711_C, 14668, "game.models._711_c");
+    EXPECT(GTASAMF_GAME_MODELS__8ROAD2, 13626, "game.models._8road2");
+    /* listing and naming */
+    EXPECT(GTASAMF_GAME_SET_WEAPON_TYPES_COUNT, 59, "game.list.weapon_types.count");
+    check(c_streq(gtasamf_game_set_weapon_types[0].name, "unarmed"), "game.list.weapon_types.first", 0);
+    check(c_streq(gtasamf_game_set_weapon_types[58].name, "flare"), "game.list.weapon_types.last", 0);
+    EXPECT(gtasamf_game_set_weapon_types[30].value, 30, "game.list.weapon_types.value");
+    n = gtasamf_game_name(gtasamf_game_set_weapon_types, GTASAMF_GAME_SET_WEAPON_TYPES_COUNT, 30);
+    check(c_streq(n, "ak47"), "game.name.weapon_types", 0);
+    n = gtasamf_game_name(gtasamf_game_set_weapon_types, GTASAMF_GAME_SET_WEAPON_TYPES_COUNT, 12345);
+    check(n == 0, "game.name.unknown", 0);
+    /* an alias's value names the first entry: first_int_stat is people_killed_by_others's 120 */
+    EXPECT(GTASAMF_GAME_STATS_FIRST_INT_STAT, 120, "game.stats.first_int_stat");
+    n = gtasamf_game_name(gtasamf_game_set_stats, GTASAMF_GAME_SET_STATS_COUNT, 120);
+    check(c_streq(n, "people_killed_by_others"), "game.name.alias", 0);
+    EXPECT(GTASAMF_GAME_SET_MODELS_COUNT, 14832, "game.list.models.count");
+#ifdef __cplusplus
+    /* C++: the same values through the namespaces */
+    EXPECT(gtasamf::game::weapon_types::ak47, 30, "game.cpp.weapon_types.ak47");
+    EXPECT(gtasamf::game::stats::respect_total, 64, "game.cpp.stats.respect_total");
+    EXPECT(gtasamf::game::models::infernus, 411, "game.cpp.models.infernus");
+    EXPECT(gtasamf::game::models::_711_c, 14668, "game.cpp.models._711_c");
+    EXPECT(gtasamf::game::surface_types::default_, 0, "game.cpp.surface_types.default_");
+    EXPECT((int32_t)(sizeof gtasamf::game::sets::weapon_types / sizeof(gtasamf::game::entry)), 59,
+           "game.cpp.sets.weapon_types");
+    check(c_streq(gtasamf::game::name(gtasamf::game::sets::weapon_types, 30), "ak47"), "game.cpp.name", 0);
+    check(gtasamf::game::name(gtasamf::game::sets::weapon_types, 12345) == nullptr, "game.cpp.name.unknown", 0);
+#endif
+}
+
 /* --- loading --- */
 static void conformance_on_loaded(int32_t api_minor)
 {
@@ -63,12 +125,13 @@ static void conformance_on_loaded(int32_t api_minor)
     char data[64];
 
     gtasamf_logf(GTASAMF_LOG_INFO, "conformance-%s on_loaded api_minor=%d", CONFORMANCE_LANG, api_minor);
-    check(api_minor == 0, "on_loaded.api_minor", api_minor);
+    check(api_minor == GTASAMF_API_VERSION_MINOR, "on_loaded.api_minor", api_minor);
     gtasamf_setting_get_i32(S("conformance.strict"), 0, &i);
     c_strict = i;
 
     /* core */
     EXPECT(gtasamf_api_version(), (GTASAMF_API_VERSION_MAJOR << 16) | GTASAMF_API_VERSION_MINOR, "api_version");
+    conformance_game_values();
     if (c_strict)
         for (i = GTASAMF_CAP_PLAYER; i <= GTASAMF_CAP_NOTIFY; ++i) EXPECT(gtasamf_capability(i), 1, "capability");
     else

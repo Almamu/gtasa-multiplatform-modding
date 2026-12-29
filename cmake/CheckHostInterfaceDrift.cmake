@@ -9,7 +9,9 @@ if(NOT rc EQUAL 0)
 endif()
 set(_drift "")
 foreach(f include/gtasamf/mod/gtasamf.h core/common/mods/host_api_table.inc docs/api/host-interface-v1.md
-          sdk/rust/gtasamf/src/lib.rs runtimes/lua/gtasamf_lua.c runtimes/js/gtasamf_js.c)
+          sdk/rust/gtasamf/src/lib.rs runtimes/lua/gtasamf_lua.c runtimes/js/gtasamf_js.c
+          include/gtasamf/mod/game.h include/gtasamf/mod/game_models.h sdk/rust/gtasamf/src/game.rs
+          sdk/rust/gtasamf/src/game_models.rs core/common/mods/game_values.inc docs/api/game-values.md)
   execute_process(COMMAND "${CMAKE_COMMAND}" -E compare_files "${TMP}/${f}" "${ROOT}/${f}" RESULT_VARIABLE same)
   if(NOT same EQUAL 0)
     list(APPEND _drift "${f}")

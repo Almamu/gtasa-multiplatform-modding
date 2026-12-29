@@ -1,0 +1,10 @@
+# The game values' memory test mods (spec 007, task T025): each goes to <output>/test-gv-<name>/.
+set(_d "${CMAKE_CURRENT_SOURCE_DIR}")
+if(GTASAMF_MODS_SCRIPTS)
+  foreach(m lua-none lua-one)
+    gtasamf_add_script_mod(test-gv-${m} INI "${_d}/${m}/mod.ini" LANGUAGE lua ENTRY main.lua DIR "${_d}/${m}/src")
+  endforeach()
+  foreach(m js-none js-one)
+    gtasamf_add_script_mod(test-gv-${m} INI "${_d}/${m}/mod.ini" LANGUAGE javascript ENTRY main.js DIR "${_d}/${m}/src")
+  endforeach()
+endif()

@@ -1,6 +1,6 @@
 {
   "comment": "gtasamf host interface: the single definition (constitution II, V; spec 006 research R4). Generated from it: include/gtasamf/mod/gtasamf.h, core/common/mods/host_api_table.inc, docs/api/host-interface-v1.md (and the Rust, Lua and JavaScript bindings). Never edit those by hand.",
-  "version": { "major": 1, "minor": 0 },
+  "version": {"major": 1, "minor": 1},
   "module": "gtasamf",
   "phases": {
     "L": "loading: inside gtasamf_on_loaded",

@@ -622,7 +622,7 @@ int luaopen_gtasamf(lua_State* L)
     lua_setfield(L, -2, "ITEM_ICON_TEXT");
     lua_pushinteger(L, 2);
     lua_setfield(L, -2, "ITEM_SEPARATOR");
-    lua_pushstring(L, "1.0");
+    lua_pushstring(L, "1.1");
     lua_setfield(L, -2, "API_VERSION");
     gl_register_cells(L);
     return 1;

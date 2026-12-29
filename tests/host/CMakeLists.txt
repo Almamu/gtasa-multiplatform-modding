@@ -33,6 +33,8 @@ add_executable(gtasamf_host_tests
   test_mods_toggle.cpp
   test_mods_faults.cpp
   test_mods_hostapi.cpp
+  test_game_values.cpp
+  test_game_values_memory.cpp
   test_ui_input.cpp
   test_ui_renderer.cpp
   test_log_line.cpp
@@ -85,6 +87,11 @@ add_test(NAME variant_sources
                  "-DVARIANTS=${GTASAMF_VARIANT_SOURCES_FILE}"
                  -P "${gtasamf_SOURCE_DIR}/cmake/CheckVariantSources.cmake")
 
+# 007 (T008): cmake/ImportGameValues.cmake on fixture dumps: spellings, the report, every failure.
+add_test(NAME game_values_import
+         COMMAND "${CMAKE_COMMAND}" "-DROOT=${gtasamf_SOURCE_DIR}"
+                 "-DTMP=${CMAKE_CURRENT_BINARY_DIR}/game_values_import"
+                 -P "${gtasamf_SOURCE_DIR}/tests/host/test_game_values_import.cmake")
 # 006 (T006): the generated host-interface bindings match api/host-interface.json.
 add_test(NAME host_interface_drift
          COMMAND "${CMAKE_COMMAND}" "-DROOT=${gtasamf_SOURCE_DIR}"

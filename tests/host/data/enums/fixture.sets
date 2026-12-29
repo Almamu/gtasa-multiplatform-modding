@@ -1,0 +1,14 @@
+# The import test's sets (tests/host/test_game_values_import.cmake).
+set weapons : weapons
+  from eWeapon strip WEAPON_
+set colours : colours, one Android changes and a define Android lacks
+  from @COLOUR_RED strip COLOUR_
+  from #NUM_THINGS
+set stats : names with no prefix
+  from @FAT
+set radio : one PS2 changes
+  from eRadio strip RS_
+set nodes : an enum Android splits differently, and a reserved word
+  from @NODE_NULL strip NODE_
+set models own-module : a leading digit and a reserved word
+  from eModelId strip MODEL_
