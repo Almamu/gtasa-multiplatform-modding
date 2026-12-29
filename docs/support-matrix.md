@@ -48,7 +48,8 @@ sa_modern. PS2's differences are reported for when PS2 is supported
 | Target | game values |
 |---|---|
 | host tests (Linux x86-64) | supported (verified 2026-12-29: G1–G5, every language) |
-| retail PC 1.0, sa_modern | pending (G6, G7 in game) |
+| sa_modern, Linux x86-64 | supported (verified 2026-12-29: G6, G7 in game) |
+| retail PC 1.0, sa_modern Windows and macOS | pending (G7 in game) |
 
 ## sa_modern (embedded)
 
