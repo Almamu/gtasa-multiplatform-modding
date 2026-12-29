@@ -46,17 +46,19 @@ own phase later), US2 priority (P1), US3 live changes (P2), US4 mods' resources 
 
 - [X] T001 Rebase `008-resource-packs` on `main` once gtasamf#17 (symbol keys) is merged, so
   `GTASAMF_SYMBOL` and keyed lookups are available; resolve the conflict-free docs.
-- [ ] T002 [P] Vendor stb_vorbis (public domain, a pinned upstream commit) as
+- [X] T002 [P] Vendor stb_vorbis (public domain, a pinned upstream commit) as
   `third_party/stb/stb_vorbis.c`; record its source, commit and licence in `third_party/stb/README.md`;
   compile it only into the core's resources code (no `STB_VORBIS_NO_STDIO` issues on MSVC x86).
-- [ ] T003 [P] Create `core/common/resources/` with an empty `CMakeLists` entry in `core/CMakeLists.txt`
+- [X] T003 [P] Create `core/common/resources/` with an empty `CMakeLists` entry in `core/CMakeLists.txt`
   (a `GTASAMF_CORE_RESOURCES` source list, as 006's `GTASAMF_CORE_MODS`), and
   `tests/host/data/resources/` for fixtures.
-- [ ] T004 [P] Build fixtures in `tests/host/data/resources/`: two small packs with `pack.ini`, a
+- [X] T004 [P] Build fixtures in `tests/host/data/resources/`: two small packs with `pack.ini`, a
   third without; a mod folder with `resources/`; a tiny IMG (v2, three entries: one `.txd`, one
   `.dff`, one `.col`) written by a test helper, not committed binaries if avoidable; WAV samples
   (mono 16-bit 22050 Hz with a `smpl` loop, stereo 8-bit 44100 Hz) and one short Ogg Vorbis file;
   a minimal `BANKLKUP.DAT`/`PAKFILES.DAT`/`TRAKLKUP.DAT`/`STRMPAKS.DAT` set describing two paks.
+  - *Done:* fixtures are written on the fly by `tests/host/resources_fixture.h` (packs, mods' resources/, VER2
+    archives, a fake streaming table); the audio ones come with T029.
 
 ---
 
@@ -64,31 +66,31 @@ own phase later), US2 priority (P1), US3 live changes (P2), US4 mods' resources 
 
 **Purpose**: discovery, the list, the index and its snapshots, the IMG reader. Blocks every story.
 
-- [ ] T005 [P] Write `tests/host/test_resources_packs.cpp`: discovery of `resourcepacks/*` and mods'
+- [X] T005 [P] Write `tests/host/test_resources_packs.cpp`: discovery of `resourcepacks/*` and mods'
   `resources/`; `pack.ini` (name ≤ 64, author ≤ 256, description ≤ 1024 bytes, as 006's `mod.ini`;
   missing file → folder name); a file under no game archive or folder → `PACK_PROBLEM`; a data
   file → `data-file-not-supported`; an entry name over 23 characters or 20 before the dot →
   `name-too-long`; two files differing only in case → `duplicate`, the first in byte-wise path order
   used.
-- [ ] T006 Implement `core/common/resources/packs.cpp/.h` (data-model.md "Entry", "Asset file") until
+- [X] T006 Implement `core/common/resources/packs.cpp/.h` (data-model.md "Entry", "Asset file") until
   T005 passes: the game's archive list comes from the backend (the archives the game registers),
   loose asset paths from the game folder's listing; keys per data-model.md.
-- [ ] T007 [P] Write `tests/host/test_resources_list.cpp`: `gtasamf/resourcepacks.ini` read and written
+- [X] T007 [P] Write `tests/host/test_resources_list.cpp`: `gtasamf/resourcepacks.ini` read and written
   (data-model.md "Priority list"); a new entry is "enabled and appended at the bottom, several at
   once in folder-name order" (FR-007); a vanished entry dropped at the next start; a change saved
   at once.
-- [ ] T008 Implement `core/common/resources/priority_list.cpp/.h` until T007 passes.
-- [ ] T009 [P] Write `tests/host/test_resources_index.cpp`: the highest enabled entry wins per key;
+- [X] T008 Implement `core/common/resources/priority_list.cpp/.h` until T007 passes.
+- [X] T009 [P] Write `tests/host/test_resources_index.cpp`: the highest enabled entry wins per key;
   disabled entries ignored; conflicts listed (winner, others); per entry "N files, M overridden";
   the same entry name in two archives kept apart; 10,000 files index in under 1 s; the snapshot
   swap under 4 reader threads hammering lookups (no torn reads; TSan-clean in the `host-asan`-style
   preset).
-- [ ] T010 Implement `core/common/resources/index.cpp/.h` (data-model.md "Index") until T009 passes:
+- [X] T010 Implement `core/common/resources/index.cpp/.h` (data-model.md "Index") until T009 passes:
   a hash map by key, immutable, published with an atomic shared pointer swap.
-- [ ] T011 [P] Write `tests/host/test_resources_img.cpp` against T004's tiny IMG: entries, sector
+- [X] T011 [P] Write `tests/host/test_resources_img.cpp` against T004's tiny IMG: entries, sector
   positions and sizes, names; a damaged directory rejected.
-- [ ] T012 Implement `core/common/resources/img_directory.cpp/.h` (read-only, VER2) until T011 passes.
-- [ ] T013 Define `core/common/resources/resource_backend.h`: what a build provides (research R10;
+- [X] T012 Implement `core/common/resources/img_directory.cpp/.h` (read-only, VER2) until T011 passes.
+- [X] T013 Define `core/common/resources/resource_backend.h`: what a build provides (research R10;
   contracts/embed-resources.md): the registered archives (path, CdStream handle), the streaming
   table (entry count; get/set image, position, size, status, on-CD links), the streaming buffer
   size, completing a CdStream channel, a sound buffer from PCM, a data stream and a WAV decoder for
@@ -112,27 +114,31 @@ and a changed HUD texture (`models/hud.txd`) show; the game's files' hashes unch
 
 ### Tests for User Story 1
 
-- [ ] T015 [P] [US1] Write `tests/host/test_resources_streaming.cpp` against the fake backend: the
+- [X] T015 [P] [US1] Write `tests/host/test_resources_streaming.cpp` against the fake backend: the
   per-entry rewrite (an overridden entry keeps archive and position, gets the pack file's size in
   sectors, and is unchained: its and its neighbours' on-CD links); an added entry gets a position
   past its archive's end, unique per file; a read at a recorded (archive, position) is served from
   the pack file zero-padded to whole 2048-byte sectors; any other read passes through; the
   streaming buffer size grows for a bigger file.
-- [ ] T016 [P] [US1] Write `tests/host/test_resources_loose.cpp`: `resources_open_path` substitutes a
+- [X] T016 [P] [US1] Write `tests/host/test_resources_loose.cpp`: `resources_open_path` substitutes a
   pack file for a loose path with a visual extension (`.txd .dff .col .ifp`) in read mode only; `.img`
   and data files pass through; paths relative to the game's current directory (`CFileMgr::SetDir`)
   resolved.
 
 ### Implementation for User Story 1
 
-- [ ] T017 [US1] Implement `core/common/resources/streaming_overrides.cpp/.h` (data-model.md
+- [X] T017 [US1] Implement `core/common/resources/streaming_overrides.cpp/.h` (data-model.md
   "Streaming override") until T015 passes: `resources_cd_directory` (the decomp's
   `CStreaming::LoadCdDirectory(const char*, int)` body from W `Core/FileLoader_overlay.cpp`:2284, plus
   the overrides), `resources_cd_directory_end` (added entries), `resources_cd_read`/`status`/`sync`
   over the reader thread, `resources_request_file` (player.img sizes).
-- [ ] T018 [US1] Implement `core/common/resources/reader_thread.cpp/.h`: one thread, a request queue,
+  - *Done differently:* an **after** hook on the inner `LoadCdDirectory` instead of reimplementing its body: once
+    the game has registered an archive's entries, the core reads the same directory, finds each overridden
+    entry's slot by (archive, position), resizes and unchains it (both links). Same effect, no game logic in the
+    core; contracts/embed-resources.md updated with T020.
+- [X] T018 [US1] Implement `core/common/resources/reader_thread.cpp/.h`: one thread, a request queue,
   per-channel state the CdStream status/sync answers read; stopped and joined with the core.
-- [ ] T019 [US1] Implement `resources_open_path` in `core/common/resources/loose_files.cpp/.h` until
+- [X] T019 [US1] Implement `resources_open_path` in `core/common/resources/loose_files.cpp/.h` until
   T016 passes.
 - [ ] T020 [US1] Retail: `core/platform/windows/pc_resources.cpp/.h`: the `archives` hooks
   (`CStreaming::LoadCdDirectory(char const*,int)` instead, `CStreaming::LoadCdDirectory()` after,
@@ -181,7 +187,7 @@ a restart, and the window says so.
 
 **Independent Test**: quickstart R3.
 
-- [ ] T026 [P] [US3] Add to `tests/host/test_resources_streaming.cpp`: a live remap switches only
+- [X] T026 [P] [US3] Add to `tests/host/test_resources_streaming.cpp`: a live remap switches only
   entries whose status is not-loaded or loaded (never requested or loading, FR-009), restores the
   game's original size from the IMG directory read, fixes on-CD links; a file added live that's
   bigger than the streaming buffer is deferred to the next start and reported.

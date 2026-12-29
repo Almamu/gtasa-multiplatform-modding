@@ -67,6 +67,12 @@ set(GTASAMF_CORE_MODS
   common/mods/host_api.cpp
   common/mods/gang_wars.cpp
   common/mods/game_values.cpp
+  common/resources/packs.cpp
+  common/resources/priority_list.cpp
+  common/resources/index.cpp
+  common/resources/img_directory.cpp
+  common/resources/streaming_overrides.cpp
+  common/resources/loose_files.cpp
   "${_gen}/mods/runtimes_data.inc")
 set(GTASAMF_CORE_MODS_PC
   platform/windows/pc_game_backend.cpp
