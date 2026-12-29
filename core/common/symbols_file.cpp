@@ -170,7 +170,8 @@ std::variant<SymbolsFile, ParseError> parse_symbols_file(std::string_view bytes)
         ++n;
         if (is_blank(line) || line.front() == '#') continue;
 
-        // address SP name [HTAB anything]
+        // address SP name { HTAB field }; a field `key:<key>` is the symbol's key, the others (the readable
+        // form) are ignored
         std::size_t sp = line.find(' ');
         if (sp == std::string_view::npos) return bad_line(n, "symbol line isn't \"<address> <name>\"");
         ParsedSymbol s;
@@ -183,6 +184,17 @@ std::variant<SymbolsFile, ParseError> parse_symbols_file(std::string_view bytes)
         if (name.size() > kSymbolNameMaxBytes) return bad_line(n, "name longer than 1024 bytes");
         for (char c : name)
             if (!is_name_byte(c)) return bad_line(n, "name has a space or control byte");
+        while (tab != std::string_view::npos) {
+            std::size_t next = rest.find('\t', tab + 1);
+            std::string_view field = rest.substr(tab + 1, next == std::string_view::npos ? std::string_view::npos : next - tab - 1);
+            if (field.substr(0, 4) == "key:") {
+                std::string_view key = field.substr(4);
+                while (!key.empty() && (key.back() == '\r' || key.back() == ' ')) key.remove_suffix(1);
+                if (key.empty() || key.size() > kSymbolNameMaxBytes) return bad_line(n, "key empty or longer than 1024 bytes");
+                s.key = key;
+            }
+            tab = next;
+        }
         s.name = name;
         s.line = n;
         file.symbols.push_back(s);

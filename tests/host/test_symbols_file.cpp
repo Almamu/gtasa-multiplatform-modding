@@ -189,3 +189,22 @@ TEST_CASE("non-ASCII bytes in names are kept as they are")
     auto r = parse_symbols_file(text);
     CHECK(ok(r).symbols[0].name == "caf\xC3\xA9");
 }
+
+TEST_CASE("keys: a symbol line's key: field, after the readable column or alone")
+{
+    const std::string text = with_build(
+        "0053bc80 ?Initialise@CGame@@SA_NPBD@Z\tpublic: static bool __cdecl CGame::Initialise(char const *)"
+        "\tkey:CGame::Initialise(char const*)\n"
+        "008e48d8 ?ms_files@CStreaming@@0PAUCStreamingFile@@A\tkey:CStreaming::ms_files\r\n"
+        "00401000 MD5Init\tkey:MD5Init\n"
+        "00402000 NoKey\treadable only\n");
+    const auto parsed = parse_symbols_file(text);
+    const SymbolsFile& f = ok(parsed);
+    REQUIRE(f.symbols.size() == 4);
+    CHECK(f.symbols[0].name == "?Initialise@CGame@@SA_NPBD@Z");
+    CHECK(f.symbols[0].key == "CGame::Initialise(char const*)");
+    CHECK(f.symbols[1].key == "CStreaming::ms_files");
+    CHECK(f.symbols[2].key == "MD5Init");
+    CHECK(f.symbols[3].key.empty());
+    CHECK(std::holds_alternative<ParseError>(parse_symbols_file(with_build("00401000 Bad\tkey:\n"))));
+}

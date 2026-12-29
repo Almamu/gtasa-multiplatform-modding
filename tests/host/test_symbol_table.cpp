@@ -193,3 +193,24 @@ TEST_CASE("memory: 35,000 symbols stay within 4 MiB (research R6)")
     CHECK(t.symbol_count() == 35000);
     CHECK(t.memory_bytes() <= 4u * 1024u * 1024u);
 }
+
+TEST_CASE("keys: found by key or decorated name; GTASAMF_SYMBOL tries the key first")
+{
+    std::string text = file("fixed", "0x400000",
+                            "00401000 ?ms_files@CStreaming@@0PAUCStreamingFile@@A\tkey:CStreaming::ms_files\n"
+                            "00402000 ?Initialise@CGame@@SA_NPBD@Z\tpublic: static bool __cdecl x\tkey:CGame::Initialise(char const*)\n"
+                            "00403000 ?Old@@YAXXZ\n");
+    SymbolTable t = SymbolTable::build(parse(text), kImage, kSha);
+    REQUIRE(t.loaded());
+    CHECK(t.lookup("CStreaming::ms_files").address == 0x401000);
+    CHECK(t.lookup("?ms_files@CStreaming@@0PAUCStreamingFile@@A").address == 0x401000);
+    CHECK(t.lookup("CGame::Initialise(char const*)").address == 0x402000);
+    // the decomp made ms_files public: the decorated name in code is stale, the key still finds it
+    CHECK(t.lookup(GTASAMF_SYMBOL("CStreaming::ms_files", "?ms_files@CStreaming@@2PAUCStreamingFile@@A")).address ==
+          0x401000);
+    // a file without keys: the decorated name finds it
+    CHECK(t.lookup(GTASAMF_SYMBOL("Old()", "?Old@@YAXXZ")).address == 0x403000);
+    CHECK(t.lookup(GTASAMF_SYMBOL("Nope()", "?Nope@@YAXXZ")).status == LookupStatus::Missing);
+    CHECK(symbol_display(GTASAMF_SYMBOL("CStreaming::ms_files", "?x")) == "CStreaming::ms_files");
+    CHECK(symbol_display("plain") == "plain");
+}

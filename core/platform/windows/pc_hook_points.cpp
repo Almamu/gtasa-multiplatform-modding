@@ -75,24 +75,24 @@ void __cdecl hud_draw_detour()
 
 } // namespace
 
-const char* const kFrameCounterSymbol = "?m_FrameCounter@CTimer@@2IA";
+const char* const kFrameCounterSymbol = GTASAMF_SYMBOL("CTimer::m_FrameCounter", "?m_FrameCounter@CTimer@@2IA");
 
 std::vector<HookTargetSpec> pc_hook_specs()
 {
     return {
-        {HookPointId::GameInit, "?Initialise@CGame@@SA_NPBD@Z",
+        {HookPointId::GameInit, GTASAMF_SYMBOL("CGame::Initialise(char const*)", "?Initialise@CGame@@SA_NPBD@Z"),
          reinterpret_cast<void*>(&initialise_detour), reinterpret_cast<void**>(&g_initialise)},
-        {HookPointId::PerFrame, "?Process@CGame@@SAXXZ", reinterpret_cast<void*>(&process_detour),
+        {HookPointId::PerFrame, GTASAMF_SYMBOL("CGame::Process()", "?Process@CGame@@SAXXZ"), reinterpret_cast<void*>(&process_detour),
          reinterpret_cast<void**>(&g_process)},
-        {HookPointId::GameShutdown, "?Shutdown@CGame@@SA_NXZ",
+        {HookPointId::GameShutdown, GTASAMF_SYMBOL("CGame::Shutdown()", "?Shutdown@CGame@@SA_NXZ"),
          reinterpret_cast<void*>(&shutdown_detour), reinterpret_cast<void**>(&g_shutdown)},
-        {HookPointId::GameShutdown, "?ShutDownForRestart@CGame@@SAXXZ",
+        {HookPointId::GameShutdown, GTASAMF_SYMBOL("CGame::ShutDownForRestart()", "?ShutDownForRestart@CGame@@SAXXZ"),
          reinterpret_cast<void*>(&restart_detour), reinterpret_cast<void**>(&g_restart)},
-        {HookPointId::Menu, "?DrawFrontEnd@CMenuManager@@QAEXXZ", reinterpret_cast<void*>(&draw_menu_detour),
+        {HookPointId::Menu, GTASAMF_SYMBOL("CMenuManager::DrawFrontEnd()", "?DrawFrontEnd@CMenuManager@@QAEXXZ"), reinterpret_cast<void*>(&draw_menu_detour),
          reinterpret_cast<void**>(&g_draw_menu), HookKind::After},
-        {HookPointId::Input, "?UpdatePads@CPad@@SAXXZ", reinterpret_cast<void*>(&update_pads_detour),
+        {HookPointId::Input, GTASAMF_SYMBOL("CPad::UpdatePads()", "?UpdatePads@CPad@@SAXXZ"), reinterpret_cast<void*>(&update_pads_detour),
          reinterpret_cast<void**>(&g_update_pads), HookKind::After},
-        {HookPointId::HudDraw, "?Draw@CHud@@SAXXZ", reinterpret_cast<void*>(&hud_draw_detour),
+        {HookPointId::HudDraw, GTASAMF_SYMBOL("CHud::Draw()", "?Draw@CHud@@SAXXZ"), reinterpret_cast<void*>(&hud_draw_detour),
          reinterpret_cast<void**>(&g_hud_draw), HookKind::After},
     };
 }
