@@ -36,3 +36,6 @@
   the same list) were settled with the user on 2026-12-29 (spec Clarifications).
 - FR-015 restates constitution VIII for this feature; it constrains the plan, not the behavior.
 - Issue #14 is referenced, not closed (the user: it has more in it).
+- Clarified 2026-12-29: data files out for now (assets only), audio in at the level of single sounds
+  and tracks, new packs on at the bottom of the list. Re-run against the updated spec: every item
+  still passes.

@@ -15,16 +15,26 @@ spec covers part of what #14 asks; the issue stays open for the rest.
 
 ### Session 2026-12-29
 
-- Q: Which game files can a pack replace or add? → A: **Every file the game reads**: the entries
-  inside the game's archives (models, textures, collisions, animations) and its loose files
-  (textures outside the archives such as the HUD, fonts and menus; data files; audio).
+- Q: Which game files can a pack replace or add? → A: **The game's assets**: the entries inside the
+  game's archives (models, textures, collisions, animations) and its loose asset files (textures
+  outside the archives such as the HUD, fonts and menus), and audio. (Narrowed later this session:
+  data files are out for now.)
 - Q: When does a change to the packs (enabling, disabling, reordering) take effect? → A: **Live
   where possible**: files the game reads again while it runs (textures and models as they stream
-  back in) change without a restart; files the game reads only once at start (most data files) use
+  back in) change without a restart; files the game reads only once at start (the HUD and font textures, for example) use
   the new order at the next start, and the player is told which changes wait for a restart.
 - Q: Can a mod ship files too? → A: **Yes, in the same list**: a mod folder may carry game files;
   it appears in the priority list as a pack, is ordered with the packs, and is active only while
   its mod is enabled.
+- Q: Are data files in scope? → A: **Not for now; assets only.** Data files (`.dat`, `.ide`,
+  `.ipl`, handling and the like) stay the game's own; a later spec can add them.
+- Q: Do sounds and music count as assets here? → A: **Yes**: sound effects, radio and mission audio
+  are in scope with models, textures, collisions and animations.
+- Q: Does a pack replace whole audio files or single sounds and tracks inside them? → A: **Single
+  sounds and tracks**: a pack can replace one sound inside a sound-effects bank or one track inside a
+  radio stream, and packs that touch different sounds of the same bank combine.
+- Q: Is a newly found pack on or off, and where in the list does it go? → A: **On, at the bottom**:
+  it works at once but never overrides packs the player has already ordered.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -46,10 +56,10 @@ are back, and the game's own files were never changed.
 
 1. **Given** a pack with a file named like one inside the game's archives, **When** the game loads
    that entry, **Then** it gets the pack's file instead.
-2. **Given** a pack with a file named like one of the game's loose files (a HUD texture, a data
-   file), **When** the game reads it, **Then** it gets the pack's file.
-3. **Given** a pack with a file the game has no copy of, **When** the game asks for that name (as a
-   data file a pack also replaced may now name), **Then** it finds the pack's file.
+2. **Given** a pack with a file named like one of the game's loose asset files (a HUD or font
+   texture, an audio file), **When** the game reads it, **Then** it gets the pack's file.
+3. **Given** a pack with an asset the game has no copy of, **When** the game asks for that name
+   (an archive entry its data files name but the archives lack), **Then** it finds the pack's file.
 4. **Given** any pack, **When** it's installed, used or removed, **Then** none of the game's own files
    changes.
 5. **Given** the same pack, **When** it's used on retail PC and on sa_modern, **Then** it works the
@@ -105,14 +115,14 @@ it), it shows the original; enable the pack: the replacement is back.
 2. **Given** an item already in use when the order changes, **When** the game next loads it,
    **Then** it uses the new order's file; nothing in use is swapped out from under the game.
 3. **Given** a change that can't apply live, **When** it's made, **Then** the player is told, and
-   nothing applies half-way (a data file the game read at start keeps its old version until a
-   restart).
+   nothing applies half-way (a texture the game loaded once at start, such as the HUD's, keeps
+   its old version until a restart).
 
 ---
 
 ### User Story 4 - A mod ships its own files (Priority: P3)
 
-A mod author makes a mod that needs new textures or a changed data file. They put those files in
+A mod author makes a mod that needs new textures, models or sounds. They put those files in
 the mod's folder. The mod's files show in the priority list next to the packs, the player can order
 them like any pack, and they're used only while the mod is enabled.
 
@@ -151,6 +161,9 @@ effect.
   stay; later loads fall back to the next pack or the game's file; nothing crashes.
 - **A pack's file that replaces a file the game reads at start, changed in game**: kept until the
   next start (US3 scenario 3).
+- **A replacement sound in a different format or length** than the original (another sample
+  rate, a longer track): it's played as the game can play it; a sound the game can't play is
+  reported in the session log with its pack, and the original is used.
 - **Two packs with the same name**: each is still a separate list entry, told apart by its folder.
 - **No packs at all**: the game behaves exactly as it does without gtasamf's resource layer.
 - **A build where a capability isn't available** (a file kind the resource layer can't intercept on
@@ -164,9 +177,17 @@ effect.
 - **FR-001**: Players MUST be able to install a resource pack by putting a folder in the resource
   packs folder, with no code, no mod and no tool; a pack MUST be usable with an optional short
   description file (name, author, version, description) and work without one.
-- **FR-002**: A pack MUST be able to replace any file the game reads: entries inside the game's
-  archives (by entry name), and the game's loose files (by their path under the game's folder),
-  including textures, models, collisions, animations, data files and audio.
+- **FR-002**: A pack MUST be able to replace any of the game's assets: entries inside the game's
+  archives (by entry name) and its loose asset files (by name): textures (inside the archives and
+  outside them, the HUD, fonts and menus included), models, collisions, animations, and audio
+  (sound effects, radio and mission audio).
+- **FR-002b**: For audio, a pack MUST be able to replace a single sound inside one of the game's
+  sound banks and a single track inside a radio or mission audio stream, without carrying the rest
+  of the bank or stream. Two packs replacing different sounds of one bank MUST both apply; for the
+  same sound, the higher pack wins (FR-005). A pack MAY also replace a whole audio file.
+- **FR-002a**: Data files (`.dat`, `.ide`, `.ipl`, handling and the like) MUST stay the game's own
+  in this feature: a pack's data file MUST be ignored and reported in the session log as not
+  supported yet.
 - **FR-003**: A pack MUST be able to add files the game doesn't have, found by the game under the
   name it asks for.
 - **FR-004**: The game's own files MUST never be modified, moved or rebuilt by the resource layer.
@@ -177,8 +198,9 @@ effect.
   name, folder and whether it's on, and MUST let the player enable, disable and reorder them. Each
   entry MUST show how many of its files are overridden by entries above it, and which.
 - **FR-007**: The order and on/off state MUST be saved at once and restored at the next start; a
-  pack new to the list goes to the top, disabled, until the player enables it [default: see
-  Assumptions].
+  pack new to the list is enabled and goes to the bottom, so it works at once but loses to every
+  pack already in the list until the player moves it up. Several new packs found at once go to the
+  bottom in folder-name order.
 - **FR-008**: A change MUST apply live for files the game reads again while running (textures and
   models when next streamed in); for files the game reads only at start, it MUST apply at the next
   start, and the window MUST say so when such a change is made in game.
@@ -208,6 +230,8 @@ effect.
 - **Mod files**: the game files a mod folder carries; an entry in the priority list tied to its mod.
 - **Priority list**: the ordered entries (packs and mods' files), each on or off, saved between
   runs.
+- **Sound or track override**: one sound in a bank or one track in a stream, identified by the
+  bank or stream and its position in it, supplied by an entry.
 - **Override**: a file name the game asks for, mapped to the entry that supplies it under the
   current order (or to the game's own file).
 - **Conflict**: a file name that more than one enabled entry has; which entry won.
@@ -217,7 +241,7 @@ effect.
 ### Measurable Outcomes
 
 - **SC-001**: A player installs a texture pack and sees it in game in under 2 minutes, with no tool
-  and no change to the game's files (copy the folder, start, enable it in the list).
+  and no change to the game's files (copy the folder, start: a new pack is on).
 - **SC-002**: With two packs sharing files, reordering them changes which copy the game uses in 100%
   of cases, live for textures and models once they're reloaded, otherwise after one restart.
 - **SC-003**: With 10 packs and 10,000 files in total, the game starts at most 3 seconds slower than
@@ -236,11 +260,9 @@ effect.
 - **Layout inside a pack**: files meant for the game's archives can be anywhere in the pack (they're
   matched by entry name, as the game names them); loose game files keep their path relative to the
   game folder. The exact rule for telling the two apart is a plan decision.
-- **New packs start disabled at the top** of the list so a downloaded pack never changes the game
-  until the player turns it on; this can be revisited (an "enable new packs" option).
-- **Adding new game content** (a new vehicle model with its own ID) needs the data files that
-  declare it; a pack can replace those data files whole. Merging partial data-file edits from
-  several packs (as some loaders do) is out of scope.
+- **Data files are out of scope** for now (a later spec): so adding new game content (a new vehicle
+  model with its own ID, which needs the data files that declare it) isn't possible through a pack
+  yet; a pack replaces and adds assets the game's own data already names.
 - **Content isn't validated**: a pack's files are served as they are.
 - **Archives as packs**: packs are plain folders; packs shipped as archive files (zip, img) are out
   of scope.
