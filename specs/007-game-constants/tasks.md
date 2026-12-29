@@ -295,12 +295,16 @@ import protects released names.
   `docs/api/host-interface-v1.md`'s generator output and the README.
 - [X] T039 [P] Update `docs/support-matrix.md`: game values available on every build (no game
   access), host interface 1.1.
-- [ ] T040 Run every preset's build and tests (`host`, `embed-linux-x86_64`, `embed-windows-x86`,
+- [X] T040 Run every preset's build and tests (`host`, `embed-linux-x86_64`, `embed-windows-x86`,
   `pc-release`, the runtimes job's rebuild) and push; CI green on the PR.
+  - *Done:* `host` and `embed-linux-x86_64` here, MSVC x86 on the laptop; PR #16's CI green on every job.
 - [ ] T041 Quickstart G7: run the conformance mods on retail PC (laptop, `C:\gtasa-test\sym3-game`)
   and on sa_modern Linux x86-64 and Windows x64 with this branch's core: `fail=0` on each. Record
   in `docs/verification/game-values.md`.
-- [ ] T042 Quickstart G6 in game: Achievements on sa_modern Linux (006's M2 run): ACH06 still
+  - *Partly done:* sa_modern Linux x86-64, every conformance mod `fail=0` in game. Retail waits for the laptop
+    (another session's game was running on it); sa_modern Windows x64 not run (006's Windows game copies were
+    cleaned up).
+- [X] T042 Quickstart G6 in game: Achievements on sa_modern Linux (006's M2 run): ACH06 still
   unlocks. Record it.
 - [ ] T043 Open the gtasamf PR (body ending with the Claude Code line and the session URL); after it
   merges, open the sa_modern submodule bump PR (journal entry, "No visible change:" line).

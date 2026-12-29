@@ -76,5 +76,17 @@ without it.
 
 ## G6, G7: in game
 
-To do: Achievements on sa_modern Linux (ACH06), and the conformance mods on retail PC and
-sa_modern with this branch's core.
+**sa_modern, Linux x86-64** (2026-12-29): sa_modern `main` (`2a053e4a4`) with its gtasamf submodule at
+this branch (`5f651ab`), built with `nix/linux-port-shell.nix` (x86-64, no warnings), run on a private
+Xvfb display (`ui1/run-007.sh`, the same as 006's M2 run) with the eight 006 mods rebuilt for 1.1:
+
+- G7: every conformance mod `fail=0` in game (C 106, C++ 119, Rust 93, Lua 119, JS 105 passes; the
+  game-value checks run in `on_loaded`), no faults over 1,392 frames, `SHUTDOWN: state=ready`.
+- G6: WHOATEALLTHEPIES typed through the test pad after the intro: `MOD_LOG: id=achievements unlocked
+  ACH06 I'll Have Two Number 9s` (the fat stat read as `game.stats.fat`), kept in
+  `mod-data/achievements/data.bin` (`{"version":1,"list":"steam","unlocked":["ACH06"]}`).
+  Achievements: 172 µs a frame on average.
+
+**Retail PC**: not run yet. The core builds with MSVC x86 on the laptop (19/19 tests), but another
+session's game held the laptop during this session (retail GTA:SA quits at start while another
+instance runs); the test game was left as it was for 006's checks.
