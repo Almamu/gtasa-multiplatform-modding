@@ -81,8 +81,13 @@ TEST_CASE("packs: discovery, pack.ini, classification and problems")
     CHECK(has_problem(cars, "data/handling.cfg", "data-file-not-supported"));
     CHECK(has_problem(cars, "readme.txt", "unknown-file"));
     CHECK(has_problem(cars, "models/gta3.img/averyveryverylongname1.txd", "name-too-long"));
-    // INFERNUS.txd and Infernus.TXD are one key: the first in byte-wise path order is used
-    CHECK(has_problem(cars, "models/gta3.img/Infernus.TXD", "duplicate"));
+    // INFERNUS.txd and Infernus.TXD are one key: the first in byte-wise path order is used. A
+    // case-insensitive filesystem (macOS's default) holds them as one file: no duplicate there.
+    std::size_t spellings = 0;
+    for (const auto& e : std::filesystem::directory_iterator(s.root / "resourcepacks/b-cars/models/gta3.img"))
+        spellings += e.path().stem().string().size() == 8 && e.path().extension().string().size() == 4;
+    if (spellings == 2) CHECK(has_problem(cars, "models/gta3.img/Infernus.TXD", "duplicate"));
+    else CHECK_FALSE(has_problem(cars, "models/gta3.img/Infernus.TXD", "duplicate"));
     CHECK(cars.files.size() == 5);
 }
 
