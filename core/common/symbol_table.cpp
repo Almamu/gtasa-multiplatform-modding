@@ -72,6 +72,8 @@ SymbolTable SymbolTable::build(const SymbolsFile& file, ImageRange image, const 
             return bad;
         }
         items.push_back({s.name, a});
+        // the stable key is a name too (contracts/symbols-file-format.md, Keys): code can find a symbol by either
+        if (!s.key.empty() && s.key != s.name) items.push_back({s.key, a});
     }
 
     std::sort(items.begin(), items.end(), [](const Item& x, const Item& y) {
@@ -112,6 +114,12 @@ SymbolTable SymbolTable::build(const SymbolsFile& file, ImageRange image, const 
 
 LookupResult SymbolTable::lookup(std::string_view name) const
 {
+    // "key\tdecorated" (GTASAMF_SYMBOL): the key first, the decorated name for a file without keys
+    if (std::size_t tab = name.find('\t'); tab != std::string_view::npos) {
+        LookupResult r = lookup(name.substr(0, tab));
+        if (r.status != LookupStatus::Missing) return r;
+        return lookup(name.substr(tab + 1));
+    }
     if (!loaded_) return {LookupStatus::Unavailable, 0};
     auto it = std::lower_bound(entries_.begin(), entries_.end(), name,
                                [this](const Entry& e, std::string_view n) { return name_of(e) < n; });

@@ -146,7 +146,7 @@ std::string hex_address(std::uint64_t a)
 
 std::string head(const HookTarget& t)
 {
-    return std::string("point=") + to_string(t.point) + " owner=" + t.owner + " function=" + t.name;
+    return std::string("point=") + to_string(t.point) + " owner=" + t.owner + " function=" + std::string(symbol_display(t.name));
 }
 
 } // namespace

@@ -43,11 +43,11 @@ void __cdecl start_war_detour() { timed<2>([] { mods::gang_wars::start_offensive
 void __cdecl territory_detour() { timed<3>([] { mods::gang_wars::update_territory_under_control_percentage(); }); }
 void __cdecl fill_zones_detour(bool switch_off) { timed<4>([=] { mods::gang_wars::fill_zones_with_gang_colours(switch_off); }); }
 
-constexpr const char* kAddKill = "?AddKillToProvocation@CGangWars@@SAXH@Z";
-constexpr const char* kPickZone = "?PickZoneToAttack@CGangWars@@SA_NXZ";
-constexpr const char* kStartWar = "?StartOffensiveGangWar@CGangWars@@SAXXZ";
-constexpr const char* kTerritory = "?UpdateTerritoryUnderControlPercentage@CGangWars@@SAXXZ";
-constexpr const char* kFillZones = "?FillZonesWithGangColours@CTheZones@@SAX_N@Z";
+constexpr const char* kAddKill = GTASAMF_SYMBOL("CGangWars::AddKillToProvocation(int)", "?AddKillToProvocation@CGangWars@@SAXH@Z");
+constexpr const char* kPickZone = GTASAMF_SYMBOL("CGangWars::PickZoneToAttack()", "?PickZoneToAttack@CGangWars@@SA_NXZ");
+constexpr const char* kStartWar = GTASAMF_SYMBOL("CGangWars::StartOffensiveGangWar()", "?StartOffensiveGangWar@CGangWars@@SAXXZ");
+constexpr const char* kTerritory = GTASAMF_SYMBOL("CGangWars::UpdateTerritoryUnderControlPercentage()", "?UpdateTerritoryUnderControlPercentage@CGangWars@@SAXXZ");
+constexpr const char* kFillZones = GTASAMF_SYMBOL("CTheZones::FillZonesWithGangColours(bool)", "?FillZonesWithGangColours@CTheZones@@SAX_N@Z");
 
 } // namespace
 
@@ -65,51 +65,51 @@ bool PcGangWars::init(const SymbolTable& t)
     gtasamf_embed_gang_wars& g = access_;
     std::memset(&g, 0, sizeof g);
     g.struct_size = sizeof g;
-    named(g.NavigationZoneArray, "?NavigationZoneArray@CTheZones@@2PAVCZone@@A");
-    named(g.TotalNumberOfNavigationZones, "?TotalNumberOfNavigationZones@CTheZones@@2GA");
-    named(g.ZoneInfoArray, "?ZoneInfoArray@CTheZones@@2PAVCZoneInfo@@A");
-    named(g.TotalNumberOfZoneInfos, "?TotalNumberOfZoneInfos@CTheZones@@2GA");
-    named(g.bCanTriggerGangWarWhenOnAMission, "?bCanTriggerGangWarWhenOnAMission@CGangWars@@2_NA");
-    named(g.Provocation, "?Provocation@CGangWars@@2MA");
-    named(g.NumSpecificZones, "?NumSpecificZones@CGangWars@@2HA");
-    named(g.aSpecificZones, "?aSpecificZones@CGangWars@@2PAHA");
-    named(g.Gang1, "?Gang1@CGangWars@@2HA");
-    named(g.Gang2, "?Gang2@CGangWars@@2HA");
-    named(g.pZoneInfoToFightOver, "?pZoneInfoToFightOver@CGangWars@@2PAVCZoneInfo@@A");
-    named(g.pZoneToFightOver, "?pZoneToFightOver@CGangWars@@2PAVCZone@@A");
-    named(g.PointOfAttack, "?PointOfAttack@CGangWars@@2VCVector@@A");
-    named(g.CoorsOfPlayerAtStartOfWar, "?CoorsOfPlayerAtStartOfWar@CGangWars@@2VCVector@@A");
-    named(g.Difficulty, "?Difficulty@CGangWars@@2MA");
-    named(g.TerritoryUnderControlPercentage, "?TerritoryUnderControlPercentage@CGangWars@@2MA");
-    named(g.State, "?State@CGangWars@@2HA");
-    named(g.State2, "?State2@CGangWars@@2HA");
-    named(g.TimeStarted, "?TimeStarted@CGangWars@@2IA");
-    named(g.WarFerocity, "?WarFerocity@CGangWars@@2HA");
-    named(g.bTrainingMission, "?bTrainingMission@CGangWars@@2_NA");
-    named(g.pDriveByCar, "?pDriveByCar@@3PAVCAutomobile@@A"); // a file-scope global in gangwars.cpp
-    named(g.GangRatings, "?GangRatings@CGangWars@@2PAHA");
-    named(g.GangRatingStrength, "?GangRatingStrength@CGangWars@@2PAHA");
-    named(g.gaGangColoursR, "?gaGangColoursR@@3PAEA");
-    named(g.gaGangColoursG, "?gaGangColoursG@@3PAEA");
-    named(g.gaGangColoursB, "?gaGangColoursB@@3PAEA");
-    named(g.m_snTimeInMilliseconds, "?m_snTimeInMilliseconds@CTimer@@2IA");
+    named(g.NavigationZoneArray, GTASAMF_SYMBOL("CTheZones::NavigationZoneArray", "?NavigationZoneArray@CTheZones@@2PAVCZone@@A"));
+    named(g.TotalNumberOfNavigationZones, GTASAMF_SYMBOL("CTheZones::TotalNumberOfNavigationZones", "?TotalNumberOfNavigationZones@CTheZones@@2GA"));
+    named(g.ZoneInfoArray, GTASAMF_SYMBOL("CTheZones::ZoneInfoArray", "?ZoneInfoArray@CTheZones@@2PAVCZoneInfo@@A"));
+    named(g.TotalNumberOfZoneInfos, GTASAMF_SYMBOL("CTheZones::TotalNumberOfZoneInfos", "?TotalNumberOfZoneInfos@CTheZones@@2GA"));
+    named(g.bCanTriggerGangWarWhenOnAMission, GTASAMF_SYMBOL("CGangWars::bCanTriggerGangWarWhenOnAMission", "?bCanTriggerGangWarWhenOnAMission@CGangWars@@2_NA"));
+    named(g.Provocation, GTASAMF_SYMBOL("CGangWars::Provocation", "?Provocation@CGangWars@@2MA"));
+    named(g.NumSpecificZones, GTASAMF_SYMBOL("CGangWars::NumSpecificZones", "?NumSpecificZones@CGangWars@@2HA"));
+    named(g.aSpecificZones, GTASAMF_SYMBOL("CGangWars::aSpecificZones", "?aSpecificZones@CGangWars@@2PAHA"));
+    named(g.Gang1, GTASAMF_SYMBOL("CGangWars::Gang1", "?Gang1@CGangWars@@2HA"));
+    named(g.Gang2, GTASAMF_SYMBOL("CGangWars::Gang2", "?Gang2@CGangWars@@2HA"));
+    named(g.pZoneInfoToFightOver, GTASAMF_SYMBOL("CGangWars::pZoneInfoToFightOver", "?pZoneInfoToFightOver@CGangWars@@2PAVCZoneInfo@@A"));
+    named(g.pZoneToFightOver, GTASAMF_SYMBOL("CGangWars::pZoneToFightOver", "?pZoneToFightOver@CGangWars@@2PAVCZone@@A"));
+    named(g.PointOfAttack, GTASAMF_SYMBOL("CGangWars::PointOfAttack", "?PointOfAttack@CGangWars@@2VCVector@@A"));
+    named(g.CoorsOfPlayerAtStartOfWar, GTASAMF_SYMBOL("CGangWars::CoorsOfPlayerAtStartOfWar", "?CoorsOfPlayerAtStartOfWar@CGangWars@@2VCVector@@A"));
+    named(g.Difficulty, GTASAMF_SYMBOL("CGangWars::Difficulty", "?Difficulty@CGangWars@@2MA"));
+    named(g.TerritoryUnderControlPercentage, GTASAMF_SYMBOL("CGangWars::TerritoryUnderControlPercentage", "?TerritoryUnderControlPercentage@CGangWars@@2MA"));
+    named(g.State, GTASAMF_SYMBOL("CGangWars::State", "?State@CGangWars@@2HA"));
+    named(g.State2, GTASAMF_SYMBOL("CGangWars::State2", "?State2@CGangWars@@2HA"));
+    named(g.TimeStarted, GTASAMF_SYMBOL("CGangWars::TimeStarted", "?TimeStarted@CGangWars@@2IA"));
+    named(g.WarFerocity, GTASAMF_SYMBOL("CGangWars::WarFerocity", "?WarFerocity@CGangWars@@2HA"));
+    named(g.bTrainingMission, GTASAMF_SYMBOL("CGangWars::bTrainingMission", "?bTrainingMission@CGangWars@@2_NA"));
+    named(g.pDriveByCar, GTASAMF_SYMBOL("pDriveByCar", "?pDriveByCar@@3PAVCAutomobile@@A")); // a file-scope global in gangwars.cpp
+    named(g.GangRatings, GTASAMF_SYMBOL("CGangWars::GangRatings", "?GangRatings@CGangWars@@2PAHA"));
+    named(g.GangRatingStrength, GTASAMF_SYMBOL("CGangWars::GangRatingStrength", "?GangRatingStrength@CGangWars@@2PAHA"));
+    named(g.gaGangColoursR, GTASAMF_SYMBOL("gaGangColoursR", "?gaGangColoursR@@3PAEA"));
+    named(g.gaGangColoursG, GTASAMF_SYMBOL("gaGangColoursG", "?gaGangColoursG@@3PAEA"));
+    named(g.gaGangColoursB, GTASAMF_SYMBOL("gaGangColoursB", "?gaGangColoursB@@3PAEA"));
+    named(g.m_snTimeInMilliseconds, GTASAMF_SYMBOL("CTimer::m_snTimeInMilliseconds", "?m_snTimeInMilliseconds@CTimer@@2IA"));
     // the game's own functions: the same signatures, cdecl
-    named(g.IsPlayerOnAMission, "?IsPlayerOnAMission@CTheScripts@@SAEXZ");
-    named(g.InitSequence, "?InitSequence@CCarCtrl@@SAXH@Z");
-    named(g.FindSequenceElement, "?FindSequenceElement@CCarCtrl@@SAHH@Z");
-    named(g.Calc2DDistanceBetween2Zones, "?Calc2DDistanceBetween2Zones@CTheZones@@SAMPAVCZone@@0@Z");
-    named(g.FindPlayerCoors, "?FindPlayerCoors@@YA?AVCVector@@H@Z");
-    named(g.GetZoneInfo, "?GetZoneInfo@CTheZones@@SAPAVCZoneInfo@@PBVCVector@@PAPAVCZone@@@Z");
-    named(g.CanPlayerStartAGangWarHere, "?CanPlayerStartAGangWarHere@CGangWars@@SAEPAVCZoneInfo@@@Z");
-    named(g.GetStatValue, "?GetStatValue@CStats@@SAMG@Z");
-    named(g.SetStatValue, "?SetStatValue@CStats@@SAXGM@Z");
-    named(g.AddMessage, "?AddMessage@CMessages@@SAXPADIG_N@Z");
-    named(g.AddToPreviousBriefArray, "?AddToPreviousBriefArray@CMessages@@SAXPADHHHHHH0@Z");
-    named(g.ClearTheStreets, "?ClearTheStreets@CGangWars@@SAXXZ");
-    named(g.TellGangMembersTo, "?TellGangMembersTo@CGangWars@@SAXH@Z");
+    named(g.IsPlayerOnAMission, GTASAMF_SYMBOL("CTheScripts::IsPlayerOnAMission()", "?IsPlayerOnAMission@CTheScripts@@SAEXZ"));
+    named(g.InitSequence, GTASAMF_SYMBOL("CCarCtrl::InitSequence(int)", "?InitSequence@CCarCtrl@@SAXH@Z"));
+    named(g.FindSequenceElement, GTASAMF_SYMBOL("CCarCtrl::FindSequenceElement(int)", "?FindSequenceElement@CCarCtrl@@SAHH@Z"));
+    named(g.Calc2DDistanceBetween2Zones, GTASAMF_SYMBOL("CTheZones::Calc2DDistanceBetween2Zones(CZone*,CZone*)", "?Calc2DDistanceBetween2Zones@CTheZones@@SAMPAVCZone@@0@Z"));
+    named(g.FindPlayerCoors, GTASAMF_SYMBOL("FindPlayerCoors(int)", "?FindPlayerCoors@@YA?AVCVector@@H@Z"));
+    named(g.GetZoneInfo, GTASAMF_SYMBOL("CTheZones::GetZoneInfo(CVector const*,CZone**)", "?GetZoneInfo@CTheZones@@SAPAVCZoneInfo@@PBVCVector@@PAPAVCZone@@@Z"));
+    named(g.CanPlayerStartAGangWarHere, GTASAMF_SYMBOL("CGangWars::CanPlayerStartAGangWarHere(CZoneInfo*)", "?CanPlayerStartAGangWarHere@CGangWars@@SAEPAVCZoneInfo@@@Z"));
+    named(g.GetStatValue, GTASAMF_SYMBOL("CStats::GetStatValue(unsigned short)", "?GetStatValue@CStats@@SAMG@Z"));
+    named(g.SetStatValue, GTASAMF_SYMBOL("CStats::SetStatValue(unsigned short,float)", "?SetStatValue@CStats@@SAXGM@Z"));
+    named(g.AddMessage, GTASAMF_SYMBOL("CMessages::AddMessage(char*,unsigned int,unsigned short,bool)", "?AddMessage@CMessages@@SAXPADIG_N@Z"));
+    named(g.AddToPreviousBriefArray, GTASAMF_SYMBOL("CMessages::AddToPreviousBriefArray(char*,int,int,int,int,int,int,char*)", "?AddToPreviousBriefArray@CMessages@@SAXPADHHHHHH0@Z"));
+    named(g.ClearTheStreets, GTASAMF_SYMBOL("CGangWars::ClearTheStreets()", "?ClearTheStreets@CGangWars@@SAXXZ"));
+    named(g.TellGangMembersTo, GTASAMF_SYMBOL("CGangWars::TellGangMembersTo(int)", "?TellGangMembersTo@CGangWars@@SAXH@Z"));
     // TheText.Get(key): a member function (thiscall), so through text_get
-    named(g_text_get, "?Get@CText@@QAEPADPBD@Z");
-    named(g_the_text, "?TheText@@3VCText@@A");
+    named(g_text_get, GTASAMF_SYMBOL("CText::Get(char const*)", "?Get@CText@@QAEPADPBD@Z"));
+    named(g_the_text, GTASAMF_SYMBOL("TheText", "?TheText@@3VCText@@A"));
     g.text_get = &text_get;
 
     functions_.clear();

@@ -34,6 +34,7 @@ struct BuildLine {
 
 struct ParsedSymbol {
     std::string_view name; // the linker's name, byte for byte
+    std::string_view key;  // its stable key (the line's `key:` field), or empty (contracts/symbols-file-format.md, Keys)
     std::uint64_t address = 0;
     std::uint32_t line = 0; // 1-based
 };

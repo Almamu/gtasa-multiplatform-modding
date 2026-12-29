@@ -89,34 +89,34 @@ std::uintptr_t PcGameBackend::addr(const SymbolTable& t, const char* name)
     LookupResult r = t.lookup(name);
     if (r.status == LookupStatus::Found) return static_cast<std::uintptr_t>(r.address);
     if (!missing_.empty()) missing_ += ',';
-    missing_ += name;
+    missing_ += symbol_display(name);
     return 0;
 }
 
 void PcGameBackend::init(const SymbolTable& t)
 {
     missing_.clear();
-    find_player_ped_ = addr(t, "?FindPlayerPed@@YAPAVCPlayerPed@@H@Z");
-    players_ = addr(t, "?Players@CWorld@@2PAVCPlayerInfo@@A");
-    time_ms_ = addr(t, "?m_snTimeInMilliseconds@CTimer@@2IA");
-    frames_ = addr(t, "?m_FrameCounter@CTimer@@2IA");
-    script_space_ = addr(t, "?ScriptSpace@CTheScripts@@2PAEA");
-    get_stat_ = addr(t, "?GetStatValue@CStats@@SAMG@Z");
-    nav_zones_ = addr(t, "?NavigationZoneArray@CTheZones@@2PAVCZone@@A");
-    nav_zone_count_ = addr(t, "?TotalNumberOfNavigationZones@CTheZones@@2GA");
-    zone_infos_ = addr(t, "?ZoneInfoArray@CTheZones@@2PAVCZoneInfo@@A");
-    tags_ = addr(t, "?ms_tagDesc@CTagManager@@0PAUTagDesc@1@A");
-    num_tags_ = addr(t, "?ms_numTags@CTagManager@@0IA");
-    pickups_ = addr(t, "?aPickUps@CPickups@@2PAVCPickup@@A");
-    mi_camera_ = addr(t, "?MI_PICKUP_CAMERA@@3GA");
-    mi_horseshoe_ = addr(t, "?MI_HORSESHOE@@3GA");
-    mi_oyster_ = addr(t, "?MI_OYSTER@@3GA");
-    set_coord_blip_ = addr(t, "?SetCoordBlip@CRadar@@SAHW4eBlipType@@VCVector@@IW4eBlipDisplay@@PAD@Z");
-    set_short_range_blip_ = addr(t, "?SetShortRangeCoordBlip@CRadar@@SAHW4eBlipType@@VCVector@@IW4eBlipDisplay@@PAD@Z");
-    set_blip_sprite_ = addr(t, "?SetBlipSprite@CRadar@@SAXHH@Z");
-    change_blip_colour_ = addr(t, "?ChangeBlipColour@CRadar@@SAXHI@Z");
-    clear_blip_ = addr(t, "?ClearBlip@CRadar@@SAXH@Z");
-    set_help_ = addr(t, "?SetHelpMessage@CHud@@SAXPBD_N11@Z");
+    find_player_ped_ = addr(t, GTASAMF_SYMBOL("FindPlayerPed(int)", "?FindPlayerPed@@YAPAVCPlayerPed@@H@Z"));
+    players_ = addr(t, GTASAMF_SYMBOL("CWorld::Players", "?Players@CWorld@@2PAVCPlayerInfo@@A"));
+    time_ms_ = addr(t, GTASAMF_SYMBOL("CTimer::m_snTimeInMilliseconds", "?m_snTimeInMilliseconds@CTimer@@2IA"));
+    frames_ = addr(t, GTASAMF_SYMBOL("CTimer::m_FrameCounter", "?m_FrameCounter@CTimer@@2IA"));
+    script_space_ = addr(t, GTASAMF_SYMBOL("CTheScripts::ScriptSpace", "?ScriptSpace@CTheScripts@@2PAEA"));
+    get_stat_ = addr(t, GTASAMF_SYMBOL("CStats::GetStatValue(unsigned short)", "?GetStatValue@CStats@@SAMG@Z"));
+    nav_zones_ = addr(t, GTASAMF_SYMBOL("CTheZones::NavigationZoneArray", "?NavigationZoneArray@CTheZones@@2PAVCZone@@A"));
+    nav_zone_count_ = addr(t, GTASAMF_SYMBOL("CTheZones::TotalNumberOfNavigationZones", "?TotalNumberOfNavigationZones@CTheZones@@2GA"));
+    zone_infos_ = addr(t, GTASAMF_SYMBOL("CTheZones::ZoneInfoArray", "?ZoneInfoArray@CTheZones@@2PAVCZoneInfo@@A"));
+    tags_ = addr(t, GTASAMF_SYMBOL("CTagManager::ms_tagDesc", "?ms_tagDesc@CTagManager@@0PAUTagDesc@1@A"));
+    num_tags_ = addr(t, GTASAMF_SYMBOL("CTagManager::ms_numTags", "?ms_numTags@CTagManager@@0IA"));
+    pickups_ = addr(t, GTASAMF_SYMBOL("CPickups::aPickUps", "?aPickUps@CPickups@@2PAVCPickup@@A"));
+    mi_camera_ = addr(t, GTASAMF_SYMBOL("MI_PICKUP_CAMERA", "?MI_PICKUP_CAMERA@@3GA"));
+    mi_horseshoe_ = addr(t, GTASAMF_SYMBOL("MI_HORSESHOE", "?MI_HORSESHOE@@3GA"));
+    mi_oyster_ = addr(t, GTASAMF_SYMBOL("MI_OYSTER", "?MI_OYSTER@@3GA"));
+    set_coord_blip_ = addr(t, GTASAMF_SYMBOL("CRadar::SetCoordBlip(eBlipType,CVector,unsigned int,eBlipDisplay,char*)", "?SetCoordBlip@CRadar@@SAHW4eBlipType@@VCVector@@IW4eBlipDisplay@@PAD@Z"));
+    set_short_range_blip_ = addr(t, GTASAMF_SYMBOL("CRadar::SetShortRangeCoordBlip(eBlipType,CVector,unsigned int,eBlipDisplay,char*)", "?SetShortRangeCoordBlip@CRadar@@SAHW4eBlipType@@VCVector@@IW4eBlipDisplay@@PAD@Z"));
+    set_blip_sprite_ = addr(t, GTASAMF_SYMBOL("CRadar::SetBlipSprite(int,int)", "?SetBlipSprite@CRadar@@SAXHH@Z"));
+    change_blip_colour_ = addr(t, GTASAMF_SYMBOL("CRadar::ChangeBlipColour(int,unsigned int)", "?ChangeBlipColour@CRadar@@SAXHI@Z"));
+    clear_blip_ = addr(t, GTASAMF_SYMBOL("CRadar::ClearBlip(int)", "?ClearBlip@CRadar@@SAXH@Z"));
+    set_help_ = addr(t, GTASAMF_SYMBOL("CHud::SetHelpMessage(char const*,bool,bool,bool)", "?SetHelpMessage@CHud@@SAXPBD_N11@Z"));
     // the gang-war functions' table (T045): off as a whole when a name is missing
     if (!gang_wars_.init(t)) missing_ += missing_.empty() ? "gang-wars" : ",gang-wars";
 }

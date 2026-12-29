@@ -25,6 +25,15 @@ enum class SymbolsReason { NotLoaded, Missing, Unreadable, Mismatch, Damaged };
 
 enum class LookupStatus { Found, Missing, Ambiguous, Unavailable };
 
+// A symbol as code names it: its stable key (the symbols file's `key:` field), then, after a tab, its
+// decorated name for a file without keys. lookup() tries the key first. Keys don't change when a
+// member's access, static, virtual, return type or calling convention does (contracts/symbols-file-format.md,
+// Keys); decorated names do.
+#define GTASAMF_SYMBOL(key, decorated) key "\t" decorated
+
+// A name for logs: the key of a GTASAMF_SYMBOL, else the name.
+inline std::string_view symbol_display(std::string_view name) { return name.substr(0, name.find('\t')); }
+
 struct LookupResult {
     LookupStatus status = LookupStatus::Unavailable;
     std::uint64_t address = 0; // only meaningful when Found
