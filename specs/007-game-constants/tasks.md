@@ -45,25 +45,30 @@ paid for only when used (P2), US3 listing and naming (P3), US4 regeneration from
 **Purpose**: the facts, exported by the projects that own them (research R3,
 [contracts/enum-dump-format.md](./contracts/enum-dump-format.md)).
 
-- [ ] T001 [P] In `../gtasa-windows-matching`, on a branch, add `tools/export-enums.py` writing the
+- [X] T001 [P] In `../gtasa-windows-matching`, on a branch, add `tools/export-enums.py` writing the
   dump format of contracts/enum-dump-format.md from `src/`: every enum (named, `@<first>` for
   anonymous, `Class::eName` for class-scoped) and every integer `#define`, values resolved (implicit
   increments and expressions), `invented` where the line or block carries `// real name unknown`,
   header line `# enums gtasa-windows-matching, pc-1.0, revision <git rev-parse HEAD>[-dirty]`.
   Include `src/Game/Core/ModelIds.h`'s `eModelId`. Document it next to `export-symbols.py`; open
   the PR there (with the user's OK to push to that repo).
-- [ ] T002 [P] In `../gtasa-android-matching`, add `tools/export-enums.py` reading the DWARF with
+- [X] T002 [P] In `../gtasa-android-matching`, add `tools/export-enums.py` reading the DWARF with
   `tools/dwarf2h.py`'s reader (original names and values), plus `src/Code/Core/ModelIds.h`'s
   `#define MODEL_…` lines as `#MODEL_…` entries; header `# enums gtasa-android-matching,
   android-2.10, revision …`. Every name `original` except `#define`s the sources mark invented.
   Open the PR there.
-- [ ] T003 [P] In `../gtasa-ps2-matching`, add `tools/export-enums.py` (as T001, from its `src/`;
+- [X] T003 [P] In `../gtasa-ps2-matching`, add `tools/export-enums.py` (as T001, from its `src/`;
   `invented` from its "name invented" marker); header `# enums gtasa-ps2-matching, ps2, revision …`.
   Open the PR there.
-- [ ] T004 Run the three exporters at their PR heads into the scratchpad, and spot-check against
+- [X] T004 Run the three exporters at their PR heads into the scratchpad, and spot-check against
   research R1: `eWeaponType` 59 entries 0–58 on all three; `eCheat` differs on Android; the HUD
   colours shift on Android; `eRadioStations` `RS_OFF`/`RS_MP3` swapped on PS2; 14,832 models on PC
   and Android. Record the three revisions for T007.
+  - *Done:* PRs gtasa-windows-matching#49, gtasa-android-matching#2918, gtasa-ps2-matching#1604. Android reads
+    `build/split/libGTASA.so` (`make split` + `sh build/split/link.sh`, no game files). As research R1 found: `CCheat::eCheat`
+    differs on Android, the HUD colours shift, PS2 swaps `RS_OFF`/`RS_MP3`; 14,832 models on both. Six defines PC names
+    are missing on Android (`NUM_GANGS`, `MAX_INT_STATS`, `NUM_VEHICLE_UPGRADES`, three vehicle-colour limits): filed as
+    gtasa-android-matching#2917, left out until it's fixed there (the user's call: a gap in one tree is that tree's bug).
 
 ---
 
@@ -71,12 +76,12 @@ paid for only when used (P2), US3 listing and naming (P3), US4 regeneration from
 
 **Purpose**: the committed definition every story reads. Blocks all stories.
 
-- [ ] T005 Write small fixture dumps in `tests/host/data/enums/` (`pc.enums`, `android.enums`,
+- [X] T005 Write small fixture dumps in `tests/host/data/enums/` (`pc.enums`, `android.enums`,
   `ps2.enums`, a few hundred lines from T004's real dumps plus synthetic cases): an anonymous enum,
   a `#define` group, an alias, a value Android changes, an entry PS2 changes, a model starting with
   a digit, an entry that lower-cases to `default`, a set whose entries lack the prefix, and a
   matching `tests/host/data/enums/fixture.sets`.
-- [ ] T006 Write `cmake/ImportGameValues.cmake` per contracts/game-values-definition.md "The
+- [X] T006 Write `cmake/ImportGameValues.cmake` per contracts/game-values-definition.md "The
   import": parse the sets file (`set`, `from … strip`, `rename`, `keep`) and the dumps with
   `file(STRINGS)` (linear, R4); match sources; keep an entry only if PC and Android give the same
   name and value (R2), else put it in the report; compare PS2 and report; spell entries (strip,
@@ -86,12 +91,12 @@ paid for only when used (P2), US3 listing and naming (P3), US4 regeneration from
   spelling in a set or a duplicate `GTASAMF_GAME_<SET>_<ENTRY>`, a set named `list`, `name` or
   `sets`, a released entry (in the committed TSV) gone or changed without `keep`/`rename`. Merge
   `api/game-values.overrides` if it exists. Print the report.
-- [ ] T007 Write `api/game-values.sets` with every set of research R1's table (names exactly as
+- [X] T007 Write `api/game-values.sets` with every set of research R1's table (names exactly as
   there, `models` marked `own-module`), each source with its `strip` prefix and a one-line
   description in gtasamf's words. Run T006 with T004's real dumps and `-DVERSION=1.1`; commit
   `api/game-values.tsv`. The report must list `eCheat` and the HUD colours as left out and PS2's
   radio-station difference (quickstart G1).
-- [ ] T008 [P] Write `tests/host/test_game_values_import.cmake` (a CTest, `game_values_import`)
+- [X] T008 [P] Write `tests/host/test_game_values_import.cmake` (a CTest, `game_values_import`)
   running T006 on the fixtures: the expected TSV (checked in as
   `tests/host/data/enums/expected.tsv`), the spellings `_711_c` and `default_`, the Android-changed
   value left out, and each failure case of T006 failing with the offending name in its output.

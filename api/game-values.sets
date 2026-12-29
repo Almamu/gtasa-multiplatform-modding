@@ -1,0 +1,194 @@
+# The game's values gtasamf gives mods (spec 007, research R1), by set. Hand-written.
+#
+# cmake/ImportGameValues.cmake reads this file and the decompilations' enum dumps (their
+# tools/export-enums.py) and writes api/game-values.tsv, which the bindings are generated from.
+# Format (specs/007-game-constants/contracts/game-values-definition.md):
+#
+#   set <name> [own-module] : <description>
+#     from <enum, @first-enumerator or #define> [strip <PREFIX>]
+#     rename <game name> <entry> : <reason>
+#     keep <entry> [= <replacement>] : <reason>
+#
+# Set names are lower case, plural for kinds of things, stable once released. An entry is the
+# game's name without the source's prefix, in lower case (WEAPONTYPE_AK47 is weapon_types.ak47).
+
+# --- weapons ---------------------------------------------------------------------------------------
+set weapon_types : weapon types, as the game's weapon.dat and its scripts number them
+  from eWeaponType strip WEAPONTYPE_
+set weapon_slots : the slots a ped carries weapons in
+  from eWeaponSlot strip WEAPONSLOT_TYPE_
+set weapon_skills : weapon skill levels
+  from eWeaponSkill strip WEAPONSKILL_
+set fire_types : how a weapon fires
+  from eFireType strip FIRETYPE_
+set weapon_states : a weapon's state (ready, firing, reloading...)
+  from eWeaponState strip WEAPONSTATE_
+set explosion_types : explosion types
+  from eExplosionType strip EXP_TYPE_
+
+# --- peds ------------------------------------------------------------------------------------------
+set ped_types : ped types (the player, civilians, cops, the gangs: gang1 to gang10)
+  from ePedType strip PEDTYPE_
+  from #NUM_GANGS
+set ped_stats : the ped stat sets of pedstats.dat
+  from ePedStats strip PEDSTAT_
+set acquaintances : how one ped type regards another
+  from eAcquaintanceType strip ACQUAINTANCE_TYPE_PED_
+set cop_types : kinds of cop
+  from eCopType strip COPTYPE_
+set ped_states : what a ped is doing
+  from ePedState strip PED_
+set move_states : how a ped is moving
+  from eMoveState strip PEDMOVE_
+set melee_combos : fighting styles and their combos
+  from eMeleeCombo strip MCOMBO_
+set driveby_styles : drive-by styles
+  from eDrivebyStyle strip DRIVEBY_
+set clothes_models : the player's clothes slots (models)
+  from ePlayerClothesModels strip CLOTHES_
+set clothes_textures : the player's clothes slots (textures)
+  from ePlayerClothesTextures strip CLOTHES_TEX_
+set clothes_rules : how clothes replace each other
+  from ePlayerClothesRules
+set ped_pieces : the parts of a ped a hit can land on
+  from ePedPieceTypes strip PED_COL_SPHERE_
+
+# --- stats -----------------------------------------------------------------------------------------
+set stats : stat IDs (floats from 0, integers from first_int_stat), as the stats menu and scripts number them
+  from @PROGRESS_MADE
+  from @PEOPLE_KILLED_BY_OTHERS
+  from @PLAYING_TIME
+  from #FIRST_INT_STAT
+  from #MAX_INT_STATS
+set stat_mod_abilities : the abilities a stat changes (climbing, jumping...)
+  from eStatModAbilities strip STAT_MODIFIER_
+set stat_messages : the stat-change messages
+  from @STAT_INC_CYCLE_STAMINA strip STAT_
+
+# --- the radar -------------------------------------------------------------------------------------
+set radar_sprites : radar icons
+  from @RADAR_SPRITE_NONE strip RADAR_SPRITE_
+set blip_types : what a radar blip points at
+  from eBlipType strip BLIPTYPE_
+set blip_displays : where a blip shows (radar, marker, both)
+  from eBlipDisplay strip BLIPDISPLAY_
+set blip_appearances : a coordinate blip's colour scheme
+  from eCoordBlipAppearance strip COORD_BLIP_APPEARANCE_
+set blip_heights : a blip above, below or level with the player
+  from @BLIP_HEIGHER_THAN_PLAYER strip BLIP_
+
+# --- vehicles --------------------------------------------------------------------------------------
+set vehicle_types : kinds of vehicle (car, bike, heli...)
+  from VehicleType strip VEHICLE_TYPE_
+set vehicle_upgrade_positions : where a vehicle upgrade goes
+  from VehicleUpgradePosn strip VEH_UPGRADE_
+set vehicle_upgrades : the vehicle upgrade slots scripts use
+  from @VEHICLE_UPGRADE_BONNET strip VEHICLE_UPGRADE_
+  from #NUM_VEHICLE_UPGRADES
+set vehicle_colours : how many colours carcols.dat has and how many a vehicle uses
+  from #NUM_VEHICLE_COLOURS
+  from #NUM_VEHICLE_COLOUR_SLOTS
+  from #MAX_POSSIBLE_VEHICLE_COLOURS
+set handling_ids : handling.cfg's vehicle handling entries
+  from @VT_LANDSTAL strip VT_
+set handling_flags : handling.cfg's handling flags (bits)
+  from VehHandlingFlags strip HF_
+set vehicle_model_flags : handling.cfg's model flags (bits)
+  from VehModelFlags strip MF_
+set car_lock_states : a vehicle's door lock state
+  from eCarLockState strip CARLOCK_
+set flight_models : flying vehicles' flight models
+  from eFlightModel strip FLIGHTMODEL_
+set wheel_states : a wheel's damage state
+  from @DT_WHEEL_INTACT strip DT_WHEEL_
+set door_states : a door's damage state
+  from @DT_DOOR_INTACT strip DT_DOOR_
+set light_states : a light's damage state
+  from @DT_LIGHT_OK strip DT_LIGHT_
+set panel_states : a panel's damage state
+  from @DT_PANEL_INTACT strip DT_PANEL_
+set wheels : a vehicle's wheels, for its damage
+  from @FRONT_LEFT_WHEEL
+set doors : a vehicle's doors, bonnet and boot, for its damage
+  from @BONNET
+set panels : a vehicle's panels, for its damage
+  from @FRONT_LEFT_PANEL
+set lights : a vehicle's lights, for its damage
+  from @LEFT_HEADLIGHT
+set car_missions : what a car's driver is told to do
+  from @MISSION_NONE strip MISSION_
+set driving_modes : how a car's driver drives
+  from @DRIVINGMODE_STOPFORCARS strip DRIVINGMODE_
+set temp_actions : a car driver's short actions (wait, reverse, turn...)
+  from @TEMPACT_NONE strip TEMPACT_
+set car_nodes : a car model's frames
+  from @CAR_NULL strip CAR_
+set bike_nodes : a bike model's frames
+  from @BIKE_NULL strip BIKE_
+set plane_nodes : a plane model's frames
+  from @PLANE_NULL strip PLANE_
+set train_nodes : a train model's frames
+  from @TRAIN_NULL strip TRAIN_
+set ped_nodes : a ped model's frames
+  from @PED_NULL strip PED_
+
+# --- the world -------------------------------------------------------------------------------------
+set weather_types : weather types
+  from eWeatherType strip WEATHER_
+set weather_regions : the map's weather regions
+  from eWeatherRegion strip WEATHERREGION_
+set pickup_types : kinds of pickup
+  from @PICKUP_NONE strip PICKUP_
+set levels : the map's levels (cities)
+  from eLevelName strip LEVEL_
+set areas : the interiors' areas (the main map is 0)
+  from eVisibleArea strip AREA_
+set zone_types : kinds of map zone
+  from eZoneType strip ZONE_
+set pop_races : ped races for the population
+  from @POPRACE_NONE strip POPRACE_
+set pop_zones : population zone types
+  from @POPCYCLE_ZONE_BUSINESS strip POPCYCLE_ZONE_
+set pop_groups : population groups
+  from @POPCYCLE_GROUP_WORKERS strip POPCYCLE_GROUP_
+set interior_types : kinds of interior
+  from eInteriorType strip IT_
+set crime_types : crimes the police respond to
+  from eCrimeType strip CRIME_
+set wanted_levels : wanted levels
+  from eWantedLevel strip WANTED_
+set radio_stations : radio stations
+  from eRadioStations strip RS_
+set garage_types : kinds of garage
+  from @GARAGE_NONE strip GARAGE_
+  from #MAX_NUM_GARAGES
+set surface_types : surface types (surface.dat)
+  from @SURFACE_TYPE_DEFAULT strip SURFACE_TYPE_
+set camera_modes : camera modes
+  from @MODE_NONE strip MODE_
+set marker_types : 3D marker shapes
+  from @MARKER3D_ARROW strip MARKER3D_
+set checkpoint_types : checkpoint shapes
+  from @CHECKPOINT_TUBE strip CHECKPOINT_
+set corona_types : corona shapes
+  from @CORONATYPE_SHINYSTAR strip CORONATYPE_
+set font_styles : text font styles
+  from @FO_FONT_STYLE_BANK strip FO_FONT_STYLE_
+set font_alignments : text alignments
+  from @FO_CENTRE strip FO_
+set entity_types : kinds of entity
+  from @ENTITY_TYPE_NOTHING strip ENTITY_TYPE_
+set entity_statuses : an entity's status (player, physics, abandoned...)
+  from @STATUS_PLAYER strip STATUS_
+set model_info_types : kinds of model
+  from ModelInfoType strip MI_TYPE_
+
+# --- animations ------------------------------------------------------------------------------------
+set animations : animation IDs
+  from AnimationId strip ANIM_
+set anim_groups : animation groups
+  from AssocGroupId strip ANIM_
+
+# --- models (a header and module of their own: research R5) ----------------------------------------
+set models own-module : model IDs of the game's default data (vehicles, peds, weapons, objects)
+  from eModelId strip MODEL_
