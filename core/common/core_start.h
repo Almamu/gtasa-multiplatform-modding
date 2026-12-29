@@ -78,10 +78,11 @@ public:
 #if !defined(GTASAMF_EMBEDDED)
     // 006: the game backend mods read the game through (nullptr: capabilities unavailable).
     virtual mods::GameBackend* game_backend() { return nullptr; }
-    // 008: which resource-pack kinds this build serves (its hooks resolved), and its streaming table
+#endif
+    // 008: which resource-pack kinds this build serves (its hooks resolved, or its game table's
+    // entries), and its streaming table. The default: none (nothing is served).
     virtual resources::session::Kinds resource_kinds() { return {}; }
     virtual resources::StreamingAccess* resource_streaming() { return nullptr; }
-#endif
     virtual void log_async() {}
     virtual void log_sync() {}
     virtual void flush_log() {}
