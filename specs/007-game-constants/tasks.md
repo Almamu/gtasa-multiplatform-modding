@@ -101,15 +101,15 @@ paid for only when used (P2), US3 listing and naming (P3), US4 regeneration from
   `tests/host/data/enums/expected.tsv`), the spellings `_711_c` and `default_`, the Android-changed
   value left out, and each failure case of T006 failing with the offending name in its output.
   Register it in `tests/host/CMakeLists.txt`.
-- [ ] T009 Bump `api/host-interface.json` to version 1.1, and add the three `gtasamf_rt` imports
+- [X] T009 Bump `api/host-interface.json` to version 1.1, and add the three `gtasamf_rt` imports
   (`game_value`, `game_entry`, `game_name`, signatures exactly as contracts/bindings.md) to the
   definition's documented runtime-only imports.
-- [ ] T010 Extend `cmake/GenerateHostInterface.cmake` to read `api/game-values.tsv` with
+- [X] T010 Extend `cmake/GenerateHostInterface.cmake` to read `api/game-values.tsv` with
   `file(STRINGS)` and write `core/common/mods/game_values.inc`: every entry as `{set, entry,
   value, flags}` sorted by set then entry for binary search, and per set its entries in game order
   (index ranges into one array). Extend `host_interface_drift` (`cmake/CheckHostInterfaceDrift.cmake`)
   to cover every new output of this and later generator tasks.
-- [ ] T011 Write `tests/host/test_game_values.cpp` (core lookup, against the fixture-generated
+- [X] T011 Write `tests/host/test_game_values.cpp` (core lookup, against the fixture-generated
   table and the real one): name to value, unknown set and unknown entry, listing in order with the
   right count, value to the first non-alias name, an unknown value. Then write
   `core/common/mods/game_values.h/.cpp` (`find_value(set, entry)`, `entry_at(set, index)`,

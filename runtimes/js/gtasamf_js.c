@@ -994,7 +994,7 @@ static const JSCFunctionListEntry gtasamf_functions[] = {
     JS_PROP_INT32_DEF("ITEM_TEXT", 0, JS_PROP_ENUMERABLE),
     JS_PROP_INT32_DEF("ITEM_ICON_TEXT", 1, JS_PROP_ENUMERABLE),
     JS_PROP_INT32_DEF("ITEM_SEPARATOR", 2, JS_PROP_ENUMERABLE),
-    JS_PROP_STRING_DEF("API_VERSION", "1.0", JS_PROP_ENUMERABLE),
+    JS_PROP_STRING_DEF("API_VERSION", "1.1", JS_PROP_ENUMERABLE),
 };
 
 static int gtasamf_module_init(JSContext* ctx, JSModuleDef* m)

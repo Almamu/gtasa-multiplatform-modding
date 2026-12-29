@@ -1,5 +1,5 @@
 // GENERATED from api/host-interface.json by cmake/GenerateHostInterface.cmake. Do not edit.
-//! gtasamf's host interface 1.0 for Rust mods (spec 006, research R15): `no_std` + `alloc`.
+//! gtasamf's host interface 1.1 for Rust mods (spec 006, research R15): `no_std` + `alloc`.
 //! Build with `cargo build --release --target wasm32-unknown-unknown` (see sdk/rust/README.md).
 //! Mods define the events they handle as `#[no_mangle] pub extern "C" fn gtasamf_on_...`.
 #![no_std]
@@ -10,11 +10,14 @@ extern crate alloc;
 mod rt;
 pub use rt::*;
 
+/// The game's values by set (spec 007): `game::weapon_types::ak47`, `game::models::infernus`.
+pub mod game;
+
 /// The interface version this crate targets (the `gtasamf.api` custom section).
-pub const API_VERSION: &str = "1.0";
+pub const API_VERSION: &str = "1.1";
 #[link_section = "gtasamf.api"]
 #[used]
-static GTASAMF_API_SECTION: [u8; 3] = *b"1.0";
+static GTASAMF_API_SECTION: [u8; 3] = *b"1.1";
 
 /// A handle to something the mod created (a blip, a texture, the page).
 pub type Handle = i32;

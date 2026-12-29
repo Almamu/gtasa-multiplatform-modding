@@ -1,5 +1,5 @@
 /* GENERATED from api/host-interface.json by cmake/GenerateHostInterface.cmake. Do not edit. */
-/* gtasamf host interface v1.0: what a compiled mod (C or C++, clang --target=wasm32)
+/* gtasamf host interface v1.1: what a compiled mod (C or C++, clang --target=wasm32)
  * imports from the game. Functions return GTASAMF_OK or a GTASAMF_E_* code; values come back
  * through pointers. Reference: docs/api/host-interface-v1.md. */
 #ifndef GTASAMF_MOD_GTASAMF_H
@@ -12,8 +12,8 @@ extern "C" {
 #endif
 
 #define GTASAMF_API_VERSION_MAJOR 1
-#define GTASAMF_API_VERSION_MINOR 0
-#define GTASAMF_API_VERSION_STRING "1.0"
+#define GTASAMF_API_VERSION_MINOR 1
+#define GTASAMF_API_VERSION_STRING "1.1"
 
 typedef int32_t gtasamf_handle;
 
@@ -238,7 +238,7 @@ GTASAMF_EXPORT("gtasamf_on_unloading") void gtasamf_on_unloading(void);
 #if defined(__wasm__)
 /* a real custom section (clang's section attribute on C data makes a data segment instead).
  * Each source file including this header adds a copy; the core accepts repeats of one version. */
-__asm__(".section .custom_section.gtasamf.api,\"\",@\n.ascii \"1.0\"\n.text\n");
+__asm__(".section .custom_section.gtasamf.api,\"\",@\n.ascii \"1.1\"\n.text\n");
 #endif
 
 #ifdef __cplusplus

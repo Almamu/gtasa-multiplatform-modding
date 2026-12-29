@@ -1,5 +1,5 @@
 <!-- GENERATED from api/host-interface.json by cmake/GenerateHostInterface.cmake. Do not edit. -->
-# gtasamf host interface v1.0
+# gtasamf host interface v1.1
 
 What mods can call (imports from module `gtasamf`) and the events they can handle. Every
 function returns `GTASAMF_OK` (0), a warning (> 0) or an error (< 0) and runs on the game's main

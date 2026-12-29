@@ -5,7 +5,7 @@
  * once with GTASAMF_HOST_ENTRY(name, fn, signature, phases, capability) for the table. */
 
 #define GTASAMF_HOST_API_MAJOR 1
-#define GTASAMF_HOST_API_MINOR 0
+#define GTASAMF_HOST_API_MINOR 1
 #define GTASAMF_HOST_CAP_PLAYER 1
 #define GTASAMF_HOST_CAP_SCRIPT_VARS 2
 #define GTASAMF_HOST_CAP_STATS 3
