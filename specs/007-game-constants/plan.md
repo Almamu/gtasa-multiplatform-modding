@@ -23,10 +23,15 @@ same on PC 1.0 and on sa_modern.
 - **The generator** (006's `cmake/GenerateHostInterface.cmake`) reads the TSV line by line and
   writes C/C++ headers, Rust modules, the core's lookup table and the reference (R4). The drift
   test covers them.
-- **Compiled mods** get compile-time constants and static listing arrays (`GTASA_WEAPONTYPE_AK47`,
-  `gtasamf::game::WEAPONTYPE_AK47`); models in a header or module of their own (R5).
-- **Script mods** (Lua, JavaScript) get `gtasamf.game` / `"gtasamf/game"`: a name is looked up in
-  the core the first time and cached. Three runtime-only imports (`gtasamf_rt.game_value`,
+- **Every value is `<set>.<entry>`** in every language: `gtasamf::game::weapon_types::ak47` (C++,
+  Rust), `gtasamf.game.weapon_types.ak47` (Lua, JavaScript), `GTASAMF_GAME_WEAPON_TYPES_AK47` (C).
+  Entries are the game's names lower-cased without the set's prefix; a leading digit or a reserved
+  word gets a `_` (`models._711_c`, `default_`), one spelling everywhere; the reference shows the
+  game's own name beside each (R6).
+- **Compiled mods** get compile-time constants and static listing arrays
+  (`gtasamf::game::sets::weapon_types`); models in a header or module of their own (R5).
+- **Script mods** (Lua, JavaScript) get `gtasamf.game`: a set appears on first use and each entry
+  is looked up in the core the first time and cached. Three runtime-only imports (`gtasamf_rt.game_value`,
   `game_entry`, `game_name`) serve them, so the runtimes carry no table and a values update
   doesn't change `lua.wasm` or `javascript.wasm` (R5).
 - **Version**: host interface 1.0 → **1.1** (MINOR: additions only).
@@ -125,7 +130,7 @@ core/common/mods/
 ├── game_values.cpp/.h             # NEW: lookup over the table
 └── host_api.cpp                   # + gtasamf_rt.game_value / game_entry / game_name
 runtimes/lua/gtasamf_lua_game.c    # NEW: gtasamf.game (lazy table, list, name)
-runtimes/js/gtasamf_js_game.c      # NEW: "gtasamf/game" (Proxy, list, name)
+runtimes/js/gtasamf_js_game.c      # NEW: game in "gtasamf" (Proxy, list, name)
 runtimes/{lua,js}/*.wasm           # rebuilt once (bytes + README hashes)
 docs/api/game-values.md            # NEW, generated reference
 docs/verification/game-values.md   # NEW: quickstart records

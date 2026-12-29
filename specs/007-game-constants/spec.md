@@ -17,19 +17,23 @@
   stats, gangs, radar sprites, zones, weather, pickups and the like), each set exported in full.
   Engine internals (RenderWare states, audio event IDs, AI task IDs, streaming internals) stay out
   until a host function takes or returns them.
+- Q: Should a value be spelled with the game's prefix (`gtasamf::game::WEAPONTYPE_AK47`) or inside
+  its set? → A: **Inside its set, without the prefix**: `gtasamf::game::weapon_types::ak47` (C++,
+  Rust), `gtasamf.game.weapon_types.ak47` (Lua, JavaScript). Sets and entries in lower case; the
+  set's shared prefix (`WEAPONTYPE_`) is dropped from each entry.
 - Q: Are model IDs (from the game's data files, 14,832 names on PC 1.0) included? → A: **Yes, loaded
   on demand**: a mod pays for model IDs only when it uses them, so script mods don't each carry
   them.
 
 ## User Scenarios & Testing *(mandatory)*
 
-### User Story 1 - A mod uses the game's own names for its values (Priority: P1)
+### User Story 1 - A mod uses the game's values by name, grouped by set (Priority: P1)
 
 A mod author writing in C, C++, Rust, Lua or JavaScript needs a weapon type, a ped type, a stat ID
 or a radar sprite. Today they look the number up in a decompilation or a wiki and copy it into
 their mod as their own constant (006's Achievements port defines sixteen stat IDs and a gang ID
-itself). With this feature they write the game's name for it, from gtasamf's own bindings, and get
-the right value on every platform.
+itself). With this feature they write the set and the value's name, from gtasamf's own bindings
+(`weapon_types.ak47`, `stats.respect_total`), and get the right value on every platform.
 
 **Why this priority**: It's the feature. Every port so far re-defined game values by hand, and a
 wrong copied number is a silent bug that only shows in game.
@@ -77,7 +81,7 @@ numbers.
 
 ### User Story 3 - Listing a set and naming a value (Priority: P3)
 
-A mod's debug page or log shows "AK47" instead of "30", or walks every weapon type to build a
+A mod's debug page or log shows "ak47" instead of "30", or walks every weapon type to build a
 list. The author asks for a set's entries, or for the name of a number in a set.
 
 **Why this priority**: Useful for UIs, logs and tools, but mods can work without it.
@@ -135,9 +139,15 @@ name in a scratch copy: the check fails and names it.
 - **A mod targets an older interface version**: it keeps working; the sets it doesn't know about
   are invisible to it. A script mod reading a name added in a later version than its runtime gets
   "missing".
-- **A name clashes with a word a language reserves, or isn't a valid identifier** (a model name
-  starting with a digit): the binding spells it in a documented, predictable way, the same in
-  every language that needs it.
+- **A name, once its set's prefix is dropped, starts with a digit or is a word a language
+  reserves** (models `711_c` and `8road2`; `char`, `null`, `default`, `float` among the 15,600
+  checked): it gets a `_` (before a digit: `_711_c`; after a reserved word: `default_`), the same
+  spelling in every language, whichever language reserves it.
+- **Two names in a set become the same once the prefix is dropped and they're lower-cased**: the
+  regeneration fails and names them, until the set's definition says how to spell one.
+- **An entry doesn't start with its set's prefix** (the game's stat names have none, and some
+  sets mix a few `NUM_` or `MAX_` counts in): it keeps its whole name, lower-cased
+  (`stats.respect_total`, `ped_types.num_gangs`).
 - **006's own constants overlap a game set** (`GANG_GROVE` is gang 1 in both): they stay as they
   are; the game set's entry has the same value.
 
@@ -157,9 +167,16 @@ name in a scratch copy: the check fails and names it.
   decompilations show. Values that differ MUST be left out and listed in the regeneration report.
   Builds not yet supported (PS2) MUST be checked too where their decompilation has the set, and
   their differences reported, so adding that build later shows what changes.
-- **FR-004**: Names MUST be the game's own (the enumerator's name in the decompilation), so code
-  and documentation written against the decompilations read the same. A set's name MUST be stable
-  and documented.
+- **FR-004**: Each value MUST be reached through its set: in C++ and Rust as
+  `gtasamf::game::<set>::<entry>`, in Lua and JavaScript as `gtasamf.game.<set>.<entry>`, with the
+  same set and entry spelling in every language. C, which has no namespaces, MUST spell the same
+  path as one name (`GTASAMF_GAME_WEAPON_TYPES_AK47`).
+- **FR-004a**: A set's name MUST be lower case with `_` between words, plural where it names a kind
+  of thing (`weapon_types`, `ped_types`, `stats`, `radar_sprites`, `models`), stable once released.
+  An entry's name MUST be the game's name for it (the enumerator in the decompilation) in lower
+  case, without the set's shared prefix (`WEAPONTYPE_AK47` → `ak47`), with the `_` rule for digits
+  and reserved words (Edge Cases). The reference MUST show each entry's original game name beside
+  it, so code written against the decompilations can be matched.
 - **FR-005**: C and C++ mods MUST get every set from gtasamf's guest headers as compile-time
   constants; Rust mods from gtasamf's crate as compile-time constants. Using them MUST NOT add a
   host call.

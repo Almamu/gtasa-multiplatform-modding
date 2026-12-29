@@ -6,18 +6,19 @@ One group of related values from the game (research R1).
 
 | Field | Rules |
 |---|---|
-| name | gtasamf's, CamelCase (`WeaponType`), unique, stable once released |
+| name | gtasamf's, lower case with `_`, plural for kinds of things (`weapon_types`), unique, stable once released; never `list`, `name` or `sets` |
 | description | one line, gtasamf's words |
-| sources | the enums and `#define` groups it takes, by their names in the dumps (`eWeaponType`, `@RADAR_SPRITE_NONE`, `#NUM_GANGS`) |
+| sources | the enums and `#define` groups it takes, by their names in the dumps (`eWeaponType`, `@RADAR_SPRITE_NONE`, `#NUM_GANGS`), each with the prefix its entries lose (`WEAPONTYPE_`) |
 | revision | per source project (PC, Android, PS2): the dump's revision it was imported from |
-| own module | true only for `Model`: a header or module of its own in the compiled languages (FR-007) |
+| own module | true only for `models`: a header or module of its own in the compiled languages (FR-007) |
 
 ## Entry
 
 | Field | Rules |
 |---|---|
 | set | the set it belongs to |
-| name | the game's name (R6): `[A-Z_][A-Z0-9_]*`, unique across all sets |
+| entry | gtasamf's spelling (R6): the game's name lower-cased without the set's prefix (`ak47`), `_` before a leading digit or after a reserved word; `[a-z_][a-z0-9_]*`, unique in its set; stored, never recomputed |
+| game name | the decompilation's name (`WEAPONTYPE_AK47`), shown in the reference |
 | value | a signed 32-bit integer, the same on PC and Android (R2) |
 | order | its position in the game's enum; listing returns entries in this order |
 | since | the host interface version that added it (`1.1` for every entry of this feature) |

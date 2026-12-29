@@ -4,13 +4,16 @@
 
 ```text
 # <comment>
-set <Name> [own-module] : <description>
-  from <enum-or-group> [<enum-or-group> ...]
-  rename <game name> <gtasamf name> : <reason>        # only for a clash (R6)
-  keep <name> : <reason>                              # a released entry the decomp dropped (R7)
+set <name> [own-module] : <description>               # e.g. set weapon_types : …
+  from <enum-or-group> [strip <PREFIX>]                # one line per source
+  rename <game name> <entry> : <reason>               # only for a clash (R6)
+  keep <entry> : <reason>                             # a released entry the decomp dropped (R7)
 ```
 
-`<enum-or-group>` uses the dump's spelling (`eWeaponType`, `@PICKUP_NONE`, `#NUM_GANGS`). Every
+`<enum-or-group>` uses the dump's spelling (`eWeaponType`, `@PICKUP_NONE`, `#NUM_GANGS`).
+`strip` gives the prefix the entries lose (`from eWeaponType strip WEAPONTYPE_`); an entry without
+it keeps its whole name. Entries are then lower-cased, and get the `_` rules for a leading digit
+and reserved words (research R6). Every
 source must exist in the PC and Android dumps; a set missing on PS2 is reported, not an error.
 
 ## `api/game-values.tsv` (generated, committed, never edited)
@@ -20,12 +23,14 @@ source must exist in the PC and Android dumps; a set missing on PS2 is reported,
 # source pc-1.0 gtasa-windows-matching revision <rev>
 # source android-2.10 gtasa-android-matching revision <rev>
 # source ps2 gtasa-ps2-matching revision <rev>
-#set\t<Name>\t<flags>\t<description>
-<Name>\t<entry name>\t<value>\t<since>\t<flags>
+#set\t<set>\t<flags>\t<description>
+<set>\t<entry>\t<game name>\t<value>\t<since>\t<flags>
 ...
 ```
 
 - Sets in the sets file's order; entries in the game's order.
+- `<entry>` is gtasamf's spelling (`ak47`), stored, never recomputed (R6); `<game name>` is the
+  decompilation's (`WEAPONTYPE_AK47`), for the reference.
 - `<flags>`: comma-separated, or `-`. Set flags: `own-module`. Entry flags: `alias`, `invented`,
   `deprecated=<name>`.
 - Overrides (constitution III), if ever needed: `api/game-values.overrides`, same entry format,
@@ -43,7 +48,9 @@ Writes `api/game-values.tsv` and prints the report. Fails (non-zero exit, nothin
 - a source in the sets file isn't in the PC or the Android dump;
 - a released entry (in the committed TSV) is gone or has another value, and the sets file has no
   `keep` or rename for it;
-- two sets produce the same entry name with no `rename`.
+- two entries of a set get the same spelling, or two C macros (`GTASAMF_GAME_<SET>_<ENTRY>`) the
+  same name, with no `rename`;
+- a set is named `list`, `name` or `sets`.
 
 Not failures, reported: entries left out because PC and Android differ; PS2 differences; new
 entries (given `since` = `VERSION`).

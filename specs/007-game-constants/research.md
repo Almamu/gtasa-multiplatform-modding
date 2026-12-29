@@ -12,41 +12,41 @@ the script world). Engine internals are out.
 
 | gtasamf set | The game's enum or group (PC header under `src/Game/`) | Entries |
 |---|---|---|
-| `WeaponType` | `eWeaponType` (Weapons/WeaponInfo.h) | 59 |
-| `WeaponSlot`, `WeaponSkill`, `FireType`, `WeaponState` | `eWeaponSlot`, `eWeaponSkill`, `eFireType` (WeaponInfo.h), `eWeaponState` (Weapon.h) | 13, 5, 7, 5 |
-| `ExplosionType` | `eExplosionType` (Weapons/explosion.h) | 14 |
-| `PedType` | `ePedType` (Peds/PedType.h), with `NUM_GANGS` | 33 + 1 |
-| `PedStats` | `ePedStats` (Peds/PedType.h) | 44 |
-| `Acquaintance` | `eAcquaintanceType` (Peds/PedType.h) | 6 |
-| `CopType` | `eCopType` (Peds/copped.h) | 8 |
-| `PedState`, `MoveState` | `ePedState`, `eMoveState` (Peds/Ped.h) | 66, 8 |
-| `MeleeCombo`, `DrivebyStyle` | `eMeleeCombo`, `eDrivebyStyle` (Task/TaskAttack.h) | 18, 9 |
-| `Stat` | Core/Stats.h's float, integer and "playing time" anonymous enums, with `FIRST_INT_STAT`, `MAX_INT_STATS` | 83 + 224 (+ the 19 aliases) |
-| `StatModAbility`, `StatMessage` | `eStatModAbilities`, the `STAT_INC_…` anonymous enum (Core/Stats.h) | 16, 60 |
-| `RadarSprite` | the `RADAR_SPRITE_…` anonymous enum (FrontEnd/Radar.h) | 65 |
-| `BlipType`, `BlipDisplay`, `BlipAppearance`, `BlipHeight` | `eBlipType`, `eBlipDisplay`, `eCoordBlipAppearance`, the `BLIP_HEIGHER_…` enum (Radar.h) | 9, 4, 3, 3 |
-| `VehicleType`, `VehicleUpgradePosn`, `VehicleUpgrade` | `VehicleType`, `VehicleUpgradePosn` (ModelInfo/VehicleModelInfo.h), the `VEHICLE_UPGRADE_…` enum (Control/script.h) | 13, 19, 17 |
-| `VehicleColour` | `NUM_VEHICLE_COLOURS`, `NUM_VEHICLE_COLOUR_SLOTS`, `MAX_POSSIBLE_VEHICLE_COLOURS` | 3 |
-| `Handling`, `HandlingFlag`, `VehicleModelFlag` | the `VT_…` enum, `VehHandlingFlags`, `VehModelFlags` (Vehicles/handlingMgr.h) | 211, 29, 32 |
-| `CarLock`, `FlightModel`, the damage sets | `eCarLockState`, `eFlightModel` (Vehicles/Vehicle.h), DamageMgr.h's enums | 8, 9, small |
-| `CarMission`, `DrivingMode`, `TempAction` | Control/autopilot.h's `MISSION_…`, `DRIVINGMODE_…`, `TEMPACT_…` | 69, 7, 25 |
-| `CarNode`, `BikeNode`, `PedNode`, … | Renderer/HierarchyIds.h's enums | 11–26 each |
-| `Weather`, `WeatherRegion` | `eWeatherType`, `eWeatherRegion` (Renderer/weather.h) | 24, 5 |
-| `Pickup` | the `PICKUP_…` enum (Control/pickups.h) | 23 |
-| `Level`, `Area` | `eLevelName`, `eVisibleArea` (Core/Game.h) | 5, 20 |
-| `ZoneType`, `PopRace`, `PopZone`, `PopGroup` | `eZoneType`, `POPRACE_…` (Core/zones.h), Peds/PopCycle.h's groups | 4, 16, 21, 19 |
-| `Interior` | `eInteriorType` (Renderer/2DEffect.h) | 11 |
-| `Crime`, `WantedLevel` | `eCrimeType` (Core/Crime.h), `eWantedLevel` (Core/Wanted.h) | 24, 7 |
-| `RadioStation` | `eRadioStations` (Audio/RadioStations.h) | 15 |
-| `Animation`, `AnimGroup` | `AnimationId`, `AssocGroupId` (Animation/AnimManagerData.h) | 391, 119 |
-| `Garage` | the `GARAGE_…` enum (Control/garages.h), `MAX_NUM_GARAGES` | 46 + 1 |
-| `Surface` | the `SURFACE_TYPE_…` enum (Core/SurfaceTable.h) | 180 |
-| `Clothes…` | `ePlayerClothesModels`, `…Textures`, `…Rules` (Clothes/clothes.h) | 11, 19, 8 |
-| `CameraMode` | the `MODE_…` enum (Core/Camera.h) | 66 |
-| `Marker`, `Checkpoint`, `Corona` | Renderer/specialfx.h, Coronas.h | 8, 10, 11 |
-| `FontStyle`, `FontAlign` | Renderer/font.h | 8, 3 |
-| `EntityType`, `EntityStatus`, `ModelInfoType`, `PedPiece` | Core/Entity.h, ModelInfo/BaseModelInfo.h, PedModelInfo.h | 7, 13, 10, 10 |
-| `Model` (on its own, R5) | `eModelId` (Core/ModelIds.h, generated from the game's IDE files) | 14,832 |
+| `weapon_types` | `eWeaponType` (Weapons/WeaponInfo.h) | 59 |
+| `weapon_slots`, `weapon_skills`, `fire_types`, `weapon_states` | `eWeaponSlot`, `eWeaponSkill`, `eFireType` (WeaponInfo.h), `eWeaponState` (Weapon.h) | 13, 5, 7, 5 |
+| `explosion_types` | `eExplosionType` (Weapons/explosion.h) | 14 |
+| `ped_types` | `ePedType` (Peds/PedType.h), with `NUM_GANGS` | 33 + 1 |
+| `ped_stats` | `ePedStats` (Peds/PedType.h) | 44 |
+| `acquaintances` | `eAcquaintanceType` (Peds/PedType.h) | 6 |
+| `cop_types` | `eCopType` (Peds/copped.h) | 8 |
+| `ped_states`, `move_states` | `ePedState`, `eMoveState` (Peds/Ped.h) | 66, 8 |
+| `melee_combos`, `driveby_styles` | `eMeleeCombo`, `eDrivebyStyle` (Task/TaskAttack.h) | 18, 9 |
+| `stats` | Core/Stats.h's float, integer and "playing time" anonymous enums, with `FIRST_INT_STAT`, `MAX_INT_STATS` | 83 + 224 (+ the 19 aliases) |
+| `stat_mod_abilities`, `stat_messages` | `eStatModAbilities`, the `STAT_INC_…` anonymous enum (Core/Stats.h) | 16, 60 |
+| `radar_sprites` | the `RADAR_SPRITE_…` anonymous enum (FrontEnd/Radar.h) | 65 |
+| `blip_types`, `blip_displays`, `blip_appearances`, `blip_heights` | `eBlipType`, `eBlipDisplay`, `eCoordBlipAppearance`, the `BLIP_HEIGHER_…` enum (Radar.h) | 9, 4, 3, 3 |
+| `vehicle_types`, `vehicle_upgrade_positions`, `vehicle_upgrades` | `VehicleType`, `VehicleUpgradePosn` (ModelInfo/VehicleModelInfo.h), the `VEHICLE_UPGRADE_…` enum (Control/script.h) | 13, 19, 17 |
+| `vehicle_colours` | `NUM_VEHICLE_COLOURS`, `NUM_VEHICLE_COLOUR_SLOTS`, `MAX_POSSIBLE_VEHICLE_COLOURS` | 3 |
+| `handling_ids`, `handling_flags`, `vehicle_model_flags` | the `VT_…` enum, `VehHandlingFlags`, `VehModelFlags` (Vehicles/handlingMgr.h) | 211, 29, 32 |
+| `car_lock_states`, `flight_models`, the damage sets | `eCarLockState`, `eFlightModel` (Vehicles/Vehicle.h), DamageMgr.h's enums | 8, 9, small |
+| `car_missions`, `driving_modes`, `temp_actions` | Control/autopilot.h's `MISSION_…`, `DRIVINGMODE_…`, `TEMPACT_…` | 69, 7, 25 |
+| `car_nodes`, `bike_nodes`, `ped_nodes`, … | Renderer/HierarchyIds.h's enums | 11–26 each |
+| `weather_types`, `weather_regions` | `eWeatherType`, `eWeatherRegion` (Renderer/weather.h) | 24, 5 |
+| `pickup_types` | the `PICKUP_…` enum (Control/pickups.h) | 23 |
+| `levels`, `areas` | `eLevelName`, `eVisibleArea` (Core/Game.h) | 5, 20 |
+| `zone_types`, `pop_races`, `pop_zones`, `pop_groups` | `eZoneType`, `POPRACE_…` (Core/zones.h), Peds/PopCycle.h's groups | 4, 16, 21, 19 |
+| `interior_types` | `eInteriorType` (Renderer/2DEffect.h) | 11 |
+| `crime_types`, `wanted_levels` | `eCrimeType` (Core/Crime.h), `eWantedLevel` (Core/Wanted.h) | 24, 7 |
+| `radio_stations` | `eRadioStations` (Audio/RadioStations.h) | 15 |
+| `animations`, `anim_groups` | `AnimationId`, `AssocGroupId` (Animation/AnimManagerData.h) | 391, 119 |
+| `garage_types` | the `GARAGE_…` enum (Control/garages.h), `MAX_NUM_GARAGES` | 46 + 1 |
+| `surface_types` | the `SURFACE_TYPE_…` enum (Core/SurfaceTable.h) | 180 |
+| `clothes_…` | `ePlayerClothesModels`, `…Textures`, `…Rules` (Clothes/clothes.h) | 11, 19, 8 |
+| `camera_modes` | the `MODE_…` enum (Core/Camera.h) | 66 |
+| `marker_types`, `checkpoint_types`, `corona_types` | Renderer/specialfx.h, Coronas.h | 8, 10, 11 |
+| `font_styles`, `font_alignments` | Renderer/font.h | 8, 3 |
+| `entity_types`, `entity_statuses`, `model_info_types`, `ped_pieces` | Core/Entity.h, ModelInfo/BaseModelInfo.h, PedModelInfo.h | 7, 13, 10, 10 |
+| `models` (on its own, R5) | `eModelId` (Core/ModelIds.h, generated from the game's IDE files) | 14,832 |
 
 **Left out, because a value differs between supported builds** (FR-003; reported by the import):
 - `eCheat`: Android has 112 entries and every shared one has another value (`FASTWEATHER` 11 on
@@ -131,40 +131,68 @@ only CMake and a C++ compiler on every host; 006 R4).
 
 ## R5. How each language gets the values
 
+Every language reaches a value through its set (R6): `weapon_types.ak47`. Examples are in
+contracts/bindings.md.
+
 **Decision**:
-- **C and C++**: `include/gtasamf/mod/game.h`, every set but `Model`, as `#define GTASA_<NAME>
-  (<value>)` (the game's name, prefixed). `include/gtasamf/mod/game_models.h` has `Model`
-  (`GTASA_MODEL_INFERNUS`). For listing: one `static const` array per set in the header
-  (`gtasa_set_WeaponType[]`, names and values); the linker drops what isn't used.
-- **Rust**: `gtasamf::game` with `pub const WEAPONTYPE_AK47: i32 = 30;` and `gtasamf::game::sets`
-  for listing; `gtasamf::game::models` for `Model`. Unused constants and slices aren't linked in.
-- **Lua and JavaScript**: `gtasamf.game` (Lua) and `import * as game from "gtasamf/game"` (JS):
-  reading `game.WEAPONTYPE_AK47` asks the core the first time and keeps the answer in a table
-  (Lua `__index`, a JS `Proxy`); `game.list("WeaponType")` and `game.name("WeaponType", 30)` for
-  listing and naming. The lookups are three new `gtasamf_rt` imports (runtime modules only, like
-  `file_read`): `game_value`, `game_entry`, `game_name`. Models need no separate load: only the
-  names a script reads are kept in its memory.
-- The core holds the table once, generated as `core/common/mods/game_values.inc` (sorted by name
-  for binary search, plus each set's entries in order).
+- **C++**: `include/gtasamf/mod/game.h`, every set but `models`, as
+  `namespace gtasamf::game::weapon_types { inline constexpr std::int32_t ak47 = 30; }`.
+  `include/gtasamf/mod/game_models.h` has `gtasamf::game::models`. For listing, each set's entries
+  as an array in a namespace of their own, `gtasamf::game::sets::weapon_types` (name and value),
+  and `gtasamf::game::name(set, value)`. Arrays sit apart from the values so an entry can never
+  clash with them; what a mod doesn't use, the linker drops.
+- **C** (the same headers, no namespaces): the same path as one macro,
+  `GTASAMF_GAME_WEAPON_TYPES_AK47`; arrays `gtasamf_game_set_weapon_types[]` with
+  `GTASAMF_GAME_SET_WEAPON_TYPES_COUNT`, and `gtasamf_game_name(set, count, value)`.
+- **Rust**: `gtasamf::game::weapon_types::ak47` (`pub const ak47: i32 = 30;`, the generated modules
+  allow lower-case constants), `gtasamf::game::sets::weapon_types` (`&[(&str, i32)]`),
+  `gtasamf::game::name(set, value)`; `gtasamf::game::models` likewise. Unused constants and slices
+  aren't linked in.
+- **Lua and JavaScript**: `gtasamf.game` (Lua) and `import { game } from "gtasamf"` (JS). Reading
+  `game.weapon_types` gives the set (a table the binding makes on first use, or nil for no such
+  set); reading `.ak47` on it asks the core the first time and keeps the answer (Lua `__index`, a
+  JS `Proxy`). `game.list("weapon_types")` and `game.name("weapon_types", 30)` list and name; no
+  set is called `list` or `name` (the import refuses one). The lookups are three new `gtasamf_rt`
+  imports (runtime modules only, like `file_read`): `game_value(set, name)`, `game_entry(set,
+  index)`, `game_name(set, value)`. Models need no separate load: only the names a script reads
+  are kept in its memory.
+- The core holds the table once, generated as `core/common/mods/game_values.inc` (sorted by set
+  and name for binary search, plus each set's entries in order).
 
 **Rationale**: compiled languages pay nothing at run time and keep only what they use (FR-005,
 FR-007). Script runtimes keep no copy: a table in `lua.wasm` would be copied into every script
 mod's linear memory (WAMR instantiates data segments per instance), about 300 KB with the models.
 And updating the values doesn't change the committed runtime modules: only the core's table.
+One path per value (`set.entry`) in every language, the user's choice (spec Clarifications).
 
-**Alternatives considered**: tables compiled into the runtimes (memory per mod, a runtime rebuild
-for every value update); host-interface imports for compiled mods too (a call for a constant);
-`GTASAMF_` as the C prefix (`GTASAMF_WEAPONTYPE_AK47` reads as gtasamf's own value; `GTASA_` marks
-the game's).
+**Alternatives considered**: the game's prefixed names flat in one namespace
+(`game::WEAPONTYPE_AK47`; the user preferred namespaces); tables compiled into the runtimes
+(memory per mod, a runtime rebuild for every value update); host-interface imports for compiled
+mods too (a call for a constant); C++ `enum class` per set (aliases and the `NUM_` counts are
+awkward in one, and it would differ from C and Rust; plain constants are the same everywhere).
 
 ## R6. Names
 
-**Decision**: the game's enumerator names, unchanged (`WEAPONTYPE_AK47`, `PEDTYPE_GANG2`,
-`RADAR_SPRITE_TAG`). Set names are gtasamf's, CamelCase, stable (R1's table). Names must be unique
-across all sets (the C and flat script spellings need it); the import fails on a clash, and the
-sets file can rename one entry with a documented reason. Names are upper case, so no language's
-reserved word clashes; a name the game's data spells with a character that isn't a letter, a digit
-or `_` is already mapped by `model-ids.py` (`MODEL_` plus the name, anything else made `_`).
+**Decision**:
+- **Sets**: gtasamf's names, lower case with `_`, plural for kinds of things (R1's table), stable
+  once released. Never `list`, `name` or `sets`.
+- **Entries**: the game's name, lower-cased, without the set's prefix. The sets file gives each
+  source its prefix (`strip WEAPONTYPE_`); an entry that doesn't start with it keeps its whole name
+  (`stats.respect_total`: the game's stat names have no prefix; `ped_types.num_gangs`).
+- **Not an identifier**: a name that would start with a digit gets a leading `_`
+  (`models._711_c`, `models._8road2`); one that is a reserved word in any supported language (C,
+  C++, Rust, Lua, JavaScript) gets a trailing `_` (`default_`, `null_`, `char_`, `float_`). One
+  spelling for every language, whichever reserves it. Checked against the 15,604 names of the
+  biggest sets today: 10 start with a digit and 4 are reserved words.
+- **Clashes**: entry names must be unique in their set after this; the import fails on a clash
+  and the sets file spells one with `rename` and a reason. C's macro (`GTASAMF_GAME_<SET>_<ENTRY>`,
+  upper case) must be unique too; the import checks it.
+- **The game's name stays known**: each entry records its original game name; the reference shows
+  it beside the entry, so a reader of the decompilations can find `WEAPONTYPE_AK47` as
+  `weapon_types.ak47`.
+- The spelling is stored in the definition, not recomputed, so a later language that reserves
+  another word can't rename a released entry; that language's binding spells it with its own
+  documented rule.
 
 **Original or invented**: Android's names come from its DWARF (original); PC's enums mostly reuse
 them; nearly every `#define` name is invented (`// real name unknown`). Each entry records which,
@@ -194,7 +222,7 @@ names at run time, so a dropped name would break them silently.
 ## R9. 006's constants
 
 **Decision**: 006's own constants (`GANG_*`, `BLIP_*`, `COLLECTIBLE_*`…) stay as they are: they're
-gtasamf's API, documented with it. `GANG_GROVE` (1) and the game's `PEDTYPE_GANG2` (8) are
+gtasamf's API, documented with it. `GANG_GROVE` (1) and the game's `ped_types.gang2` (8, `PEDTYPE_GANG2`) are
 different numberings of the same gangs; the reference says so. Achievements switches to the
-game's stat names (`game.RESPECT_TOTAL`; the game's stat names have no prefix) and gtasamf's
+game's stats (`game.stats.respect_total`) and gtasamf's
 `GANG_GROVE` (FR-013).

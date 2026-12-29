@@ -35,3 +35,6 @@
   supported languages (006), not an implementation choice; the spec says what each must offer,
   not how.
 - Scope and model IDs were settled with the user on 2026-12-29 (spec Clarifications).
+- Naming revised on 2026-12-29 at the user's request: values sit in their set
+  (`weapon_types.ak47`), not under the game's prefix (spec Clarifications, FR-004, FR-004a). The
+  checklist was re-run against the revised spec: every item still passes.
