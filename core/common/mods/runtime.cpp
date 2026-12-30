@@ -274,8 +274,8 @@ namespace {
 constexpr int32_t WASI_SUCCESS = 0, WASI_BADF = 8, WASI_FAULT = 21,
                   WASI_INVAL = 28;
 
-int32_t wasi_fd_write(wasm_exec_env_t pEnv, int32_t fd, uint32_t iovs,
-                      uint32_t iovsLen, uint32_t nwritten) {
+int32_t WasiFdWrite(wasm_exec_env_t pEnv, int32_t fd, uint32_t iovs,
+                    uint32_t iovsLen, uint32_t nwritten) {
   CInstance *pInst = CRuntime::InstanceOf(pEnv);
   if (!pInst)
     return WASI_FAULT;
@@ -315,8 +315,8 @@ int32_t wasi_fd_write(wasm_exec_env_t pEnv, int32_t fd, uint32_t iovs,
   return WASI_SUCCESS;
 }
 
-int32_t wasi_clock_time_get(wasm_exec_env_t pEnv, int32_t clock, int64_t,
-                            uint32_t out) {
+int32_t WasiClockTimeGet(wasm_exec_env_t pEnv, int32_t clock, int64_t,
+                         uint32_t out) {
   CInstance *pInst = CRuntime::InstanceOf(pEnv);
   uint8_t *p_ = pInst ? pInst->Native(out, 8) : nullptr;
   if (!p_)
@@ -334,7 +334,7 @@ int32_t wasi_clock_time_get(wasm_exec_env_t pEnv, int32_t clock, int64_t,
   return WASI_SUCCESS;
 }
 
-int32_t wasi_random_get(wasm_exec_env_t pEnv, uint32_t buf, uint32_t len) {
+int32_t WasiRandomGet(wasm_exec_env_t pEnv, uint32_t buf, uint32_t len) {
   CInstance *pInst = CRuntime::InstanceOf(pEnv);
   uint8_t *p_ = pInst ? pInst->Native(buf, len) : nullptr;
   if (!p_ && len)
@@ -345,12 +345,12 @@ int32_t wasi_random_get(wasm_exec_env_t pEnv, uint32_t buf, uint32_t len) {
   return WASI_SUCCESS;
 }
 
-void wasi_proc_exit(wasm_exec_env_t pEnv, int32_t code) {
+void WasiProcExit(wasm_exec_env_t pEnv, int32_t code) {
   if (CInstance *pInst = CRuntime::InstanceOf(pEnv))
     pInst->Terminate("proc_exit(" + std::to_string(code) + ")");
 }
 
-int32_t wasi_sizes_get(wasm_exec_env_t pEnv, uint32_t count, uint32_t size) {
+int32_t WasiSizesGet(wasm_exec_env_t pEnv, uint32_t count, uint32_t size) {
   CInstance *pInst = CRuntime::InstanceOf(pEnv);
   uint8_t *pC = pInst ? pInst->Native(count, 4) : nullptr;
   uint8_t *pS = pInst ? pInst->Native(size, 4) : nullptr;
@@ -361,60 +361,58 @@ int32_t wasi_sizes_get(wasm_exec_env_t pEnv, uint32_t count, uint32_t size) {
   return WASI_SUCCESS;
 }
 
-int32_t wasi_get_empty(wasm_exec_env_t, uint32_t, uint32_t) {
+int32_t WasiGetEmpty(wasm_exec_env_t, uint32_t, uint32_t) {
   return WASI_SUCCESS;
 }
 // What a libc may also import: fail cleanly rather than fail instantiation.
-int32_t wasi_fd_close(wasm_exec_env_t, int32_t) { return WASI_BADF; }
-int32_t wasi_fd_seek(wasm_exec_env_t, int32_t, int64_t, int32_t, uint32_t) {
+int32_t WasiFdClose(wasm_exec_env_t, int32_t) { return WASI_BADF; }
+int32_t WasiFdSeek(wasm_exec_env_t, int32_t, int64_t, int32_t, uint32_t) {
   return WASI_BADF;
 }
-int32_t wasi_fd_fdstat_get(wasm_exec_env_t, int32_t, uint32_t) {
+int32_t WasiFdFdstatGet(wasm_exec_env_t, int32_t, uint32_t) {
   return WASI_BADF;
 }
 // Files: wasi-libc's start-up and stdio ask for these; there are none (no
 // preopens, nothing to open).
 constexpr int32_t WASI_NOT_CAPABLE = 76;
-int32_t wasi_fd_fdstat_set_flags(wasm_exec_env_t, int32_t, int32_t) {
+int32_t WasiFdFdstatSetFlags(wasm_exec_env_t, int32_t, int32_t) {
   return WASI_BADF;
 }
-int32_t wasi_fd_prestat_get(wasm_exec_env_t, int32_t, uint32_t) {
+int32_t WasiFdPrestatGet(wasm_exec_env_t, int32_t, uint32_t) {
   return WASI_BADF;
 }
-int32_t wasi_fd_prestat_dir_name(wasm_exec_env_t, int32_t, uint32_t, uint32_t) {
+int32_t WasiFdPrestatDirName(wasm_exec_env_t, int32_t, uint32_t, uint32_t) {
   return WASI_BADF;
 }
-int32_t wasi_fd_read(wasm_exec_env_t, int32_t, uint32_t, uint32_t, uint32_t) {
+int32_t WasiFdRead(wasm_exec_env_t, int32_t, uint32_t, uint32_t, uint32_t) {
   return WASI_BADF;
 }
-int32_t wasi_fd_renumber(wasm_exec_env_t, int32_t, int32_t) {
-  return WASI_BADF;
-}
-int32_t wasi_path_open(wasm_exec_env_t, int32_t, int32_t, uint32_t, uint32_t,
-                       int32_t, int64_t, int64_t, int32_t, uint32_t) {
+int32_t WasiFdRenumber(wasm_exec_env_t, int32_t, int32_t) { return WASI_BADF; }
+int32_t WasiPathOpen(wasm_exec_env_t, int32_t, int32_t, uint32_t, uint32_t,
+                     int32_t, int64_t, int64_t, int32_t, uint32_t) {
   return WASI_NOT_CAPABLE;
 }
 
 CNativeFunction g_wasi[] = {
-    {"fd_write", RawNative<&wasi_fd_write>(), "(iiii)i", nullptr},
-    {"clock_time_get", RawNative<&wasi_clock_time_get>(), "(iIi)i", nullptr},
-    {"random_get", RawNative<&wasi_random_get>(), "(ii)i", nullptr},
-    {"proc_exit", RawNative<&wasi_proc_exit>(), "(i)", nullptr},
-    {"args_sizes_get", RawNative<&wasi_sizes_get>(), "(ii)i", nullptr},
-    {"args_get", RawNative<&wasi_get_empty>(), "(ii)i", nullptr},
-    {"environ_sizes_get", RawNative<&wasi_sizes_get>(), "(ii)i", nullptr},
-    {"environ_get", RawNative<&wasi_get_empty>(), "(ii)i", nullptr},
-    {"fd_close", RawNative<&wasi_fd_close>(), "(i)i", nullptr},
-    {"fd_seek", RawNative<&wasi_fd_seek>(), "(iIii)i", nullptr},
-    {"fd_fdstat_get", RawNative<&wasi_fd_fdstat_get>(), "(ii)i", nullptr},
-    {"fd_fdstat_set_flags", RawNative<&wasi_fd_fdstat_set_flags>(), "(ii)i",
+    {"fd_write", RawNative<&WasiFdWrite>(), "(iiii)i", nullptr},
+    {"clock_time_get", RawNative<&WasiClockTimeGet>(), "(iIi)i", nullptr},
+    {"random_get", RawNative<&WasiRandomGet>(), "(ii)i", nullptr},
+    {"proc_exit", RawNative<&WasiProcExit>(), "(i)", nullptr},
+    {"args_sizes_get", RawNative<&WasiSizesGet>(), "(ii)i", nullptr},
+    {"args_get", RawNative<&WasiGetEmpty>(), "(ii)i", nullptr},
+    {"environ_sizes_get", RawNative<&WasiSizesGet>(), "(ii)i", nullptr},
+    {"environ_get", RawNative<&WasiGetEmpty>(), "(ii)i", nullptr},
+    {"fd_close", RawNative<&WasiFdClose>(), "(i)i", nullptr},
+    {"fd_seek", RawNative<&WasiFdSeek>(), "(iIii)i", nullptr},
+    {"fd_fdstat_get", RawNative<&WasiFdFdstatGet>(), "(ii)i", nullptr},
+    {"fd_fdstat_set_flags", RawNative<&WasiFdFdstatSetFlags>(), "(ii)i",
      nullptr},
-    {"fd_prestat_get", RawNative<&wasi_fd_prestat_get>(), "(ii)i", nullptr},
-    {"fd_prestat_dir_name", RawNative<&wasi_fd_prestat_dir_name>(), "(iii)i",
+    {"fd_prestat_get", RawNative<&WasiFdPrestatGet>(), "(ii)i", nullptr},
+    {"fd_prestat_dir_name", RawNative<&WasiFdPrestatDirName>(), "(iii)i",
      nullptr},
-    {"fd_read", RawNative<&wasi_fd_read>(), "(iiii)i", nullptr},
-    {"fd_renumber", RawNative<&wasi_fd_renumber>(), "(ii)i", nullptr},
-    {"path_open", RawNative<&wasi_path_open>(), "(iiiiiIIii)i", nullptr},
+    {"fd_read", RawNative<&WasiFdRead>(), "(iiii)i", nullptr},
+    {"fd_renumber", RawNative<&WasiFdRenumber>(), "(ii)i", nullptr},
+    {"path_open", RawNative<&WasiPathOpen>(), "(iiiiiIIii)i", nullptr},
 };
 
 } // namespace

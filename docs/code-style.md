@@ -5,6 +5,12 @@ gtasamf's C++ (`core/`, `loader/`, `tests/`) follows the code style of
 so that code moving between the two reads the same. This guide is that style as it applies here, with what's
 different about gtasamf and why. Code you write or change follows it, and reviewers hold pull requests to it.
 
+**Where the tree is.** `core/` and `tests/` have the names below, and the static-analysis job checks them
+(`core/.clang-tidy` and `tests/.clang-tidy` add `readability-identifier-naming`). Still to move:
+the loader's names (it's written C-style, as free `loader_`, `embed_` and `win32_` functions), the core's loose
+globals and free functions into their classes ("Where state lives", "Methods and functions"), and its few C-style
+casts. Until they move, code next to them follows this guide, not them.
+
 Formatting (indentation, braces, line length, the sort of `#include`s) is clang-format's, and static analysis is
 clang-tidy's: [CONTRIBUTING.md's Code style](../CONTRIBUTING.md#code-style). This guide covers what those tools
 can't check, or check only in part: names, where state lives, types, casts and comments.

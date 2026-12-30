@@ -58,8 +58,8 @@ int DefaultGuard(void (*pFn)(void *), void *pArg, unsigned long *pCode);
 struct CUiStats {
   uint64_t m_nMenuFrames = 0; // frames the game drew its menu
   uint64_t m_nNoticeFrames =
-      0;                  // frames the notice was drawn (SC-001: = menu_frames)
-  uint64_t ui_frames = 0; // frames the UI was open
+      0; // frames the notice was drawn (SC-001: = menu_frames)
+  uint64_t m_nUiFrames = 0; // frames the UI was open
   uint64_t m_nTotalUs = 0, m_nMaxUs = 0;
 };
 

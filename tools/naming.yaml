@@ -66,3 +66,28 @@ CheckOptions:
   readability-identifier-naming.HungarianNotation.CString.WideCharPointer: p
   readability-identifier-naming.HungarianNotation.CString.WideCharArray: a
   readability-identifier-naming.HungarianNotation.PrimitiveType.char: ""
+  readability-identifier-naming.HungarianNotation.PrimitiveType.uint8_t: n
+  readability-identifier-naming.HungarianNotation.PrimitiveType.uint16_t: n
+  readability-identifier-naming.HungarianNotation.PrimitiveType.uint32_t: n
+  readability-identifier-naming.HungarianNotation.PrimitiveType.uint64_t: n
+  readability-identifier-naming.HungarianNotation.PrimitiveType.int8_t: n
+  readability-identifier-naming.HungarianNotation.UserDefinedType.int8_t: n
+  readability-identifier-naming.HungarianNotation.PrimitiveType.int16_t: n
+  readability-identifier-naming.HungarianNotation.UserDefinedType.int16_t: n
+  readability-identifier-naming.HungarianNotation.PrimitiveType.int32_t: n
+  readability-identifier-naming.HungarianNotation.PrimitiveType.int64_t: n
+  readability-identifier-naming.HungarianNotation.PrimitiveType.size_t: n
+  readability-identifier-naming.HungarianNotation.PrimitiveType.ptrdiff_t: n
+  readability-identifier-naming.HungarianNotation.UserDefinedType.ptrdiff_t: n
+  readability-identifier-naming.HungarianNotation.PrimitiveType.uintptr_t: n
+  readability-identifier-naming.HungarianNotation.UserDefinedType.uintptr_t: n
+  readability-identifier-naming.HungarianNotation.PrimitiveType.intptr_t: n
+  readability-identifier-naming.HungarianNotation.UserDefinedType.intptr_t: n
+  readability-identifier-naming.HungarianNotation.DerivedType.FunctionPointer: p
+  readability-identifier-naming.StructIgnoredRegexp: '^Im[A-Z].*'
+  readability-identifier-naming.ClassIgnoredRegexp: '^Im[A-Z].*'
+  # a pointer member is m_p whatever it points to (docs/code-style.md); clang-tidy would add the pointee's letter
+  readability-identifier-naming.PublicMemberIgnoredRegexp: '^m_p[A-Z].*'
+  readability-identifier-naming.PrivateMemberIgnoredRegexp: '^m_p[A-Z].*'
+  readability-identifier-naming.ProtectedMemberIgnoredRegexp: '^m_p[A-Z].*'
+  readability-identifier-naming.ClassMemberIgnoredRegexp: '^ms_p[A-Z].*'

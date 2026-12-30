@@ -86,7 +86,7 @@ struct CFakeStreaming : gtasamf::resources::CStreamingAccess {
   std::vector<gtasamf::resources::CStreamingSlot> m_Slots;
   uint32_t m_nBuffer = 16;
   bool m_bCanGrow = true;
-  std::vector<std::pair<std::string, int>> by_name;
+  std::vector<std::pair<std::string, int>> m_ByName;
 
   int ArchiveCount() const override { return int(m_Archives.size()); }
   std::string ArchiveName(int i) const override {
@@ -118,7 +118,7 @@ struct CFakeStreaming : gtasamf::resources::CStreamingAccess {
     return true;
   }
   int SlotForName(std::string_view n) const override {
-    for (auto &[name, slot] : by_name)
+    for (auto &[name, slot] : m_ByName)
       if (name == n)
         return slot;
     return -1;

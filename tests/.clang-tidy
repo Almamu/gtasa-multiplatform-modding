@@ -1,4 +1,93 @@
-# The repository's checks, but bugprone-unchecked-optional-access: a test reads an optional after doctest's
-# REQUIRE(x), which ends the test when x is empty; the check can't follow that through the macro.
+# The repository's checks and docs/code-style.md's names (tools/naming.yaml's options; keep the two the same), but
+# bugprone-unchecked-optional-access: a test reads an optional after doctest's REQUIRE(x), which ends the test when x
+# is empty; the check can't follow that through the macro.
 InheritParentConfig: true
-Checks: '-bugprone-unchecked-optional-access'
+Checks: 'readability-identifier-naming,-bugprone-unchecked-optional-access'
+CheckOptions:
+  readability-identifier-naming.ClassCase: CamelCase
+  readability-identifier-naming.ClassPrefix: C
+  readability-identifier-naming.StructCase: CamelCase
+  readability-identifier-naming.StructPrefix: C
+  readability-identifier-naming.EnumCase: CamelCase
+  readability-identifier-naming.EnumPrefix: e
+  readability-identifier-naming.EnumConstantCase: UPPER_CASE
+  readability-identifier-naming.MethodCase: CamelCase
+  readability-identifier-naming.FunctionCase: CamelCase
+  readability-identifier-naming.FunctionIgnoredRegexp: "^(gtasamf_.*|main|WinMain|wWinMain|DllMain)$"
+  readability-identifier-naming.PrivateMemberCase: CamelCase
+  readability-identifier-naming.PrivateMemberPrefix: m_
+  readability-identifier-naming.PrivateMemberHungarianPrefix: On
+  readability-identifier-naming.PublicMemberCase: CamelCase
+  readability-identifier-naming.PublicMemberPrefix: m_
+  readability-identifier-naming.PublicMemberHungarianPrefix: On
+  readability-identifier-naming.ClassMemberCase: CamelCase
+  readability-identifier-naming.ClassMemberPrefix: ms_
+  readability-identifier-naming.ClassMemberHungarianPrefix: On
+  readability-identifier-naming.ParameterCase: camelBack
+  readability-identifier-naming.PointerParameterCase: CamelCase
+  readability-identifier-naming.PointerParameterPrefix: p
+  readability-identifier-naming.LocalVariableCase: camelBack
+  readability-identifier-naming.LocalPointerCase: CamelCase
+  readability-identifier-naming.LocalPointerPrefix: p
+  readability-identifier-naming.ConstexprVariableCase: UPPER_CASE
+  readability-identifier-naming.GlobalConstantCase: UPPER_CASE
+  readability-identifier-naming.HungarianNotation.PrimitiveType.int: n
+  readability-identifier-naming.HungarianNotation.PrimitiveType.unsigned-int: n
+  readability-identifier-naming.HungarianNotation.PrimitiveType.long: n
+  readability-identifier-naming.HungarianNotation.PrimitiveType.unsigned-long: n
+  readability-identifier-naming.HungarianNotation.PrimitiveType.long-long: n
+  readability-identifier-naming.HungarianNotation.PrimitiveType.unsigned-long-long: n
+  readability-identifier-naming.HungarianNotation.PrimitiveType.short: n
+  readability-identifier-naming.HungarianNotation.PrimitiveType.unsigned-short: n
+  readability-identifier-naming.HungarianNotation.PrimitiveType.bool: b
+  readability-identifier-naming.HungarianNotation.PrimitiveType.float: f
+  readability-identifier-naming.HungarianNotation.PrimitiveType.double: f
+  readability-identifier-naming.HungarianNotation.UserDefinedType.uint8_t: n
+  readability-identifier-naming.HungarianNotation.UserDefinedType.uint16_t: n
+  readability-identifier-naming.HungarianNotation.UserDefinedType.uint32_t: n
+  readability-identifier-naming.HungarianNotation.UserDefinedType.uint64_t: n
+  readability-identifier-naming.HungarianNotation.UserDefinedType.int32_t: n
+  readability-identifier-naming.HungarianNotation.UserDefinedType.int64_t: n
+  readability-identifier-naming.HungarianNotation.UserDefinedType.size_t: n
+  readability-identifier-naming.HungarianNotation.UserDefinedType.std::uint8_t: n
+  readability-identifier-naming.HungarianNotation.UserDefinedType.std::uint16_t: n
+  readability-identifier-naming.HungarianNotation.UserDefinedType.std::uint32_t: n
+  readability-identifier-naming.HungarianNotation.UserDefinedType.std::uint64_t: n
+  readability-identifier-naming.HungarianNotation.UserDefinedType.std::int8_t: n
+  readability-identifier-naming.HungarianNotation.UserDefinedType.std::int16_t: n
+  readability-identifier-naming.HungarianNotation.UserDefinedType.std::int32_t: n
+  readability-identifier-naming.HungarianNotation.UserDefinedType.std::int64_t: n
+  readability-identifier-naming.HungarianNotation.UserDefinedType.std::size_t: n
+  readability-identifier-naming.HungarianNotation.UserDefinedType.std::ptrdiff_t: n
+  readability-identifier-naming.HungarianNotation.UserDefinedType.std::uintptr_t: n
+  readability-identifier-naming.HungarianNotation.UserDefinedType.std::intptr_t: n
+  readability-identifier-naming.HungarianNotation.CString.CharPointer: p
+  readability-identifier-naming.HungarianNotation.CString.CharArray: a
+  readability-identifier-naming.HungarianNotation.CString.WideCharPointer: p
+  readability-identifier-naming.HungarianNotation.CString.WideCharArray: a
+  readability-identifier-naming.HungarianNotation.PrimitiveType.char: ""
+  readability-identifier-naming.HungarianNotation.PrimitiveType.uint8_t: n
+  readability-identifier-naming.HungarianNotation.PrimitiveType.uint16_t: n
+  readability-identifier-naming.HungarianNotation.PrimitiveType.uint32_t: n
+  readability-identifier-naming.HungarianNotation.PrimitiveType.uint64_t: n
+  readability-identifier-naming.HungarianNotation.PrimitiveType.int8_t: n
+  readability-identifier-naming.HungarianNotation.UserDefinedType.int8_t: n
+  readability-identifier-naming.HungarianNotation.PrimitiveType.int16_t: n
+  readability-identifier-naming.HungarianNotation.UserDefinedType.int16_t: n
+  readability-identifier-naming.HungarianNotation.PrimitiveType.int32_t: n
+  readability-identifier-naming.HungarianNotation.PrimitiveType.int64_t: n
+  readability-identifier-naming.HungarianNotation.PrimitiveType.size_t: n
+  readability-identifier-naming.HungarianNotation.PrimitiveType.ptrdiff_t: n
+  readability-identifier-naming.HungarianNotation.UserDefinedType.ptrdiff_t: n
+  readability-identifier-naming.HungarianNotation.PrimitiveType.uintptr_t: n
+  readability-identifier-naming.HungarianNotation.UserDefinedType.uintptr_t: n
+  readability-identifier-naming.HungarianNotation.PrimitiveType.intptr_t: n
+  readability-identifier-naming.HungarianNotation.UserDefinedType.intptr_t: n
+  readability-identifier-naming.HungarianNotation.DerivedType.FunctionPointer: p
+  readability-identifier-naming.StructIgnoredRegexp: '^Im[A-Z].*'
+  readability-identifier-naming.ClassIgnoredRegexp: '^Im[A-Z].*'
+  # a pointer member is m_p whatever it points to (docs/code-style.md); clang-tidy would add the pointee's letter
+  readability-identifier-naming.PublicMemberIgnoredRegexp: '^m_p[A-Z].*'
+  readability-identifier-naming.PrivateMemberIgnoredRegexp: '^m_p[A-Z].*'
+  readability-identifier-naming.ProtectedMemberIgnoredRegexp: '^m_p[A-Z].*'
+  readability-identifier-naming.ClassMemberIgnoredRegexp: '^ms_p[A-Z].*'

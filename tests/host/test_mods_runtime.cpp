@@ -57,12 +57,12 @@ struct CCtx : CWasiSink {
   void WriteLine(int, std::string_view l) override { m_Lines.emplace_back(l); }
 };
 
-int32_t host_add(void *pEnv, int32_t a, int32_t b) {
+int32_t HostAdd(void *pEnv, int32_t a, int32_t b) {
   return a + b + static_cast<CCtx *>(CRuntime::ContextOf(pEnv))->m_nBase;
 }
 
 CNativeFunction g_test[] = {
-    {"host_add", RawNative<&host_add>(), "(ii)i", nullptr}};
+    {"host_add", RawNative<&HostAdd>(), "(ii)i", nullptr}};
 
 struct CFixture {
   std::unique_ptr<CRuntime> m_Rt;

@@ -313,6 +313,8 @@ and calling them straight from the game's source makes embedding simpler.
 - **Code style**: The host-side C++ (`core/`, `loader/`, `tests/`) MUST follow
   `docs/code-style.md`, which is sa_modern's code style as it applies here, so that code reads the
   same on both sides of the embedding.
+  - Migration: the existing code is brought to the style in follow-up changes, listed in
+    `docs/code-style.md` ("Where the tree is"); until then, new and changed code follows the guide.
   - Formatting MUST be clang-format's with LLVM's style (`.clang-format`), at the pinned version
     (21.1.8), checked by CI's `format` job (`tools/format.py --check`).
   - Static analysis MUST pass: clang-tidy at the same pinned version with the repository's

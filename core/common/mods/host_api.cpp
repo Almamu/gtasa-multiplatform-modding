@@ -971,13 +971,13 @@ const std::vector<CScriptFile> *FilesOf(CModContext *pC) {
   return pC && pC->m_pRecord ? &pC->m_pRecord->m_Manifest.m_Files : nullptr;
 }
 
-int32_t rt_file_count(wasm_exec_env_t pEnv) {
+int32_t RtFileCount(wasm_exec_env_t pEnv) {
   auto *pF = FilesOf(ctx_of(pEnv));
   return pF ? static_cast<int32_t>(pF->size()) : 0;
 }
 
-int32_t rt_file_info(wasm_exec_env_t pEnv, int32_t index, uint32_t name,
-                     uint32_t cap, uint32_t nameLen, uint32_t size) {
+int32_t RtFileInfo(wasm_exec_env_t pEnv, int32_t index, uint32_t name,
+                   uint32_t cap, uint32_t nameLen, uint32_t size) {
   CModContext *pC = ctx_of(pEnv);
   auto *pF = FilesOf(pC);
   if (!pF)
@@ -998,8 +998,8 @@ int32_t rt_file_info(wasm_exec_env_t pEnv, int32_t index, uint32_t name,
   return HOST_OK;
 }
 
-int32_t rt_file_read(wasm_exec_env_t pEnv, int32_t index, uint32_t buffer,
-                     uint32_t cap) {
+int32_t RtFileRead(wasm_exec_env_t pEnv, int32_t index, uint32_t buffer,
+                   uint32_t cap) {
   CModContext *pC = ctx_of(pEnv);
   auto *pF = FilesOf(pC);
   if (!pF)
@@ -1017,7 +1017,7 @@ int32_t rt_file_read(wasm_exec_env_t pEnv, int32_t index, uint32_t buffer,
   return static_cast<int32_t>(n);
 }
 
-int32_t rt_entry(wasm_exec_env_t pEnv, uint32_t buffer, uint32_t cap) {
+int32_t RtEntry(wasm_exec_env_t pEnv, uint32_t buffer, uint32_t cap) {
   CModContext *pC = ctx_of(pEnv);
   if (!pC || !pC->m_pRecord)
     return HOST_E_ARG;
@@ -1033,7 +1033,7 @@ int32_t rt_entry(wasm_exec_env_t pEnv, uint32_t buffer, uint32_t cap) {
 
 // A script error that escaped: the mod faults with the runtime's message
 // (MOD_FAULT fault="...").
-void rt_fail(wasm_exec_env_t pEnv, uint32_t msg, uint32_t len) {
+void RtFail(wasm_exec_env_t pEnv, uint32_t msg, uint32_t len) {
   CModContext *pC = ctx_of(pEnv);
   if (!pC || !pC->m_pManager)
     return;
@@ -1064,8 +1064,8 @@ std::optional<std::string_view> RtName(CModContext *pC, const char *pFn,
 
 // The value of set.name into out_value: OK or E_NOT_FOUND. An empty name asks
 // whether the set exists, and gives its entry count.
-int32_t rt_game_value(wasm_exec_env_t pEnv, uint32_t set, uint32_t setLen,
-                      uint32_t name, uint32_t nameLen, uint32_t outValue) {
+int32_t RtGameValue(wasm_exec_env_t pEnv, uint32_t set, uint32_t setLen,
+                    uint32_t name, uint32_t nameLen, uint32_t outValue) {
   CModContext *pC = ctx_of(pEnv);
   if (!pC)
     return HOST_E_ARG;
@@ -1099,9 +1099,9 @@ bool RtPutName(CModContext *pC, const char *pFn, std::string_view text,
 
 // The index-th entry of set, in the game's order: its name and value. OK or
 // E_NOT_FOUND.
-int32_t rt_game_entry(wasm_exec_env_t pEnv, uint32_t set, uint32_t setLen,
-                      int32_t index, uint32_t name, uint32_t cap,
-                      uint32_t outLen, uint32_t outValue) {
+int32_t RtGameEntry(wasm_exec_env_t pEnv, uint32_t set, uint32_t setLen,
+                    int32_t index, uint32_t name, uint32_t cap, uint32_t outLen,
+                    uint32_t outValue) {
   CModContext *pC = ctx_of(pEnv);
   if (!pC)
     return HOST_E_ARG;
@@ -1123,9 +1123,9 @@ int32_t rt_game_entry(wasm_exec_env_t pEnv, uint32_t set, uint32_t setLen,
 }
 
 // The first name set gives value (aliases come after it). OK or E_NOT_FOUND.
-int32_t rt_game_name(wasm_exec_env_t pEnv, uint32_t set, uint32_t setLen,
-                     int32_t value, uint32_t name, uint32_t cap,
-                     uint32_t outLen) {
+int32_t RtGameName(wasm_exec_env_t pEnv, uint32_t set, uint32_t setLen,
+                   int32_t value, uint32_t name, uint32_t cap,
+                   uint32_t outLen) {
   CModContext *pC = ctx_of(pEnv);
   if (!pC)
     return HOST_E_ARG;
@@ -1144,14 +1144,14 @@ int32_t rt_game_name(wasm_exec_env_t pEnv, uint32_t set, uint32_t setLen,
 }
 
 CNativeFunction g_rt_natives[] = {
-    {"file_count", RawNative<&rt_file_count>(), "()i", nullptr},
-    {"file_info", RawNative<&rt_file_info>(), "(iiiii)i", nullptr},
-    {"file_read", RawNative<&rt_file_read>(), "(iii)i", nullptr},
-    {"entry", RawNative<&rt_entry>(), "(ii)i", nullptr},
-    {"fail", RawNative<&rt_fail>(), "(ii)", nullptr},
-    {"game_value", RawNative<&rt_game_value>(), "(iiiii)i", nullptr},
-    {"game_entry", RawNative<&rt_game_entry>(), "(iiiiiii)i", nullptr},
-    {"game_name", RawNative<&rt_game_name>(), "(iiiiii)i", nullptr},
+    {"file_count", RawNative<&RtFileCount>(), "()i", nullptr},
+    {"file_info", RawNative<&RtFileInfo>(), "(iiiii)i", nullptr},
+    {"file_read", RawNative<&RtFileRead>(), "(iii)i", nullptr},
+    {"entry", RawNative<&RtEntry>(), "(ii)i", nullptr},
+    {"fail", RawNative<&RtFail>(), "(ii)", nullptr},
+    {"game_value", RawNative<&RtGameValue>(), "(iiiii)i", nullptr},
+    {"game_entry", RawNative<&RtGameEntry>(), "(iiiiiii)i", nullptr},
+    {"game_name", RawNative<&RtGameName>(), "(iiiiii)i", nullptr},
 };
 
 } // namespace

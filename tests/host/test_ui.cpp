@@ -210,7 +210,7 @@ TEST_CASE("F10 opens and closes the UI from the menu; input is swallowed while "
   CHECK(s.Logged("UI_CLOSE: by=key"));
   s.Frame(true);
   CHECK_FALSE(s.Frame(true));
-  CHECK(s.m_Ui.Stats().ui_frames > 0);
+  CHECK(s.m_Ui.Stats().m_nUiFrames > 0);
 }
 
 TEST_CASE("F10 outside the menu does nothing") {

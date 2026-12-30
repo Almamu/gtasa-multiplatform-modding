@@ -70,8 +70,8 @@ gtasamf_i32 CCoreSession::Start(const gtasamf_loader_info *pInfo) {
   if (!pInfo || pInfo->struct_size < GTASAMF_LOADER_INFO_V1_0_SIZE)
     return GTASAMF_START_FAILED;
   if (m_State.State() != CORE_STATE_LOADED) {
-    auto m_Outcome = m_State.Outcome();
-    return m_Outcome ? ToStartCode(*m_Outcome) : GTASAMF_START_FAILED;
+    auto outcome = m_State.Outcome();
+    return outcome ? ToStartCode(*outcome) : GTASAMF_START_FAILED;
   }
 
   // gtasamf_loader_info is only valid during this call: the backend copies what

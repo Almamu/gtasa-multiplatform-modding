@@ -65,11 +65,13 @@ A finding is fixed, not silenced. Where the code is right and a check can't see 
 `// NOLINTNEXTLINE(<check>)`. `.clang-tidy` lists what's left out and why.
 
 **Names.** `tools/naming.yaml` is docs/code-style.md's naming as clang-tidy's `readability-identifier-naming` checks
-it; `tools/rename.py` applies it across units and builds (it renamed the tree once, and is kept for code brought in
-from before). Run it to check a change's new names:
+it. `core/.clang-tidy` and `tests/.clang-tidy` add that check, with the same options, so `tools/tidy.py` and the
+static-analysis job check the names of `core/` and `tests/` (the loader isn't renamed yet: docs/code-style.md).
+`tools/rename.py` applies the naming across units and builds; it renamed the tree once, and is kept for code
+brought in from before:
 
 ```sh
-nix shell nixpkgs#llvmPackages_21.clang-tools -c clang-tidy -p build/host --config-file=tools/naming.yaml <file>
+python3 tools/rename.py -p build/host -p build/embed-linux-x86_64   # then the build's errors: tools/rename_fixups.py
 ```
 
 clang-format sorts the `#include`s of each block, a block being the lines between blank lines or comments. Where the

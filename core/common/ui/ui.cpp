@@ -168,7 +168,7 @@ void CUi::Shutdown(bool releaseRw) {
         "max_us=%llu",
         static_cast<unsigned long long>(m_Stats.m_nMenuFrames),
         static_cast<unsigned long long>(m_Stats.m_nNoticeFrames),
-        static_cast<unsigned long long>(m_Stats.ui_frames),
+        static_cast<unsigned long long>(m_Stats.m_nUiFrames),
         static_cast<unsigned long long>(m_Stats.m_nTotalUs /
                                         m_Stats.m_nMenuFrames),
         static_cast<unsigned long long>(m_Stats.m_nMaxUs));
@@ -382,7 +382,7 @@ void CUi::AfterDrawMenu(bool menuActive, uint32_t gameState) {
   pDl->PopClipRect();
 
   if (m_bOpen) {
-    ++m_Stats.ui_frames;
+    ++m_Stats.m_nUiFrames;
     DrawWindowList();
     DrawPanels();
   }

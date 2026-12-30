@@ -36,7 +36,7 @@ struct CWorld {
     m_Game.m_Slots[1] = {0, 3, 2, 0, 2};
     m_Game.m_Slots[2] = {0, 5, 1, 0, -1};
     m_Game.m_Slots[3] = {0, 0, 0, 0, -1};
-    m_Game.by_name = {{"new.dff", 3}};
+    m_Game.m_ByName = {{"new.dff", 3}};
   }
   std::shared_ptr<const CIndex> Index(const std::vector<std::string> &files,
                                       const std::string &pack = "p") {
