@@ -1,7 +1,9 @@
-/* The fake backend's known state for the conformance mods (spec 006, tasks T023, T028a). The host
- * test (tests/host/test_mods_conformance.cpp) puts exactly this in the fake backend and sets the
- * mod's setting conformance.strict = 1; the mods then check these values. In game, without the
- * setting, they check plausibility instead. Plain C, shared by the mods and the host test. */
+/* The fake backend's known state for the conformance mods (spec 006, tasks
+ * T023, T028a). The host test (tests/host/test_mods_conformance.cpp) puts
+ * exactly this in the fake backend and sets the mod's setting
+ * conformance.strict = 1; the mods then check these values. In game, without
+ * the setting, they check plausibility instead. Plain C, shared by the mods and
+ * the host test. */
 #ifndef GTASAMF_CONFORMANCE_KNOWN_STATE_H
 #define GTASAMF_CONFORMANCE_KNOWN_STATE_H
 

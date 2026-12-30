@@ -1,7 +1,7 @@
 # CTest guard (T056, SC-006, constitution Principle II): the loader must stay small enough to
 # review in one sitting. Counts non-blank, non-comment-only lines of the ASI loader (loader/pc,
 # common, win32) or, with SUBDIR, of other folders (the embed glue: loader/embed, 002 SC-006).
-# Usage: cmake -DROOT=<repo> -DLIMIT=500 [-DSUBDIR=loader/embed] -P CheckLoaderSize.cmake
+# Usage: cmake -DROOT=<repo> -DLIMIT=600 [-DSUBDIR=loader/embed] -P CheckLoaderSize.cmake
 
 if(NOT SUBDIR)
   set(SUBDIR "loader/pc,loader/common,loader/win32") # the ASI loader

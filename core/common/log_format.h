@@ -1,5 +1,6 @@
 // Core log-line formatting (contracts/log-format.md). Platform-neutral.
-// Must produce exactly the same bytes as loader/common/log_line for the same input.
+// Must produce exactly the same bytes as loader/common/log_line for the same
+// input.
 #pragma once
 
 #include <string>
@@ -11,8 +12,10 @@ namespace gtasamf {
 
 enum class LogLevel { Debug, Info, Warn, Error };
 
-// "<time> <LEVEL> [<component>] <event>: <message>\r\n", CR/LF in message escaped as \r / \n.
-std::string format_log_line(const gtasamf_time& time, LogLevel level, std::string_view component,
-                            std::string_view event, std::string_view message);
+// "<time> <LEVEL> [<component>] <event>: <message>\r\n", CR/LF in message
+// escaped as \r / \n.
+std::string format_log_line(const gtasamf_time &time, LogLevel level,
+                            std::string_view component, std::string_view event,
+                            std::string_view message);
 
 } // namespace gtasamf

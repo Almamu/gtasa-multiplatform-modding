@@ -257,8 +257,9 @@ and that the log names the specific failure.
   more than 1 second compared to the same machine without it.
 - **SC-005**: Using only the session log, a developer can determine within 1 minute which loader
   and core versions ran, which build was detected, and why startup succeeded or failed.
-- **SC-006**: The loader is small enough to review in full in one sitting (target: under 500
-  lines of source), as required by constitution Principle II.
+- **SC-006**: The loader is small enough to review in full in one sitting (target: under 600
+  lines of source), as required by constitution Principle II. (500 until 2026-12-30: the code
+  formatted to LLVM's 80 columns, sa_modern's style, wraps the same 494 lines into 528.)
 
 ## Assumptions
 

@@ -1,6 +1,7 @@
-// Spec 008 on retail PC 1.0: the resource packs' hooks and the streaming table over named data
-// (contracts/embed-resources.md). Every target is a function start or a datum from the symbols file,
-// named by key (GTASAMF_SYMBOL); a kind is available only if all of its targets and data resolve.
+// Spec 008 on retail PC 1.0: the resource packs' hooks and the streaming table
+// over named data (contracts/embed-resources.md). Every target is a function
+// start or a datum from the symbols file, named by key (GTASAMF_SYMBOL); a kind
+// is available only if all of its targets and data resolve.
 #pragma once
 
 #include <filesystem>
@@ -17,19 +18,20 @@ namespace gtasamf::pc {
 
 class PcResources {
 public:
-    using Log = std::function<void(const HookLogLine&)>;
+  using Log = std::function<void(const HookLogLine &)>;
 
-    // Hooks the targets of the archives, loose, sounds and tracks kinds; logs a
-    // HOOK line per target.
-    void install(CodePatcher& patcher, const SymbolTable& table, const std::filesystem::path& game_root, Log log);
-    void remove(Log log);
+  // Hooks the targets of the archives, loose, sounds and tracks kinds; logs a
+  // HOOK line per target.
+  void install(CodePatcher &patcher, const SymbolTable &table,
+               const std::filesystem::path &game_root, Log log);
+  void remove(Log log);
 
-    resources::session::Kinds kinds() const { return kinds_; }
-    resources::StreamingAccess* streaming();
+  resources::session::Kinds kinds() const { return kinds_; }
+  resources::StreamingAccess *streaming();
 
 private:
-    resources::session::Kinds kinds_;
-    std::unique_ptr<HookRegistry> archives_, loose_, sounds_, tracks_;
+  resources::session::Kinds kinds_;
+  std::unique_ptr<HookRegistry> archives_, loose_, sounds_, tracks_;
 };
 
 } // namespace gtasamf::pc
