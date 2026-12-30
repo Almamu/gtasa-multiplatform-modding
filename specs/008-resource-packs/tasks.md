@@ -155,7 +155,7 @@ and a changed HUD texture (`models/hud.txd`) show; the game's files' hashes unch
 - [X] T021 [US1] Register the resources session and hooks in the PC core start
   (`core/platform/windows/core_entry.cpp`), after 004's hooks; `cuts.img` reported unavailable.
   *Done*: `cuts.img` (not a streaming archive) is `PACK_PROBLEM problem=unknown-archive`.
-- [ ] T022 [US1] Build the core on the laptop (amf12, MSVC x86) and run quickstart R1 on retail
+- [X] T022 [US1] Build the core on the laptop (amf12, MSVC x86) and run quickstart R1 on retail
   (`C:\gtasa-test\sym3-game`, the 006 setup backed up and restored after as in 007): record in
   `docs/verification/resource-packs.md`, with SC-005's before/after hashes of every file under the
   game folder but `gtasamf/` and `resourcepacks/`.
@@ -179,7 +179,7 @@ names the winner.
 - [X] T024 [US2] Implement `core/common/ui/ui_resource_packs.cpp/.h` (contracts/window.md) until T023
   passes, and add the page next to Mods in gtasamf's window (`core/common/ui/ui_mods_window.cpp`'s
   tab bar).
-- [ ] T025 [US2] Run quickstart R2 on retail (order applied at the next start in this phase);
+- [X] T025 [US2] Run quickstart R2 on retail (order applied at the next start in this phase);
   record it.
 
 ---
@@ -242,7 +242,7 @@ sounds of a bank combine.
   *Done differently*: `GetSoundBuffer`/`GetLoopOffset` after, `GetDataStream` before (an Ogg override
   streamed as is); `UpdateVirtualChannels`, `Service`, `ReadTrackHeader` not hooked on retail; WAV tracks
   on retail are `track-format-not-supported` (research R4/R5 "As built").
-- [ ] T033 [US1] Run quickstart R4 on retail; record it.
+- [X] T033 [US1] Run quickstart R4 on retail; record it.
 
 ---
 
@@ -259,7 +259,7 @@ sounds of a bank combine.
   (`core/common/mods/mod_manager.cpp`): enable, disable and fault rebuild the index (live, as US3).
   *Done differently*: in `mods_session.cpp` (`resources_follow`, each frame and after a toggle), not
   `mod_manager.cpp`: the manager stays unaware of resources.
-- [ ] T036 [US4] Run quickstart R5 on retail; record it.
+- [X] T036 [US4] Run quickstart R5 on retail; record it.
 
 ---
 

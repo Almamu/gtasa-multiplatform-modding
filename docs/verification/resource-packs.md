@@ -75,8 +75,43 @@ RoSA is verified there. The retail runs also found three problems, fixed in this
 - `CFileMgr::OpenFile` is a tail jump, so the loose kind hooks `fopen`;
 - `player.img` was registered too late to be matched.
 
+## R1, R2, R4, R5 on retail PC 1.0 (2026-12-30)
+
+Retail PC 1.0 (`C:\gtasa-test\r08-game`, the compact exe with the ASI loader), core from `main` after
+gtasamf#18 plus the `PACK_SERVED` lines for archive entries, sounds and tracks. Each run starts a new
+game, skips the intro and takes a screenshot in the alley where the BMX is. The test packs use only the
+game's own files:
+- `a-swap`: `vehicles/bmx.txd` is the game's `infernus.txd`, so the BMX's textures are missing;
+  `hud/hud.txd` is the game's `particle.txd`, so the HUD's are.
+- `b-originals`: the game's own `bmx.txd` and `hud.txd`.
+- `c-tones`: 3,020 short tones as `audio/sfx/GENRL/Bank_N/sound_N.wav` and `FEET/...`.
+
+- **R1** (`a-swap` alone): the HUD's weapon icon is white, the radar is a black square and the BMX is
+  untextured. `PACK_SERVED key="models/hud.txd" kind=loose` and `key="name|bmx.txd" kind=archive`.
+- **R2** (both packs): with `a-swap` above `b-originals` (the order new packs take, folder order), the
+  swapped files show (`PACK_CONFLICT key="name|hud.txd" winner=a-swap`). With the order saved the other
+  way in `gtasamf\resourcepacks.ini`, the originals show and `winner=b-originals`. The order applies
+  from the next start: the window's live change is R3.
+- **R4** (`c-tones`): the game takes pack sounds as it plays them, among them `PACK_SERVED
+  key="sfx|genrl|53|9" kind=sound`, `sfx|genrl|54|8`, `sfx|genrl|12|1`, `sfx|genrl|33|3`, and the
+  footsteps `sfx|feet|1|2`, `1|5`, `1|6`, `1|7`. No problems were logged. The laptop had no audio
+  device, so they were handed over but not heard. Tracks weren't covered by this run.
+- **R5** (`a-swap`'s files in the C conformance mod's `resources/`, no packs):
+  - mod enabled: the entry `mod:conformance-c` is listed (`enabled=1`) and both files are served;
+  - mod disabled in `gtasamf\mods.ini`: the entry is listed `enabled=0`, the order is empty and nothing
+    is served.
+- **Game files unchanged.** The SHA-256 of `models\gta3.img`, `gta_int.img`, `player.img`,
+  `data\gta.dat` and `models\hud.txd` were the same before and after all the runs.
+- **A first R1 attempt with RoSA's Ganton dictionaries showed nothing in the alley.** The game read all
+  11 from the pack (`PACK_SERVED`), so they don't texture that spot. Hence the swapped files, which are
+  always in view.
+
 ## Pending
 
-R1–R5 and R8 in game on retail (T022, T025, T028, T033, T036, T050). These wait for the laptop, which another
-session's runs are using. After that come R6 (scale, T040), R7 (a kind left out, T041) and
-sa_modern (T037–T039).
+- **Retail:**
+  - R3, the window's live change (T028). Clicks don't reach the retail game, so it's a manual run.
+  - Tracks.
+  - R8's case with `modloader.asi` installed (T050).
+- **On hold:** R6 (scale, T040), held at the user's request while this machine is busy.
+- **Not started:** R7 (a kind left out, T041).
+- **sa_modern:** sounds and tracks aren't called yet.

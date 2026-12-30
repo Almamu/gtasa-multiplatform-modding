@@ -278,6 +278,7 @@ bool StreamingOverrides::read(int channel, void* buffer, std::uint32_t posn, std
         channels_[channel] = Channel::Busy;
         jobs_.push_back({channel, buffer, it->second.file, sectors, it->second.offset, it->second.key});
     }
+    if (served_ && served_keys_.insert(it->second.key).second) served_(it->second.key);
     cv_.notify_all();
     return true;
 }

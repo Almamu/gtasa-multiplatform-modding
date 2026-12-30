@@ -155,6 +155,9 @@ void start(const Paths& paths, const Kinds& kinds, std::vector<ModResources> mod
                   " cache=" + (cache ? "wav" : "none"));
         g->audio = std::make_unique<AudioOverrides>(std::move(keys), std::move(cache),
                                                    [](const std::string& m) { write(LogLevel::Warn, "PACK_PROBLEM", m); });
+        g->audio->on_served([](const std::string& key, const char* kind) {
+            write(LogLevel::Debug, "PACK_SERVED", "key=" + qstr(key) + " kind=" + kind);
+        });
     }
     rebuild("start");
     save_list(paths.state_dir / "resourcepacks.ini", g->order);
@@ -183,6 +186,7 @@ void set_streaming(StreamingAccess* access)
     g->access = access;
     g->streaming = std::make_unique<StreamingOverrides>(*access);
     g->streaming->on_read_failed([](const std::string& m) { write(LogLevel::Warn, "PACK_PROBLEM", m + " problem=read-failed"); });
+    g->streaming->on_served([](const std::string& key) { write(LogLevel::Debug, "PACK_SERVED", "key=" + qstr(key) + " kind=archive"); });
 }
 
 StreamingOverrides* streaming() { return g ? g->streaming.get() : nullptr; }

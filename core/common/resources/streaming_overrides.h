@@ -37,6 +37,8 @@ public:
     explicit StreamingOverrides(StreamingAccess& access);
     // A read the core couldn't make (the reader thread calls it): "key=... file=... offset=... sectors=... got=..."
     void on_read_failed(std::function<void(const std::string&)> report) { read_failed_ = std::move(report); }
+    // The first read of each recorded entry (the game's thread that calls CdStreamRead): its key
+    void on_served(std::function<void(const std::string&)> report) { served_ = std::move(report); }
     ~StreamingOverrides();
 
     // After the game loaded archive `image`'s directory (CStreaming::LoadCdDirectory(char const*,int),
@@ -112,6 +114,8 @@ private:
     std::set<std::string> matched_; // named keys applied to an archive's slot
     std::size_t added_ = 0;
     std::function<void(const std::string&)> read_failed_;
+    std::function<void(const std::string&)> served_;
+    std::set<std::string> served_keys_; // keys reported once
     const Index* kept_index_ = nullptr; // the latest index (snapshots live until the session stops)
     std::set<int> kept_checked_;         // archives kept_apart has looked at
 

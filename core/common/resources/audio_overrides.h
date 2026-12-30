@@ -11,6 +11,7 @@
 #include <functional>
 #include <filesystem>
 #include <map>
+#include <set>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -91,7 +92,7 @@ public:
     // CAETrackLoader::GetDataStream: the cached WAV for the game's track, or nothing. The stream thread.
     std::optional<std::filesystem::path> track(const Index* index, int track);
     // The pack's own file for the game's track (a build whose decoder reads it as is: PC's Vorbis). Any thread.
-    std::optional<std::filesystem::path> track_source(const Index* index, int track) const;
+    std::optional<std::filesystem::path> track_source(const Index* index, int track);
     // The loop start (in frames) to give the game for a replacement: its smpl loop if it has one that fits
     // the game's 16-bit field, else from the start if the game's sound looped (`original` != -1), else -1.
     static int loop_start(const Pcm& replacement, int original);
@@ -100,11 +101,17 @@ public:
 
     const AudioKeys& keys() const { return keys_; }
     TrackCache* cache() { return cache_.get(); }
+    // The first time each pack sound or track is handed to the game (PACK_SERVED, debug).
+    void on_served(std::function<void(const std::string&, const char*)> report) { served_ = std::move(report); }
 
 private:
     AudioKeys keys_;
     std::unique_ptr<TrackCache> cache_;
     std::function<void(const std::string&)> problem_;
+    std::function<void(const std::string&, const char*)> served_; // key, kind
+    std::set<std::string> served_keys_;
+    std::mutex served_mutex_;
+    void note_served(const std::string& key, const char* kind);
     std::mutex mutex_;
     std::map<std::string, std::unique_ptr<Pcm>> sounds_; // by file path: decoded once, kept
 };

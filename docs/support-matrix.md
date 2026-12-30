@@ -60,8 +60,8 @@ that aren't.
 | Target | archives (`.img` entries) | loose files | sounds | tracks |
 |---|---|---|---|---|
 | host tests (Linux x86-64) | supported (the core's logic: index, remap, reads; 2026-12-29) | supported (2026-12-29) | supported (decode, keys; 2026-12-29) | supported (decode, cache; 2026-12-29) |
-| retail PC 1.0 | built (MSVC x86, 2026-12-29), R1 pending | built, R1 pending | built, R4 pending | built (Ogg only), R4 pending |
-| sa_modern | pending (T037–T039) | pending | pending | pending |
+| retail PC 1.0 | supported (verified 2026-12-30: R1, R2, R5 on Windows 11 natively) | supported (verified 2026-12-30: R1, R2) | supported (verified 2026-12-30: R4, by the log; no audio device) | built (Ogg only), not verified |
+| sa_modern | supported on Windows x64 (verified 2026-12-30: RoSA Evolved, R8); Linux x86-64 plays it | supported on Windows x64 (verified 2026-12-30) | not called yet | not called yet |
 
 Verification: [verification/resource-packs.md](verification/resource-packs.md) (quickstart R1–R7).
 
