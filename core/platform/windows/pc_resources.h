@@ -16,22 +16,22 @@
 
 namespace gtasamf::pc {
 
-class PcResources {
+class CPcResources {
 public:
-  using Log = std::function<void(const HookLogLine &)>;
+  using Log = std::function<void(const CHookLogLine &)>;
 
   // Hooks the targets of the archives, loose, sounds and tracks kinds; logs a
   // HOOK line per target.
-  void install(CodePatcher &patcher, const SymbolTable &table,
-               const std::filesystem::path &game_root, Log log);
-  void remove(Log log);
+  void Install(CCodePatcher &patcher, const CSymbolTable &table,
+               const std::filesystem::path &gameRoot, Log log);
+  void Remove(Log log);
 
-  resources::session::Kinds kinds() const { return kinds_; }
-  resources::StreamingAccess *streaming();
+  resources::session::CKinds Kinds() const { return m_Kinds; }
+  resources::CStreamingAccess *Streaming();
 
 private:
-  resources::session::Kinds kinds_;
-  std::unique_ptr<HookRegistry> archives_, loose_, sounds_, tracks_;
+  resources::session::CKinds m_Kinds;
+  std::unique_ptr<CHookRegistry> m_Archives, m_Loose, m_Sounds, m_Tracks;
 };
 
 } // namespace gtasamf::pc

@@ -17,65 +17,65 @@ namespace gtasamf::ui {
 // Where the fields are, in bytes. pc_lineage() is the layout of PC's CPad and
 // sa_modern's (the decomp's Pad.h; 16-bit keys, so the same on 64-bit). Another
 // game lineage (Android, PS2) gives its own.
-struct PadLayout {
+struct CPadLayout {
   // CKeyboardState: int16 a key, non-zero = down
-  size_t kb_size;
-  size_t f1;    // kFunc[0]; F10 = f1 + 9 keys
-  size_t ascii; // kAscii[0]
-  size_t esc, del, home, end, up, down, left, right, backspace, tab, enter,
-      numpad_enter;
-  size_t lshift, rshift, lctrl, rctrl, lalt, ralt;
+  size_t m_nKbSize;
+  size_t m_nF1;    // kFunc[0]; F10 = f1 + 9 keys
+  size_t m_nAscii; // kAscii[0]
+  size_t m_nEsc, m_nDel, m_nHome, m_nEnd, m_nUp, m_nDown, m_nLeft, m_nRight,
+      m_nBackspace, m_nTab, m_nEnter, m_nNumpadEnter;
+  size_t m_nLshift, m_nRshift, m_nLctrl, m_nRctrl, m_nLalt, m_nRalt;
   // CMouseControllerState
-  size_t mouse_size;
-  size_t lmb, rmb, mmb;  // bool8
-  size_t wheel;          // float
-  size_t move_x, move_y; // float, this frame's movement
+  size_t m_nMouseSize;
+  size_t m_nLmb, m_nRmb, m_nMmb; // bool8
+  size_t m_nWheel;               // float
+  size_t m_nMoveX, m_nMoveY;     // float, this frame's movement
 
-  static PadLayout pc_lineage();
+  static CPadLayout PcLineage();
 };
 
-struct UiInputFrame {
-  float cursor_x = 0, cursor_y = 0;
-  bool buttons[3] = {};      // left, right, middle: down
-  bool left_clicked = false; // left newly down
-  float wheel = 0;
-  bool f10_pressed = false; // F10 newly down
-  std::vector<unsigned int> chars;
+struct CUiInputFrame {
+  float m_fCursorX = 0, m_fCursorY = 0;
+  bool m_aButtons[3] = {};     // left, right, middle: down
+  bool m_bLeftClicked = false; // left newly down
+  float m_fWheel = 0;
+  bool m_bF10Pressed = false; // F10 newly down
+  std::vector<unsigned int> m_Chars;
   // named keys: down
-  bool esc = false, enter = false, backspace = false, tab = false, del = false,
-       home = false, end = false, up = false, down = false, left = false,
-       right = false;
-  bool shift = false, ctrl = false, alt = false;
+  bool m_bEsc = false, m_bEnter = false, m_bBackspace = false, m_bTab = false,
+       m_bDel = false, m_bHome = false, m_bEnd = false, m_bUp = false,
+       m_bDown = false, m_bLeft = false, m_bRight = false;
+  bool m_bShift = false, m_bCtrl = false, m_bAlt = false;
 };
 
-class UiInput {
+class CUiInput {
 public:
   // Reads this frame (new) against the last (old); moves the cursor by the
   // mouse's movement, clamped to the screen.
-  UiInputFrame read(const void *new_kb, const void *old_kb,
-                    const void *new_mouse, const void *old_mouse,
-                    const PadLayout &layout, int screen_w, int screen_h);
+  CUiInputFrame Read(const void *pNewKb, const void *pOldKb,
+                     const void *pNewMouse, const void *pOldMouse,
+                     const CPadLayout &layout, int screenW, int screenH);
 
   // Gives the frame to ImGui (mouse, buttons, wheel, keys, characters; ImGui
   // draws the cursor).
-  static void feed(ImGuiIO &io, const UiInputFrame &f);
+  static void Feed(ImGuiIO &io, const CUiInputFrame &f);
 
   // So the game sees no new input this frame: the keyboard as it was last
   // frame, the mouse's buttons as last frame with no movement or wheel.
-  static void swallow(void *new_kb, const void *old_kb, void *new_mouse,
-                      const void *old_mouse, const PadLayout &layout);
+  static void Swallow(void *pNewKb, const void *pOldKb, void *pNewMouse,
+                      const void *pOldMouse, const CPadLayout &layout);
 
   // The cursor for the next read, in screen pixels (the menu's own cursor while
   // the UI is closed); that read then ignores the mouse's movement.
-  void set_cursor(float x, float y) { cx_ = x, cy_ = y, absolute_ = true; }
+  void SetCursor(float x, float y) { m_fCx = x, m_fCy = y, m_bAbsolute = true; }
 
 private:
-  float cx_ = -1, cy_ = -1; // -1: centre on the first read
+  float m_fCx = -1, m_fCy = -1; // -1: centre on the first read
   // This reader's own last frame: while the UI swallows input the game's "old"
   // state is stale, so a key counts as newly down only if it was up in both.
-  std::vector<unsigned char> last_kb_;
-  bool last_lmb_ = false;
-  bool absolute_ = false;
+  std::vector<unsigned char> m_LastKb;
+  bool m_bLastLmb = false;
+  bool m_bAbsolute = false;
 };
 
 } // namespace gtasamf::ui

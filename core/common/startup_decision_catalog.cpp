@@ -5,18 +5,19 @@
 
 namespace gtasamf {
 
-StartupDecision decide_startup(const BuildMatch &match) {
-  switch (match.kind) {
-  case BuildMatch::Supported:
-    return {CoreOutcome::Ready, LogLevel::Info, "supported build"};
-  case BuildMatch::Unsupported:
-    return {CoreOutcome::Refused, LogLevel::Warn,
-            std::string("build '") + (match.entry ? match.entry->name : "?") +
+CStartupDecision DecideStartup(const CBuildMatch &match) {
+  switch (match.m_Kind) {
+  case CBuildMatch::MATCH_SUPPORTED:
+    return {CORE_OUTCOME_READY, LOG_LEVEL_INFO, "supported build"};
+  case CBuildMatch::MATCH_UNSUPPORTED:
+    return {CORE_OUTCOME_REFUSED, LOG_LEVEL_WARN,
+            std::string("build '") +
+                (match.m_pEntry ? match.m_pEntry->m_pName : "?") +
                 "' is not supported"};
-  case BuildMatch::Unknown:
+  case CBuildMatch::MATCH_UNKNOWN:
     break;
   }
-  return {CoreOutcome::Refused, LogLevel::Warn, "unknown build"};
+  return {CORE_OUTCOME_REFUSED, LOG_LEVEL_WARN, "unknown build"};
 }
 
 } // namespace gtasamf

@@ -5,9 +5,9 @@
 namespace gtasamf::pc {
 namespace {
 
-bool cpp_call(void (*fn)(void *), void *arg) {
+bool CppCall(void (*pFn)(void *), void *pArg) {
   try {
-    fn(arg);
+    pFn(pArg);
     return true;
   } catch (...) {
     return false;
@@ -17,11 +17,11 @@ bool cpp_call(void (*fn)(void *), void *arg) {
 } // namespace
 
 // In a frame without C++ objects, as __try requires.
-int seh_guard(void (*fn)(void *), void *arg, unsigned long *code) {
+int SehGuard(void (*pFn)(void *), void *pArg, unsigned long *pCode) {
   __try {
-    return cpp_call(fn, arg) ? 0 : 1;
+    return CppCall(pFn, pArg) ? 0 : 1;
   } __except (EXCEPTION_EXECUTE_HANDLER) {
-    *code = GetExceptionCode();
+    *pCode = GetExceptionCode();
     return 2;
   }
 }

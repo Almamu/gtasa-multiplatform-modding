@@ -4,51 +4,51 @@
 
 namespace gtasamf {
 
-const char *to_string(HookPointId id) {
+const char *ToString(eHookPointId id) {
   switch (id) {
-  case HookPointId::GameInit:
+  case HOOK_POINT_GAME_INIT:
     return "game-init";
-  case HookPointId::PerFrame:
+  case HOOK_POINT_PER_FRAME:
     return "per-frame";
-  case HookPointId::GameShutdown:
+  case HOOK_POINT_GAME_SHUTDOWN:
     return "game-shutdown";
-  case HookPointId::Menu:
+  case HOOK_POINT_MENU:
     return "menu";
-  case HookPointId::Input:
+  case HOOK_POINT_INPUT:
     return "input";
-  case HookPointId::GangPolicy:
+  case HOOK_POINT_GANG_POLICY:
     return "gang-policy";
-  case HookPointId::HudDraw:
+  case HOOK_POINT_HUD_DRAW:
     return "hud-draw";
-  case HookPointId::Resources:
+  case HOOK_POINT_RESOURCES:
     return "resources";
   }
   return "?";
 }
 
-const char *to_string(TargetState s) {
+const char *ToString(eTargetState s) {
   switch (s) {
-  case TargetState::Pending:
+  case TARGET_PENDING:
     return "pending";
-  case TargetState::Installed:
+  case TARGET_INSTALLED:
     return "installed";
-  case TargetState::Refused:
+  case TARGET_REFUSED:
     return "refused";
-  case TargetState::Removed:
+  case TARGET_REMOVED:
     return "removed";
-  case TargetState::RestoreFailed:
+  case TARGET_RESTORE_FAILED:
     return "restore-failed";
   }
   return "?";
 }
 
-const char *to_string(PointState s) {
+const char *ToString(ePointState s) {
   switch (s) {
-  case PointState::Installed:
+  case POINT_INSTALLED:
     return "installed";
-  case PointState::Partial:
+  case POINT_PARTIAL:
     return "partial";
-  case PointState::Unavailable:
+  case POINT_UNAVAILABLE:
     return "unavailable";
   }
   return "?";
@@ -56,152 +56,152 @@ const char *to_string(PointState s) {
 
 // "" when the target may be hooked, else the contract's refusal reason. Nothing
 // here writes.
-std::string HookRegistry::check(const HookTargetSpec &spec, HookTarget &t,
-                                const SymbolLookup &lookup) {
-  LookupResult r = lookup(spec.name);
-  switch (r.status) {
-  case LookupStatus::Found:
+std::string CHookRegistry::Check(const CHookTargetSpec &spec, CHookTarget &t,
+                                 const SymbolLookup &lookup) {
+  CLookupResult r = lookup(spec.m_pName);
+  switch (r.m_Status) {
+  case LOOKUP_FOUND:
     break;
-  case LookupStatus::Missing:
+  case LOOKUP_MISSING:
     return "missing";
-  case LookupStatus::Ambiguous:
+  case LOOKUP_AMBIGUOUS:
     return "ambiguous";
-  case LookupStatus::Unavailable:
+  case LOOKUP_UNAVAILABLE:
     return "symbols-unavailable";
   }
-  t.address = r.address;
+  t.m_nAddress = r.m_nAddress;
 
   // each game function belongs to at most one point (spec edge case)
-  for (const HookTarget &other : targets_)
-    if (other.state == TargetState::Installed && other.address == t.address)
+  for (const CHookTarget &other : m_Targets)
+    if (other.m_State == TARGET_INSTALLED && other.m_nAddress == t.m_nAddress)
       return "duplicate-target";
-  for (const HookTarget &other : targets_)
-    if (other.name == t.name && other.state != TargetState::Refused)
+  for (const CHookTarget &other : m_Targets)
+    if (other.m_Name == t.m_Name && other.m_State != TARGET_REFUSED)
       return "duplicate-target";
 
-  if (!patcher_.is_code(t.address))
+  if (!m_Patcher.IsCode(t.m_nAddress))
     return "outside-code";
-  if (!patcher_.read(t.address, t.original.data(), t.original.size()))
+  if (!m_Patcher.Read(t.m_nAddress, t.m_Original.data(), t.m_Original.size()))
     return "outside-code";
 
   // research R3: a leading jmp or int3 means another tool already changed it
-  const uint8_t first = t.original[0];
+  const uint8_t first = t.m_Original[0];
   if (first == 0xE9 || first == 0xEB || first == 0xCC) {
     char buf[32];
     std::snprintf(buf, sizeof(buf), "already-patched %02x", first);
     return buf;
   }
-  if (!patcher_.on_main_thread())
+  if (!m_Patcher.OnMainThread())
     return "not-main-thread";
   return {};
 }
 
-void HookRegistry::install_all(const std::vector<HookTargetSpec> &specs,
+void CHookRegistry::InstallAll(const std::vector<CHookTargetSpec> &specs,
                                const SymbolLookup &lookup) {
-  for (const HookTargetSpec &spec : specs) {
-    HookTarget t;
-    t.point = spec.point;
-    t.kind = spec.kind;
-    t.name = spec.name;
-    t.owner = std::string("core/") + to_string(spec.point);
-    std::string reason = check(spec, t, lookup);
+  for (const CHookTargetSpec &spec : specs) {
+    CHookTarget t;
+    t.m_Point = spec.m_Point;
+    t.m_Kind = spec.m_Kind;
+    t.m_Name = spec.m_pName;
+    t.m_Owner = std::string("core/") + ToString(spec.m_Point);
+    std::string reason = Check(spec, t, lookup);
     if (reason.empty())
-      reason = patcher_.hook(t.address, spec.detour, spec.trampoline);
+      reason = m_Patcher.Hook(t.m_nAddress, spec.m_pDetour, spec.m_pTrampoline);
     if (reason.empty()) {
-      t.state = TargetState::Installed;
+      t.m_State = TARGET_INSTALLED;
     } else {
-      t.state = TargetState::Refused;
-      t.reason = reason;
+      t.m_State = TARGET_REFUSED;
+      t.m_Reason = reason;
     }
-    targets_.push_back(std::move(t));
+    m_Targets.push_back(std::move(t));
   }
 }
 
-void HookRegistry::remove_all() {
-  for (HookTarget &t : targets_) {
-    if (t.state != TargetState::Installed)
+void CHookRegistry::RemoveAll() {
+  for (CHookTarget &t : m_Targets) {
+    if (t.m_State != TARGET_INSTALLED)
       continue;
-    std::string err = patcher_.unhook(t.address);
+    std::string err = m_Patcher.Unhook(t.m_nAddress);
     if (!err.empty()) {
-      t.state = TargetState::RestoreFailed;
-      t.reason = err;
+      t.m_State = TARGET_RESTORE_FAILED;
+      t.m_Reason = err;
       continue;
     }
-    std::array<uint8_t, kHookOriginalBytes> back{};
-    if (!patcher_.read(t.address, back.data(), back.size()) ||
-        back != t.original) {
-      t.state = TargetState::RestoreFailed;
-      t.reason = "read-back mismatch";
+    std::array<uint8_t, HOOK_ORIGINAL_BYTES> back{};
+    if (!m_Patcher.Read(t.m_nAddress, back.data(), back.size()) ||
+        back != t.m_Original) {
+      t.m_State = TARGET_RESTORE_FAILED;
+      t.m_Reason = "read-back mismatch";
       continue;
     }
-    t.state = TargetState::Removed;
+    t.m_State = TARGET_REMOVED;
   }
 }
 
-void HookRegistry::fired(size_t target, uint64_t micros) {
-  if (target >= targets_.size())
+void CHookRegistry::Fired(size_t target, uint64_t micros) {
+  if (target >= m_Targets.size())
     return;
-  HookTarget &t = targets_[target];
-  ++t.calls;
-  t.total_us += micros;
-  if (micros > t.max_us)
-    t.max_us = micros;
+  CHookTarget &t = m_Targets[target];
+  ++t.m_nCalls;
+  t.m_nTotalUs += micros;
+  if (micros > t.m_nMaxUs)
+    t.m_nMaxUs = micros;
 }
 
-PointState HookRegistry::point_state(HookPointId point) const {
+ePointState CHookRegistry::PointState(eHookPointId point) const {
   size_t all = 0, installed = 0;
-  for (const HookTarget &t : targets_) {
-    if (t.point != point)
+  for (const CHookTarget &t : m_Targets) {
+    if (t.m_Point != point)
       continue;
     ++all;
-    if (t.state == TargetState::Installed || t.state == TargetState::Removed)
+    if (t.m_State == TARGET_INSTALLED || t.m_State == TARGET_REMOVED)
       ++installed;
   }
   if (all == 0 || installed == 0)
-    return PointState::Unavailable;
-  return installed == all ? PointState::Installed : PointState::Partial;
+    return POINT_UNAVAILABLE;
+  return installed == all ? POINT_INSTALLED : POINT_PARTIAL;
 }
 
 namespace {
 
-std::string hex_address(uint64_t a) {
+std::string HexAddress(uint64_t a) {
   char buf[24];
   std::snprintf(buf, sizeof(buf), "0x%08llx",
                 static_cast<unsigned long long>(a));
   return buf;
 }
 
-std::string head(const HookTarget &t) {
-  return std::string("point=") + to_string(t.point) + " owner=" + t.owner +
-         " function=" + std::string(symbol_display(t.name));
+std::string Head(const CHookTarget &t) {
+  return std::string("point=") + ToString(t.m_Point) + " owner=" + t.m_Owner +
+         " function=" + std::string(SymbolDisplay(t.m_Name));
 }
 
 } // namespace
 
-HookLogLine format_hook_line(const HookTarget &t) {
-  if (t.state == TargetState::Installed)
-    return {LogLevel::Info, "HOOK",
-            head(t) + " address=" + hex_address(t.address) +
-                (t.kind == HookKind::After     ? " kind=after"
-                 : t.kind == HookKind::Replace ? " kind=replace"
-                                               : "") +
+CHookLogLine FormatHookLine(const CHookTarget &t) {
+  if (t.m_State == TARGET_INSTALLED)
+    return {LOG_LEVEL_INFO, "HOOK",
+            Head(t) + " address=" + HexAddress(t.m_nAddress) +
+                (t.m_Kind == HOOK_AFTER     ? " kind=after"
+                 : t.m_Kind == HOOK_REPLACE ? " kind=replace"
+                                            : "") +
                 " state=installed"};
-  return {LogLevel::Warn, "HOOK",
-          head(t) + " state=refused reason=" + t.reason};
+  return {LOG_LEVEL_WARN, "HOOK",
+          Head(t) + " state=refused reason=" + t.m_Reason};
 }
 
-HookLogLine format_hook_removed(const HookTarget &t, long long game_frames) {
-  const bool ok = t.state == TargetState::Removed;
-  std::string m = head(t) + " calls=" + std::to_string(t.calls);
-  if (t.point == HookPointId::PerFrame)
-    m += " game_frames=" + (game_frames < 0 ? std::string("unknown")
-                                            : std::to_string(game_frames));
-  m += " avg_us=" + std::to_string(t.calls ? t.total_us / t.calls : 0) +
-       " max_us=" + std::to_string(t.max_us) +
+CHookLogLine FormatHookRemoved(const CHookTarget &t, long long gameFrames) {
+  const bool ok = t.m_State == TARGET_REMOVED;
+  std::string m = Head(t) + " calls=" + std::to_string(t.m_nCalls);
+  if (t.m_Point == HOOK_POINT_PER_FRAME)
+    m += " game_frames=" +
+         (gameFrames < 0 ? std::string("unknown") : std::to_string(gameFrames));
+  m += " avg_us=" + std::to_string(t.m_nCalls ? t.m_nTotalUs / t.m_nCalls : 0) +
+       " max_us=" + std::to_string(t.m_nMaxUs) +
        " restored=" + (ok ? "yes" : "no");
-  if (!ok && !t.reason.empty())
-    m += " reason=\"" + t.reason + "\"";
-  return {ok ? LogLevel::Info : LogLevel::Error, "HOOK_REMOVED", m};
+  if (!ok && !t.m_Reason.empty())
+    m += " reason=\"" + t.m_Reason + "\"";
+  return {ok ? LOG_LEVEL_INFO : LOG_LEVEL_ERROR, "HOOK_REMOVED", m};
 }
 
 } // namespace gtasamf

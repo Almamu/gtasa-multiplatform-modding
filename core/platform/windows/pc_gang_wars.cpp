@@ -13,81 +13,80 @@ namespace {
 
 // TheText.Get(key): CText::Get is a member function (thiscall), the one member
 // of the table that can't point at the game's function itself
-char *(__thiscall *g_text_get)(void *self, const char *key) = nullptr;
+char *(__thiscall *g_text_get)(void *pSelf, const char *pKey) = nullptr;
 void *g_the_text = nullptr;
-char *GTASAMF_CDECL text_get(const char *key) {
-  return g_text_get(g_the_text, key);
+char *GTASAMF_CDECL TextGet(const char *pKey) {
+  return g_text_get(g_the_text, pKey);
 }
 
 // --- the replace hooks' detours: the core's version, never the game's ---
 void *g_tramp[5]; // MinHook's way back, unused by a replace hook
 // the registry and each detour's target in it, so HOOK_REMOVED counts the calls
 // like other hooks
-HookRegistry *g_registry = nullptr;
+CHookRegistry *g_registry = nullptr;
 size_t g_target[5] = {SIZE_MAX, SIZE_MAX, SIZE_MAX, SIZE_MAX, SIZE_MAX};
 
-template <int Slot, class F> auto timed(F f) {
-  struct Record {
-    std::chrono::steady_clock::time_point start =
+template <int Slot, class F> auto Timed(F f) {
+  struct CRecord {
+    std::chrono::steady_clock::time_point m_Start =
         std::chrono::steady_clock::now();
-    ~Record() {
+    ~CRecord() {
       if (!g_registry)
         return;
       const auto us = std::chrono::duration_cast<std::chrono::microseconds>(
-          std::chrono::steady_clock::now() - start);
-      g_registry->fired(g_target[Slot], static_cast<uint64_t>(us.count()));
+          std::chrono::steady_clock::now() - m_Start);
+      g_registry->Fired(g_target[Slot], static_cast<uint64_t>(us.count()));
     }
   } record;
   return f();
 }
 
-void __cdecl add_kill_detour(int ped_type) {
-  timed<0>([=] { mods::gang_wars::add_kill_to_provocation(ped_type); });
+void __cdecl AddKillDetour(int pedType) {
+  Timed<0>([=] { mods::gang_wars::AddKillToProvocation(pedType); });
 }
-bool __cdecl pick_zone_detour() {
-  return timed<1>([] { return mods::gang_wars::pick_zone_to_attack(); });
+bool __cdecl PickZoneDetour() {
+  return Timed<1>([] { return mods::gang_wars::PickZoneToAttack(); });
 }
-void __cdecl start_war_detour() {
-  timed<2>([] { mods::gang_wars::start_offensive_gang_war(); });
+void __cdecl StartWarDetour() {
+  Timed<2>([] { mods::gang_wars::StartOffensiveGangWar(); });
 }
-void __cdecl territory_detour() {
-  timed<3>(
-      [] { mods::gang_wars::update_territory_under_control_percentage(); });
+void __cdecl TerritoryDetour() {
+  Timed<3>([] { mods::gang_wars::UpdateTerritoryUnderControlPercentage(); });
 }
-void __cdecl fill_zones_detour(bool switch_off) {
-  timed<4>([=] { mods::gang_wars::fill_zones_with_gang_colours(switch_off); });
+void __cdecl FillZonesDetour(bool switchOff) {
+  Timed<4>([=] { mods::gang_wars::FillZonesWithGangColours(switchOff); });
 }
 
-constexpr const char *kAddKill =
+constexpr const char *ADD_KILL =
     GTASAMF_SYMBOL("CGangWars::AddKillToProvocation(int)",
                    "?AddKillToProvocation@CGangWars@@SAXH@Z");
-constexpr const char *kPickZone = GTASAMF_SYMBOL(
+constexpr const char *PICK_ZONE = GTASAMF_SYMBOL(
     "CGangWars::PickZoneToAttack()", "?PickZoneToAttack@CGangWars@@SA_NXZ");
-constexpr const char *kStartWar =
+constexpr const char *START_WAR =
     GTASAMF_SYMBOL("CGangWars::StartOffensiveGangWar()",
                    "?StartOffensiveGangWar@CGangWars@@SAXXZ");
-constexpr const char *kTerritory =
+constexpr const char *TERRITORY =
     GTASAMF_SYMBOL("CGangWars::UpdateTerritoryUnderControlPercentage()",
                    "?UpdateTerritoryUnderControlPercentage@CGangWars@@SAXXZ");
-constexpr const char *kFillZones =
+constexpr const char *FILL_ZONES =
     GTASAMF_SYMBOL("CTheZones::FillZonesWithGangColours(bool)",
                    "?FillZonesWithGangColours@CTheZones@@SAX_N@Z");
 
 } // namespace
 
-bool PcGangWars::init(const SymbolTable &t) {
+bool CPcGangWars::Init(const CSymbolTable &t) {
   bool ok = true;
   // a named address as the member's type; a missing one turns the capability
   // off
-  auto named = [&](auto &member, const char *name, bool required = true) {
-    LookupResult r = t.lookup(name);
-    if (r.status == LookupStatus::Found)
+  auto named = [&](auto &member, const char *pName, bool required = true) {
+    CLookupResult r = t.Lookup(pName);
+    if (r.m_Status == LOOKUP_FOUND)
       member = reinterpret_cast<std::remove_reference_t<decltype(member)>>(
-          static_cast<uintptr_t>(r.address));
+          static_cast<uintptr_t>(r.m_nAddress));
     else if (required)
       ok = false;
   };
-  gtasamf_embed_gang_wars &g = access_;
+  gtasamf_embed_gang_wars &g = m_Access;
   std::memset(&g, 0, sizeof g);
   g.struct_size = sizeof g;
   named(g.NavigationZoneArray,
@@ -205,84 +204,79 @@ bool PcGangWars::init(const SymbolTable &t) {
   named(g_text_get,
         GTASAMF_SYMBOL("CText::Get(char const*)", "?Get@CText@@QAEPADPBD@Z"));
   named(g_the_text, GTASAMF_SYMBOL("TheText", "?TheText@@3VCText@@A"));
-  g.text_get = &text_get;
+  g.text_get = &TextGet;
 
-  functions_.clear();
-  for (const char *name :
-       {kAddKill, kPickZone, kStartWar, kTerritory, kFillZones}) {
-    LookupResult r = t.lookup(name);
-    if (r.status == LookupStatus::Found)
-      functions_.push_back({name, r.address});
+  m_Functions.clear();
+  for (const char *pName :
+       {ADD_KILL, PICK_ZONE, START_WAR, TERRITORY, FILL_ZONES}) {
+    CLookupResult r = t.Lookup(pName);
+    if (r.m_Status == LOOKUP_FOUND)
+      m_Functions.push_back({pName, r.m_nAddress});
     else
       ok = false;
   }
-  available_ = ok;
-  mods::gang_wars::set_access(ok ? &access_ : nullptr);
+  m_bAvailable = ok;
+  mods::gang_wars::SetAccess(ok ? &m_Access : nullptr);
   return ok;
 }
 
-void PcGangWars::set_patcher(CodePatcher *patcher, Log log) {
-  patcher_ = patcher;
-  log_ = std::move(log);
+void CPcGangWars::SetPatcher(CCodePatcher *pPatcher, Log log) {
+  m_pPatcher = pPatcher;
+  m_Log = std::move(log);
 }
 
-void PcGangWars::apply(const mods::GangPolicy &policy) {
-  const bool differs = policy != mods::GangPolicy::game_default();
-  if (!available_ || !patcher_)
+void CPcGangWars::Apply(const mods::CGangPolicy &policy) {
+  const bool differs = policy != mods::CGangPolicy::GameDefault();
+  if (!m_bAvailable || !m_pPatcher)
     return;
-  if (differs && !registry_) {
-    std::vector<HookTargetSpec> specs = {
-        {HookPointId::GangPolicy, kAddKill,
-         reinterpret_cast<void *>(&add_kill_detour), &g_tramp[0],
-         HookKind::Replace},
-        {HookPointId::GangPolicy, kPickZone,
-         reinterpret_cast<void *>(&pick_zone_detour), &g_tramp[1],
-         HookKind::Replace},
-        {HookPointId::GangPolicy, kStartWar,
-         reinterpret_cast<void *>(&start_war_detour), &g_tramp[2],
-         HookKind::Replace},
-        {HookPointId::GangPolicy, kTerritory,
-         reinterpret_cast<void *>(&territory_detour), &g_tramp[3],
-         HookKind::Replace},
-        {HookPointId::GangPolicy, kFillZones,
-         reinterpret_cast<void *>(&fill_zones_detour), &g_tramp[4],
-         HookKind::Replace},
+  if (differs && !m_Registry) {
+    std::vector<CHookTargetSpec> specs = {
+        {HOOK_POINT_GANG_POLICY, ADD_KILL,
+         reinterpret_cast<void *>(&AddKillDetour), &g_tramp[0], HOOK_REPLACE},
+        {HOOK_POINT_GANG_POLICY, PICK_ZONE,
+         reinterpret_cast<void *>(&PickZoneDetour), &g_tramp[1], HOOK_REPLACE},
+        {HOOK_POINT_GANG_POLICY, START_WAR,
+         reinterpret_cast<void *>(&StartWarDetour), &g_tramp[2], HOOK_REPLACE},
+        {HOOK_POINT_GANG_POLICY, TERRITORY,
+         reinterpret_cast<void *>(&TerritoryDetour), &g_tramp[3], HOOK_REPLACE},
+        {HOOK_POINT_GANG_POLICY, FILL_ZONES,
+         reinterpret_cast<void *>(&FillZonesDetour), &g_tramp[4], HOOK_REPLACE},
     };
-    registry_ = std::make_unique<HookRegistry>(*patcher_);
+    m_Registry = std::make_unique<CHookRegistry>(*m_pPatcher);
     auto lookup = [this](std::string_view n) {
-      for (const auto &[name, address] : functions_)
+      for (const auto &[name, address] : m_Functions)
         if (name == n)
-          return LookupResult{LookupStatus::Found, address};
-      return LookupResult{LookupStatus::Missing, 0};
+          return CLookupResult{LOOKUP_FOUND, address};
+      return CLookupResult{LOOKUP_MISSING, 0};
     };
-    registry_->install_all(specs, lookup);
-    const char *slots[5] = {kAddKill, kPickZone, kStartWar, kTerritory,
-                            kFillZones};
-    for (size_t i = 0; i < registry_->targets().size(); ++i)
+    m_Registry->InstallAll(specs, lookup);
+    const char *slots[5] = {ADD_KILL, PICK_ZONE, START_WAR, TERRITORY,
+                            FILL_ZONES};
+    for (size_t i = 0; i < m_Registry->Targets().size(); ++i)
       for (int s = 0; s < 5; ++s)
-        if (registry_->targets()[i].name == slots[s])
+        if (m_Registry->Targets()[i].m_Name == slots[s])
           g_target[s] = i;
-    g_registry = registry_.get();
-    for (const HookTarget &target : registry_->targets())
-      if (log_)
-        log_(format_hook_line(target));
-  } else if (!differs && registry_) {
-    remove();
+    g_registry = m_Registry.get();
+    for (const CHookTarget &target : m_Registry->Targets())
+      if (m_Log)
+        m_Log(FormatHookLine(target));
+  } else if (!differs && m_Registry) {
+    Remove();
   }
 }
 
-void PcGangWars::remove() {
-  if (!registry_)
+void CPcGangWars::Remove() {
+  if (!m_Registry)
     return;
   g_registry = nullptr;
   for (size_t &t : g_target)
     t = SIZE_MAX;
-  registry_->remove_all();
-  for (const HookTarget &target : registry_->targets())
-    if (log_ && (target.state == TargetState::Removed ||
-                 target.state == TargetState::RestoreFailed))
-      log_(format_hook_removed(target, -1));
-  registry_.reset();
+  m_Registry->RemoveAll();
+  for (const CHookTarget &target : m_Registry->Targets())
+    if (m_Log && (target.m_State == TARGET_REMOVED ||
+                  target.m_State == TARGET_RESTORE_FAILED))
+      m_Log(FormatHookRemoved(target, -1));
+  m_Registry.reset();
 }
 
 } // namespace gtasamf::pc

@@ -17,53 +17,53 @@
 namespace gtasamf {
 
 // research R6: a larger file is damaged and isn't parsed
-inline constexpr size_t kSymbolsFileMaxBytes = 16u * 1024u * 1024u;
+inline constexpr size_t SYMBOLS_FILE_MAX_BYTES = 16u * 1024u * 1024u;
 // contracts/symbols-file-format.md: name = 1*1024 name-byte
-inline constexpr size_t kSymbolNameMaxBytes = 1024;
+inline constexpr size_t SYMBOL_NAME_MAX_BYTES = 1024;
 
-enum class Placement { Fixed, Relocatable };
+enum ePlacement { PLACEMENT_FIXED, PLACEMENT_RELOCATABLE };
 
 // What the file says it is for (its first non-empty line). Views point into the
 // parsed bytes.
-struct BuildLine {
-  std::string_view exe, arch, format; // logged only (research R3)
-  uint64_t base = 0;
-  Placement placement = Placement::Fixed;
-  Sha256Digest sha256{};
+struct CBuildLine {
+  std::string_view m_Exe, m_Arch, m_Format; // logged only (research R3)
+  uint64_t m_nBase = 0;
+  ePlacement m_Placement = PLACEMENT_FIXED;
+  Sha256Digest m_Sha256{};
   std::optional<std::string_view>
-      revision;         // ", revision <value>" (gtasa-windows-matching#46)
-  std::string_view raw; // the line after "# ", without its line ending
+      m_Revision;         // ", revision <value>" (gtasa-windows-matching#46)
+  std::string_view m_Raw; // the line after "# ", without its line ending
 };
 
-struct ParsedSymbol {
-  std::string_view name; // the linker's name, byte for byte
-  std::string_view key;  // its stable key (the line's `key:` field), or empty
-                         // (contracts/symbols-file-format.md, Keys)
-  uint64_t address = 0;
-  uint32_t line = 0; // 1-based
+struct CParsedSymbol {
+  std::string_view m_Name; // the linker's name, byte for byte
+  std::string_view m_Key;  // its stable key (the line's `key:` field), or empty
+                           // (contracts/symbols-file-format.md, Keys)
+  uint64_t m_nAddress = 0;
+  uint32_t m_nLine = 0; // 1-based
 };
 
-struct SymbolsFile {
-  BuildLine build;
-  std::vector<ParsedSymbol> symbols;
+struct CSymbolsFile {
+  CBuildLine m_Build;
+  std::vector<CParsedSymbol> m_Symbols;
 };
 
-enum class ParseErrorKind {
-  TooLarge,
-  NoBuildLine,
-  BadBuildLine,
-  BadLine,
-  NoSymbols
+enum eParseErrorKind {
+  PARSE_ERROR_TOO_LARGE,
+  PARSE_ERROR_NO_BUILD_LINE,
+  PARSE_ERROR_BAD_BUILD_LINE,
+  PARSE_ERROR_BAD_LINE,
+  PARSE_ERROR_NO_SYMBOLS
 };
 
-struct ParseError {
-  ParseErrorKind kind = ParseErrorKind::BadLine;
-  uint32_t line = 0;  // 0 when the error isn't about one line
-  std::string detail; // for the log's detail="…"
+struct CParseError {
+  eParseErrorKind m_Kind = PARSE_ERROR_BAD_LINE;
+  uint32_t m_nLine = 0; // 0 when the error isn't about one line
+  std::string m_Detail; // for the log's detail="…"
 };
 
 // The result's views point into `bytes`, which must outlive it.
-std::variant<SymbolsFile, ParseError>
-parse_symbols_file(std::string_view bytes);
+std::variant<CSymbolsFile, CParseError>
+ParseSymbolsFile(std::string_view bytes);
 
 } // namespace gtasamf

@@ -14,19 +14,18 @@
 
 namespace gtasamf::resources {
 
-inline std::string utf8(const std::filesystem::path &p) {
+inline std::string Utf8(const std::filesystem::path &p) {
   const std::u8string s = p.u8string();
   return std::string(s.begin(), s.end());
 }
 
-inline std::string
-utf8_generic(const std::filesystem::path &p) // '/' separators
+inline std::string Utf8Generic(const std::filesystem::path &p) // '/' separators
 {
   const std::u8string s = p.generic_u8string();
   return std::string(s.begin(), s.end());
 }
 
-inline std::filesystem::path from_utf8(std::string_view s) {
+inline std::filesystem::path FromUtf8(std::string_view s) {
   return std::filesystem::path(
       std::u8string(reinterpret_cast<const char8_t *>(s.data()),
                     reinterpret_cast<const char8_t *>(s.data()) + s.size()));
@@ -34,6 +33,6 @@ inline std::filesystem::path from_utf8(std::string_view s) {
 
 // The path in the ANSI code page the game's narrow file calls use, or nothing
 // if a character has no spelling there.
-std::optional<std::string> ansi(const std::filesystem::path &p);
+std::optional<std::string> Ansi(const std::filesystem::path &p);
 
 } // namespace gtasamf::resources

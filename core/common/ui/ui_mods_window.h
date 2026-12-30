@@ -11,30 +11,30 @@
 #include "common/ui/ui.h"
 
 namespace gtasamf::mods {
-class ModManager;
+class CModManager;
 }
 
 namespace gtasamf::ui {
 
-struct ModRow {
-  std::string id, name, author, version, description;
-  std::string kind;  // "compiled", "Lua", "JavaScript"
-  std::string state; // "running", "off", "failed: <why>", "stopped after a
-                     // fault: <why>"
-  bool on = false;   // the toggle's position
-  bool can_toggle = false; // false for a mod that failed its checks
-  bool loose = false;      // developer mode: running loose scripts from src/
+struct CModRow {
+  std::string m_Id, m_Name, m_Author, m_Version, m_Description;
+  std::string m_Kind;  // "compiled", "Lua", "JavaScript"
+  std::string m_State; // "running", "off", "failed: <why>", "stopped after a
+                       // fault: <why>"
+  bool m_bOn = false;  // the toggle's position
+  bool m_bCanToggle = false; // false for a mod that failed its checks
+  bool m_bLoose = false;     // developer mode: running loose scripts from src/
 };
 
-std::vector<ModRow> mods_rows(const mods::ModManager &manager);
+std::vector<CModRow> ModsRows(const mods::CModManager &manager);
 
 // The window, for the given manager (nullptr: mods are unavailable).
-void draw_mods_window(mods::ModManager *manager, const UiInfo &info,
-                      const std::string &label, UiRect area);
+void DrawModsWindow(mods::CModManager *pManager, const CUiInfo &info,
+                    const std::string &label, CUiRect area);
 
 // What the mods session hands the UI (set_mods_window): the window for the
 // session's manager.
-void draw_session_mods_window(const UiInfo &info, const std::string &label,
-                              UiRect area);
+void DrawSessionModsWindow(const CUiInfo &info, const std::string &label,
+                           CUiRect area);
 
 } // namespace gtasamf::ui

@@ -13,29 +13,29 @@
 
 namespace gtasamf::ui {
 
-struct PackRow {
-  std::string id, name, folder, author, version, description;
-  bool is_mod = false, is_modloader = false;
-  size_t not_served =
+struct CPackRow {
+  std::string m_Id, m_Name, m_Folder, m_Author, m_Version, m_Description;
+  bool m_bIsMod = false, m_bIsModloader = false;
+  size_t m_nNotServed =
       0; // modloader mods: files gtasamf doesn't serve (scripts, data...)
-  bool on = false;
-  size_t files = 0, in_use = 0;
-  std::vector<std::string> overridden; // keys a higher entry supplies
-  std::vector<std::string> problems;   // "file: problem"
+  bool m_bOn = false;
+  size_t m_nFiles = 0, m_nInUse = 0;
+  std::vector<std::string> m_Overridden; // keys a higher entry supplies
+  std::vector<std::string> m_Problems;   // "file: problem"
 };
 
-std::vector<PackRow> pack_rows(const resources::Index *index);
+std::vector<CPackRow> PackRows(const resources::CIndex *pIndex);
 
 // The order with item `i` moved by `delta` places (clamped); unchanged for an
 // out-of-range i.
-std::vector<resources::ListItem>
-move_item(std::vector<resources::ListItem> order, size_t i, int delta);
+std::vector<resources::CListItem>
+MoveItem(std::vector<resources::CListItem> order, size_t i, int delta);
 // The order with item `i` turned on or off.
-std::vector<resources::ListItem>
-toggle_item(std::vector<resources::ListItem> order, size_t i, bool on);
+std::vector<resources::CListItem>
+ToggleItem(std::vector<resources::CListItem> order, size_t i, bool on);
 
 // Draws the page's contents (inside the Mods window's "Resource packs" tab),
 // driving the session.
-void draw_resource_packs_page(bool in_game);
+void DrawResourcePacksPage(bool inGame);
 
 } // namespace gtasamf::ui

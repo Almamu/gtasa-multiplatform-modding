@@ -9,13 +9,13 @@
 
 namespace {
 
-const gtasamf_time kTime = {2026, 12, 1, 19, 25, 3, 120};
+const gtasamf_time TIME = {2026, 12, 1, 19, 25, 3, 120};
 
-std::string loader_line(int level, const char *component, const char *event,
-                        const char *msg) {
+std::string LoaderLine(int level, const char *pComponent, const char *pEvent,
+                       const char *pMsg) {
   char buf[1024];
-  gtasamf_size n = gtasamf_format_log_line(buf, sizeof(buf), &kTime, level,
-                                           component, event, msg);
+  gtasamf_size n = gtasamf_format_log_line(buf, sizeof(buf), &TIME, level,
+                                           pComponent, pEvent, pMsg);
   return std::string(buf, n);
 }
 
@@ -23,53 +23,51 @@ std::string loader_line(int level, const char *component, const char *event,
 
 TEST_CASE("log line has the contract format") {
   CHECK(
-      loader_line(GTASAMF_LOG_INFO, "loader", "SESSION_START",
-                  "loader=0.1.0") ==
+      LoaderLine(GTASAMF_LOG_INFO, "loader", "SESSION_START", "loader=0.1.0") ==
       "2026-12-01T19:25:03.120 INFO  [loader] SESSION_START: loader=0.1.0\r\n");
   CHECK(
-      loader_line(GTASAMF_LOG_WARN, "core", "BUILD_DETECTED",
-                  "class=unknown") ==
+      LoaderLine(GTASAMF_LOG_WARN, "core", "BUILD_DETECTED", "class=unknown") ==
       "2026-12-01T19:25:03.120 WARN  [core] BUILD_DETECTED: class=unknown\r\n");
-  CHECK(loader_line(GTASAMF_LOG_ERROR, "loader", "CORE_NOT_FOUND", "x") ==
+  CHECK(LoaderLine(GTASAMF_LOG_ERROR, "loader", "CORE_NOT_FOUND", "x") ==
         "2026-12-01T19:25:03.120 ERROR [loader] CORE_NOT_FOUND: x\r\n");
-  CHECK(loader_line(GTASAMF_LOG_DEBUG, "core", "E", "") ==
+  CHECK(LoaderLine(GTASAMF_LOG_DEBUG, "core", "E", "") ==
         "2026-12-01T19:25:03.120 DEBUG [core] E: \r\n");
 }
 
 TEST_CASE("embedded CR/LF are escaped") {
-  CHECK(loader_line(GTASAMF_LOG_INFO, "loader", "E", "a\r\nb") ==
+  CHECK(LoaderLine(GTASAMF_LOG_INFO, "loader", "E", "a\r\nb") ==
         "2026-12-01T19:25:03.120 INFO  [loader] E: a\\r\\nb\r\n");
 }
 
 TEST_CASE("loader and core formatters are byte-identical") {
   const struct {
-    int loader_level;
-    gtasamf::LogLevel core_level;
-  } levels[] = {{GTASAMF_LOG_DEBUG, gtasamf::LogLevel::Debug},
-                {GTASAMF_LOG_INFO, gtasamf::LogLevel::Info},
-                {GTASAMF_LOG_WARN, gtasamf::LogLevel::Warn},
-                {GTASAMF_LOG_ERROR, gtasamf::LogLevel::Error}};
-  for (const char *component : {"loader", "core"}) {
+    int m_nLoaderLevel;
+    gtasamf::eLogLevel m_CoreLevel;
+  } levels[] = {{GTASAMF_LOG_DEBUG, gtasamf::LOG_LEVEL_DEBUG},
+                {GTASAMF_LOG_INFO, gtasamf::LOG_LEVEL_INFO},
+                {GTASAMF_LOG_WARN, gtasamf::LOG_LEVEL_WARN},
+                {GTASAMF_LOG_ERROR, gtasamf::LOG_LEVEL_ERROR}};
+  for (const char *pComponent : {"loader", "core"}) {
     for (const auto &l : levels) {
-      const char *msg = "path=C:\\Games\\GTASA \"quoted\" line1\r\nline2";
-      CHECK(loader_line(l.loader_level, component, "SESSION_START", msg) ==
-            gtasamf::format_log_line(kTime, l.core_level, component,
-                                     "SESSION_START", msg));
+      const char *pMsg = "path=C:\\Games\\GTASA \"quoted\" line1\r\nline2";
+      CHECK(LoaderLine(l.m_nLoaderLevel, pComponent, "SESSION_START", pMsg) ==
+            gtasamf::FormatLogLine(TIME, l.m_CoreLevel, pComponent,
+                                   "SESSION_START", pMsg));
     }
   }
 }
 
 TEST_CASE("loader formatter truncates but always ends the line") {
   char buf[48];
-  std::string long_msg(200, 'x');
+  std::string longMsg(200, 'x');
   gtasamf_size n =
-      gtasamf_format_log_line(buf, sizeof(buf), &kTime, GTASAMF_LOG_INFO,
-                              "loader", "E", long_msg.c_str());
+      gtasamf_format_log_line(buf, sizeof(buf), &TIME, GTASAMF_LOG_INFO,
+                              "loader", "E", longMsg.c_str());
   REQUIRE(n == sizeof(buf) - 1);
   CHECK(buf[n - 2] == '\r');
   CHECK(buf[n - 1] == '\n');
   CHECK(buf[n] == '\0');
-  CHECK(gtasamf_format_log_line(buf, 2, &kTime, GTASAMF_LOG_INFO, "loader", "E",
+  CHECK(gtasamf_format_log_line(buf, 2, &TIME, GTASAMF_LOG_INFO, "loader", "E",
                                 "m") == 0);
 }
 

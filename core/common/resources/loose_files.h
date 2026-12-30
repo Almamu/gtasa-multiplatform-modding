@@ -18,14 +18,14 @@ namespace gtasamf::resources {
 // for read access only; nothing when the index hasn't got it, the path isn't a
 // visual asset, or the mode writes.
 std::optional<std::filesystem::path>
-loose_substitute(const Index *index, std::string_view path,
-                 std::string_view mode, const std::filesystem::path &game_root,
-                 const std::filesystem::path &cwd);
+LooseSubstitute(const CIndex *pIndex, std::string_view path,
+                std::string_view mode, const std::filesystem::path &gameRoot,
+                const std::filesystem::path &cwd);
 
 // The key a path has under the game's root ("models/hud.txd"), or empty when
 // it's outside it.
-std::string loose_key(std::string_view path,
-                      const std::filesystem::path &game_root,
-                      const std::filesystem::path &cwd);
+std::string LooseKey(std::string_view path,
+                     const std::filesystem::path &gameRoot,
+                     const std::filesystem::path &cwd);
 
 } // namespace gtasamf::resources

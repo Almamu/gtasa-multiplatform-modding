@@ -5,16 +5,16 @@
 namespace gtasamf::pc {
 namespace {
 
-DispatchContext *g_ctx = nullptr;
+CDispatchContext *g_ctx = nullptr;
 thread_local bool t_in_dispatch =
     false; // a hooked function called from the framework's own code
 bool g_have_first = false;
 uint32_t g_first = 0, g_last = 0;
 
 // C++ exceptions: false when the work threw.
-bool run_cpp(DispatchContext *ctx, HookPointId point, size_t target) {
+bool RunCpp(CDispatchContext *pCtx, eHookPointId point, size_t target) {
   try {
-    ctx->work(point, target, ctx->user);
+    pCtx->m_pWork(point, target, pCtx->m_pUser);
     return true;
   } catch (...) {
     return false;
@@ -23,17 +23,17 @@ bool run_cpp(DispatchContext *ctx, HookPointId point, size_t target) {
 
 // SEH faults, in a frame without C++ objects as __try requires: 0 ok, 1 threw,
 // 2 faulted.
-int run_guarded(DispatchContext *ctx, HookPointId point, size_t target,
-                unsigned long *code) {
+int RunGuarded(CDispatchContext *pCtx, eHookPointId point, size_t target,
+               unsigned long *pCode) {
   __try {
-    return run_cpp(ctx, point, target) ? 0 : 1;
+    return RunCpp(pCtx, point, target) ? 0 : 1;
   } __except (EXCEPTION_EXECUTE_HANDLER) {
-    *code = GetExceptionCode();
+    *pCode = GetExceptionCode();
     return 2;
   }
 }
 
-uint64_t micros_since(const LARGE_INTEGER &t0) {
+uint64_t MicrosSince(const LARGE_INTEGER &t0) {
   LARGE_INTEGER t1, f;
   QueryPerformanceCounter(&t1);
   QueryPerformanceFrequency(&f);
@@ -43,53 +43,53 @@ uint64_t micros_since(const LARGE_INTEGER &t0) {
 
 } // namespace
 
-void set_dispatch(DispatchContext *ctx) {
-  g_ctx = ctx;
+void SetDispatch(CDispatchContext *pCtx) {
+  g_ctx = pCtx;
   g_have_first = false;
   g_first = g_last = 0;
 }
 
-void dispatch(size_t target) {
-  DispatchContext *ctx = g_ctx;
-  if (!ctx || !ctx->registry || t_in_dispatch)
+void Dispatch(size_t target) {
+  CDispatchContext *pCtx = g_ctx;
+  if (!pCtx || !pCtx->m_pRegistry || t_in_dispatch)
     return;
-  if (target >= ctx->registry->targets().size())
+  if (target >= pCtx->m_pRegistry->Targets().size())
     return;
   t_in_dispatch = true;
   LARGE_INTEGER t0;
   QueryPerformanceCounter(&t0);
 
-  const HookPointId point = ctx->registry->targets()[target].point;
-  if (point == HookPointId::PerFrame && ctx->frame_counter) {
-    const uint32_t v = *ctx->frame_counter;
+  const eHookPointId point = pCtx->m_pRegistry->Targets()[target].m_Point;
+  if (point == HOOK_POINT_PER_FRAME && pCtx->m_pFrameCounter) {
+    const uint32_t v = *pCtx->m_pFrameCounter;
     if (!g_have_first) {
       g_first = v;
       g_have_first = true;
     }
     g_last = v;
   }
-  if (ctx->work && !ctx->registry->disabled(point)) {
+  if (pCtx->m_pWork && !pCtx->m_pRegistry->Disabled(point)) {
     unsigned long code = 0;
-    const int r = run_guarded(ctx, point, target, &code);
+    const int r = RunGuarded(pCtx, point, target, &code);
     if (r != 0) {
-      ctx->registry->disable(
+      pCtx->m_pRegistry->Disable(
           point); // research R7: once, then the point's work stops
-      if (ctx->fault) {
+      if (pCtx->m_pFault) {
         char what[48];
         if (r == 1)
           lstrcpyA(what, "exception");
         else
           wsprintfA(what, "seh 0x%08lx", code);
-        ctx->fault(point, what, ctx->user);
+        pCtx->m_pFault(point, what, pCtx->m_pUser);
       }
     }
   }
-  ctx->registry->fired(target, micros_since(t0));
+  pCtx->m_pRegistry->Fired(target, MicrosSince(t0));
   t_in_dispatch = false;
 }
 
-long long game_frames() {
-  if (!g_ctx || !g_ctx->frame_counter || !g_have_first)
+long long GameFrames() {
+  if (!g_ctx || !g_ctx->m_pFrameCounter || !g_have_first)
     return -1;
   return static_cast<long long>(g_last - g_first) + 1;
 }

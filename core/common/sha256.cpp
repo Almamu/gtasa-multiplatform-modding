@@ -6,7 +6,7 @@
 namespace gtasamf {
 namespace {
 
-constexpr uint32_t k[64] = {
+constexpr uint32_t K[64] = {
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
     0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
     0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786,
@@ -20,33 +20,33 @@ constexpr uint32_t k[64] = {
     0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 };
 
-constexpr uint32_t rotr(uint32_t x, int n) {
+constexpr uint32_t Rotr(uint32_t x, int n) {
   return (x >> n) | (x << (32 - n));
 }
 
 } // namespace
 
-Sha256::Sha256()
-    : h_{0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
-         0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19} {}
+CSha256::CSha256()
+    : m_H{0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+          0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19} {}
 
-void Sha256::block(const uint8_t *p) {
+void CSha256::Block(const uint8_t *p_) {
   uint32_t w[64];
   for (int i = 0; i < 16; ++i)
-    w[i] = (uint32_t(p[4 * i]) << 24) | (uint32_t(p[4 * i + 1]) << 16) |
-           (uint32_t(p[4 * i + 2]) << 8) | uint32_t(p[4 * i + 3]);
+    w[i] = (uint32_t(p_[4 * i]) << 24) | (uint32_t(p_[4 * i + 1]) << 16) |
+           (uint32_t(p_[4 * i + 2]) << 8) | uint32_t(p_[4 * i + 3]);
   for (int i = 16; i < 64; ++i) {
-    uint32_t s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >> 3);
-    uint32_t s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >> 10);
+    uint32_t s0 = Rotr(w[i - 15], 7) ^ Rotr(w[i - 15], 18) ^ (w[i - 15] >> 3);
+    uint32_t s1 = Rotr(w[i - 2], 17) ^ Rotr(w[i - 2], 19) ^ (w[i - 2] >> 10);
     w[i] = w[i - 16] + s0 + w[i - 7] + s1;
   }
-  uint32_t a = h_[0], b = h_[1], c = h_[2], d = h_[3];
-  uint32_t e = h_[4], f = h_[5], g = h_[6], h = h_[7];
+  uint32_t a = m_H[0], b = m_H[1], c = m_H[2], d = m_H[3];
+  uint32_t e = m_H[4], f = m_H[5], g = m_H[6], h = m_H[7];
   for (int i = 0; i < 64; ++i) {
-    uint32_t s1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+    uint32_t s1 = Rotr(e, 6) ^ Rotr(e, 11) ^ Rotr(e, 25);
     uint32_t ch = (e & f) ^ (~e & g);
-    uint32_t t1 = h + s1 + ch + k[i] + w[i];
-    uint32_t s0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+    uint32_t t1 = h + s1 + ch + K[i] + w[i];
+    uint32_t s0 = Rotr(a, 2) ^ Rotr(a, 13) ^ Rotr(a, 22);
     uint32_t maj = (a & b) ^ (a & c) ^ (b & c);
     uint32_t t2 = s0 + maj;
     h = g;
@@ -58,63 +58,63 @@ void Sha256::block(const uint8_t *p) {
     b = a;
     a = t1 + t2;
   }
-  h_[0] += a;
-  h_[1] += b;
-  h_[2] += c;
-  h_[3] += d;
-  h_[4] += e;
-  h_[5] += f;
-  h_[6] += g;
-  h_[7] += h;
+  m_H[0] += a;
+  m_H[1] += b;
+  m_H[2] += c;
+  m_H[3] += d;
+  m_H[4] += e;
+  m_H[5] += f;
+  m_H[6] += g;
+  m_H[7] += h;
 }
 
-void Sha256::update(const void *data, size_t size) {
-  const auto *p = static_cast<const uint8_t *>(data);
-  total_ += size;
-  if (buf_len_) {
-    size_t take = std::min<size_t>(64 - buf_len_, size);
-    std::memcpy(buf_.data() + buf_len_, p, take);
-    buf_len_ += take;
-    p += take;
+void CSha256::Update(const void *pData, size_t size) {
+  const auto *p_ = static_cast<const uint8_t *>(pData);
+  m_nTotal += size;
+  if (m_nBufLen) {
+    size_t take = std::min<size_t>(64 - m_nBufLen, size);
+    std::memcpy(m_Buf.data() + m_nBufLen, p_, take);
+    m_nBufLen += take;
+    p_ += take;
     size -= take;
-    if (buf_len_ < 64)
+    if (m_nBufLen < 64)
       return;
-    block(buf_.data());
-    buf_len_ = 0;
+    Block(m_Buf.data());
+    m_nBufLen = 0;
   }
-  for (; size >= 64; p += 64, size -= 64)
-    block(p);
+  for (; size >= 64; p_ += 64, size -= 64)
+    Block(p_);
   if (size) {
-    std::memcpy(buf_.data(), p, size);
-    buf_len_ = size;
+    std::memcpy(m_Buf.data(), p_, size);
+    m_nBufLen = size;
   }
 }
 
-Sha256Digest Sha256::finish() {
-  uint64_t bits = total_ * 8;
+Sha256Digest CSha256::Finish() {
+  uint64_t bits = m_nTotal * 8;
   uint8_t pad = 0x80;
-  update(&pad, 1);
+  Update(&pad, 1);
   uint8_t zero = 0;
-  while (buf_len_ != 56)
-    update(&zero, 1);
+  while (m_nBufLen != 56)
+    Update(&zero, 1);
   uint8_t len[8];
   for (int i = 0; i < 8; ++i)
     len[i] = uint8_t(bits >> (56 - 8 * i));
-  update(len, 8);
+  Update(len, 8);
   Sha256Digest out;
   for (int i = 0; i < 8; ++i)
     for (int j = 0; j < 4; ++j)
-      out[4 * i + j] = uint8_t(h_[i] >> (24 - 8 * j));
+      out[4 * i + j] = uint8_t(m_H[i] >> (24 - 8 * j));
   return out;
 }
 
-std::string to_hex(const Sha256Digest &digest) {
-  static constexpr char hex[] = "0123456789abcdef";
+std::string ToHex(const Sha256Digest &digest) {
+  static constexpr char HEX[] = "0123456789abcdef";
   std::string s;
   s.reserve(64);
   for (uint8_t b : digest) {
-    s += hex[b >> 4];
-    s += hex[b & 0xF];
+    s += HEX[b >> 4];
+    s += HEX[b & 0xF];
   }
   return s;
 }

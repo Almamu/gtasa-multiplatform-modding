@@ -7,19 +7,19 @@
 namespace gtasamf::pc {
 namespace {
 
-const IMAGE_SECTION_HEADER *sections(const unsigned char *base, WORD &count) {
-  const auto *dos = reinterpret_cast<const IMAGE_DOS_HEADER *>(base);
-  if (dos->e_magic != IMAGE_DOS_SIGNATURE)
+const IMAGE_SECTION_HEADER *Sections(const unsigned char *pBase, WORD &count) {
+  const auto *pDos = reinterpret_cast<const IMAGE_DOS_HEADER *>(pBase);
+  if (pDos->e_magic != IMAGE_DOS_SIGNATURE)
     return nullptr;
-  const auto *nt =
-      reinterpret_cast<const IMAGE_NT_HEADERS *>(base + dos->e_lfanew);
-  if (nt->Signature != IMAGE_NT_SIGNATURE)
+  const auto *pNt =
+      reinterpret_cast<const IMAGE_NT_HEADERS *>(pBase + pDos->e_lfanew);
+  if (pNt->Signature != IMAGE_NT_SIGNATURE)
     return nullptr;
-  count = nt->FileHeader.NumberOfSections;
-  return IMAGE_FIRST_SECTION(nt);
+  count = pNt->FileHeader.NumberOfSections;
+  return IMAGE_FIRST_SECTION(pNt);
 }
 
-bool readable(DWORD protect) {
+bool Readable(DWORD protect) {
   if (protect & (PAGE_GUARD | PAGE_NOACCESS))
     return false;
   return (protect &
@@ -27,14 +27,14 @@ bool readable(DWORD protect) {
            PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY)) != 0;
 }
 
-std::string status(const char *what, MH_STATUS s) {
-  return std::string("minhook ") + what + " " + MH_StatusToString(s);
+std::string Status(const char *pWhat, MH_STATUS s) {
+  return std::string("minhook ") + pWhat + " " + MH_StatusToString(s);
 }
 
-BOOL CALLBACK find_window(HWND hwnd, LPARAM out) {
+BOOL CALLBACK find_window(HWND pHwnd, LPARAM out) {
   DWORD pid = 0;
-  DWORD tid = GetWindowThreadProcessId(hwnd, &pid);
-  if (pid == GetCurrentProcessId() && GetWindow(hwnd, GW_OWNER) == nullptr) {
+  DWORD tid = GetWindowThreadProcessId(pHwnd, &pid);
+  if (pid == GetCurrentProcessId() && GetWindow(pHwnd, GW_OWNER) == nullptr) {
     *reinterpret_cast<DWORD *>(out) = tid;
     return FALSE;
   }
@@ -43,83 +43,83 @@ BOOL CALLBACK find_window(HWND hwnd, LPARAM out) {
 
 } // namespace
 
-bool Win32CodePatcher::read(uint64_t addr, uint8_t *out, size_t n) {
-  const auto *p =
+bool CWin32CodePatcher::Read(uint64_t addr, uint8_t *pOut, size_t n) {
+  const auto *p_ =
       reinterpret_cast<const unsigned char *>(static_cast<uintptr_t>(addr));
   MEMORY_BASIC_INFORMATION mbi{};
-  if (VirtualQuery(p, &mbi, sizeof(mbi)) == 0 || mbi.State != MEM_COMMIT ||
-      !readable(mbi.Protect))
+  if (VirtualQuery(p_, &mbi, sizeof(mbi)) == 0 || mbi.State != MEM_COMMIT ||
+      !Readable(mbi.Protect))
     return false;
-  const auto *region_end =
+  const auto *pRegionEnd =
       static_cast<const unsigned char *>(mbi.BaseAddress) + mbi.RegionSize;
-  if (p + n > region_end)
+  if (p_ + n > pRegionEnd)
     return false;
-  std::memcpy(out, p, n);
+  std::memcpy(pOut, p_, n);
   return true;
 }
 
-bool Win32CodePatcher::is_code(uint64_t addr) {
-  const auto *base =
+bool CWin32CodePatcher::IsCode(uint64_t addr) {
+  const auto *pBase =
       reinterpret_cast<const unsigned char *>(GetModuleHandleW(nullptr));
   WORD count = 0;
-  const IMAGE_SECTION_HEADER *s = base ? sections(base, count) : nullptr;
+  const IMAGE_SECTION_HEADER *pS = pBase ? Sections(pBase, count) : nullptr;
   const auto a = static_cast<uintptr_t>(addr);
-  for (WORD i = 0; s && i < count; ++i) {
-    const auto lo = reinterpret_cast<uintptr_t>(base) + s[i].VirtualAddress;
+  for (WORD i = 0; pS && i < count; ++i) {
+    const auto lo = reinterpret_cast<uintptr_t>(pBase) + pS[i].VirtualAddress;
     const auto size =
-        s[i].Misc.VirtualSize ? s[i].Misc.VirtualSize : s[i].SizeOfRawData;
+        pS[i].Misc.VirtualSize ? pS[i].Misc.VirtualSize : pS[i].SizeOfRawData;
     if (a >= lo && a < lo + size)
-      return (s[i].Characteristics & IMAGE_SCN_MEM_EXECUTE) != 0;
+      return (pS[i].Characteristics & IMAGE_SCN_MEM_EXECUTE) != 0;
   }
   return false;
 }
 
-bool Win32CodePatcher::on_main_thread() {
-  return main_thread_ != 0 && GetCurrentThreadId() == main_thread_;
+bool CWin32CodePatcher::OnMainThread() {
+  return m_nMainThread != 0 && GetCurrentThreadId() == m_nMainThread;
 }
 
-std::string Win32CodePatcher::hook(uint64_t addr, void *detour,
-                                   void **trampoline) {
-  if (!initialised_) {
+std::string CWin32CodePatcher::Hook(uint64_t addr, void *pDetour,
+                                    void **pTrampoline) {
+  if (!m_bInitialised) {
     MH_STATUS s = MH_Initialize();
     if (s != MH_OK && s != MH_ERROR_ALREADY_INITIALIZED)
-      return status("init", s);
-    initialised_ = true;
+      return Status("init", s);
+    m_bInitialised = true;
   }
-  void *target = reinterpret_cast<void *>(static_cast<uintptr_t>(addr));
-  MH_STATUS s = MH_CreateHook(target, detour, trampoline);
+  void *pTarget = reinterpret_cast<void *>(static_cast<uintptr_t>(addr));
+  MH_STATUS s = MH_CreateHook(pTarget, pDetour, pTrampoline);
   if (s != MH_OK)
-    return status("create", s);
+    return Status("create", s);
   s = MH_EnableHook(
-      target); // suspends the process's other threads while it writes
+      pTarget); // suspends the process's other threads while it writes
   if (s != MH_OK) {
-    MH_RemoveHook(target);
-    return status("enable", s);
+    MH_RemoveHook(pTarget);
+    return Status("enable", s);
   }
-  ++live_;
+  ++m_nLive;
   return {};
 }
 
-std::string Win32CodePatcher::unhook(uint64_t addr) {
-  void *target = reinterpret_cast<void *>(static_cast<uintptr_t>(addr));
-  MH_STATUS s = MH_DisableHook(target); // writes the original bytes back
+std::string CWin32CodePatcher::Unhook(uint64_t addr) {
+  void *pTarget = reinterpret_cast<void *>(static_cast<uintptr_t>(addr));
+  MH_STATUS s = MH_DisableHook(pTarget); // writes the original bytes back
   if (s != MH_OK)
-    return status("disable", s);
-  s = MH_RemoveHook(target);
+    return Status("disable", s);
+  s = MH_RemoveHook(pTarget);
   if (s != MH_OK)
-    return status("remove", s);
-  --live_;
+    return Status("remove", s);
+  --m_nLive;
   return {};
 }
 
-void Win32CodePatcher::shutdown() {
-  if (initialised_ && live_ == 0) {
+void CWin32CodePatcher::Shutdown() {
+  if (m_bInitialised && m_nLive == 0) {
     MH_Uninitialize();
-    initialised_ = false;
+    m_bInitialised = false;
   }
 }
 
-DWORD game_window_thread() {
+DWORD GameWindowThread() {
   DWORD tid = 0;
   EnumWindows(&find_window, reinterpret_cast<LPARAM>(&tid));
   return tid;

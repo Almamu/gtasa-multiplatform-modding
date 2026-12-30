@@ -13,115 +13,115 @@
 namespace gtasamf::mods {
 
 // The host interface's GTASAMF_CAP_* values.
-enum class Capability : int {
-  Player = 1,
-  ScriptVars = 2,
-  Stats = 3,
-  Gangs = 4,
-  Collectibles = 5,
-  Blips = 6,
-  Notify = 7,
+enum eCapability : int {
+  CAPABILITY_PLAYER = 1,
+  CAPABILITY_SCRIPT_VARS = 2,
+  CAPABILITY_STATS = 3,
+  CAPABILITY_GANGS = 4,
+  CAPABILITY_COLLECTIBLES = 5,
+  CAPABILITY_BLIPS = 6,
+  CAPABILITY_NOTIFY = 7,
 };
-inline constexpr int kCapabilityCount = 7;
+inline constexpr int CAPABILITY_COUNT = 7;
 
-struct Vec3 {
-  float x = 0, y = 0, z = 0;
-};
-
-struct PlayerStatus {
-  float health = 0, armour = 0;
-  int32_t money = 0, wanted = 0;
+struct CVec3 {
+  float m_fX = 0, m_fY = 0, m_fZ = 0;
 };
 
-inline constexpr int kGangCount = 10; // GTASAMF_GANG_*
-
-struct ZoneInfo {
-  float centre_x = 0, centre_y = 0;
-  int32_t owner = -1; // the gang with the most density, -1 none
-  std::array<uint8_t, kGangCount> densities{}; // 0..255 per gang
+struct CPlayerStatus {
+  float m_fHealth = 0, m_fArmour = 0;
+  int32_t m_nMoney = 0, m_nWanted = 0;
 };
 
-enum class CollectibleKind : int {
-  Tag = 0,
-  Snapshot = 1,
-  Horseshoe = 2,
-  Oyster = 3,
-  UniqueJump = 4
-};
-inline constexpr int kCollectibleKinds = 5;
+inline constexpr int GANG_COUNT = 10; // GTASAMF_GANG_*
 
-struct Collectible {
-  Vec3 position;
-  bool collected = false;
+struct CZoneSummary {
+  float m_fCentreX = 0, m_fCentreY = 0;
+  int32_t m_nOwner = -1; // the gang with the most density, -1 none
+  std::array<uint8_t, GANG_COUNT> m_Densities{}; // 0..255 per gang
+};
+
+enum eCollectibleKind : int {
+  COLLECTIBLE_TAG = 0,
+  COLLECTIBLE_SNAPSHOT = 1,
+  COLLECTIBLE_HORSESHOE = 2,
+  COLLECTIBLE_OYSTER = 3,
+  COLLECTIBLE_UNIQUE_JUMP = 4
+};
+inline constexpr int COLLECTIBLE_KINDS = 5;
+
+struct CCollectible {
+  CVec3 m_Position;
+  bool m_bCollected = false;
 };
 
 // The gang-war policy (research R9). The defaults are the game's own rules:
 // only Ballas and Vagos can be fought, defensive wars only in Grove's
 // territory, zones coloured by owner.
-struct GangPolicy {
-  std::array<bool, kGangCount> fightable{};
-  bool defensive_wars_anywhere = false;
-  int zone_colour_mode = 0; // GTASAMF_ZONE_COLOUR_*
+struct CGangPolicy {
+  std::array<bool, GANG_COUNT> m_Fightable{};
+  bool m_bDefensiveWarsAnywhere = false;
+  int m_nZoneColourMode = 0; // GTASAMF_ZONE_COLOUR_*
 
-  static GangPolicy game_default() {
-    GangPolicy p;
-    p.fightable[0] = true; // Ballas
-    p.fightable[2] = true; // Vagos
+  static CGangPolicy GameDefault() {
+    CGangPolicy p;
+    p.m_Fightable[0] = true; // Ballas
+    p.m_Fightable[2] = true; // Vagos
     return p;
   }
-  bool operator==(const GangPolicy &o) const {
-    return fightable == o.fightable &&
-           defensive_wars_anywhere == o.defensive_wars_anywhere &&
-           zone_colour_mode == o.zone_colour_mode;
+  bool operator==(const CGangPolicy &o) const {
+    return m_Fightable == o.m_Fightable &&
+           m_bDefensiveWarsAnywhere == o.m_bDefensiveWarsAnywhere &&
+           m_nZoneColourMode == o.m_nZoneColourMode;
   }
-  bool operator!=(const GangPolicy &o) const { return !(*this == o); }
+  bool operator!=(const CGangPolicy &o) const { return !(*this == o); }
 };
 
-class GameBackend {
+class CGameBackend {
 public:
-  virtual ~GameBackend() = default;
+  virtual ~CGameBackend() = default;
 
   // Whether a capability works on this build; when not, its functions return
   // GTASAMF_E_UNAVAILABLE.
-  virtual bool available(Capability c) const = 0;
+  virtual bool Available(eCapability c) const = 0;
 
   // A game is being played (not the front end, not loading).
-  virtual bool game_running() const = 0;
-  virtual int64_t game_time_ms() const = 0;
-  virtual int32_t frame_counter() const = 0;
+  virtual bool GameRunning() const = 0;
+  virtual int64_t GameTimeMs() const = 0;
+  virtual int32_t FrameCounter() const = 0;
 
   // The player. nullopt when there's no player.
-  virtual std::optional<Vec3> player_position() const = 0;
-  virtual std::optional<PlayerStatus> player_status() const = 0;
-  virtual std::optional<int32_t> player_vehicle_model() const = 0; // -1 on foot
+  virtual std::optional<CVec3> PlayerPosition() const = 0;
+  virtual std::optional<CPlayerStatus> PlayerStatus() const = 0;
+  virtual std::optional<int32_t> PlayerVehicleModel() const = 0; // -1 on foot
 
   // The main mission script's globals (index in 4-byte slots) and the stats.
-  virtual std::optional<int32_t> script_global(int32_t index) const = 0;
-  virtual std::optional<float> stat(int32_t id) const = 0;
+  virtual std::optional<int32_t> ScriptGlobal(int32_t index) const = 0;
+  virtual std::optional<float> Stat(int32_t id) const = 0;
 
   // Gang territories.
-  virtual int32_t zone_count() const = 0;
-  virtual std::optional<ZoneInfo> zone(int32_t index) const = 0;
+  virtual int32_t ZoneCount() const = 0;
+  virtual std::optional<CZoneSummary> Zone(int32_t index) const = 0;
   // The policy the core keeps; the backend makes the game follow it (PC:
   // replace hooks on the five functions; sa_modern: the game asks
   // gtasamf_embed_gang_policy).
-  virtual void apply_gang_policy(const GangPolicy &policy) = 0;
+  virtual void ApplyGangPolicy(const CGangPolicy &policy) = 0;
 
   // Collectibles.
-  virtual int32_t collectible_count(CollectibleKind kind) const = 0;
-  virtual std::optional<Collectible> collectible(CollectibleKind kind,
-                                                 int32_t index) const = 0;
+  virtual int32_t CollectibleCount(eCollectibleKind kind) const = 0;
+  virtual std::optional<CCollectible> Collectible(eCollectibleKind kind,
+                                                  int32_t index) const = 0;
 
   // The game's radar blips. The ids are the game's; the core maps them to mod
   // handles.
-  virtual std::optional<int32_t> blip_add(const Vec3 &at, int32_t icon,
-                                          uint32_t rgba) = 0;
-  virtual void blip_move(int32_t blip, const Vec3 &at) = 0;
-  virtual void blip_always_visible(int32_t blip, bool on) = 0;
-  virtual void blip_remove(int32_t blip) = 0;
+  virtual std::optional<int32_t> BlipAdd(const CVec3 &at, int32_t icon,
+                                         uint32_t rgba) = 0;
+  virtual void BlipMove(int32_t blip, const CVec3 &at) = 0;
+  virtual void BlipAlwaysVisible(int32_t blip, bool on) = 0;
+  virtual void BlipRemove(int32_t blip) = 0;
 
   // The game's help box.
-  virtual void help_message(std::string_view utf8) = 0;
+  virtual void HelpMessage(std::string_view utf8) = 0;
 };
 
 } // namespace gtasamf::mods

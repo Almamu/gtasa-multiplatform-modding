@@ -12,51 +12,53 @@ namespace gtasamf::ui {
 
 namespace {
 
-const char *kind_text(mods::ModKind k) {
+const char *KindText(mods::eModKind k) {
   switch (k) {
-  case mods::ModKind::Compiled:
+  case mods::MOD_KIND_COMPILED:
     return "compiled";
-  case mods::ModKind::Lua:
+  case mods::MOD_KIND_LUA:
     return "Lua";
-  case mods::ModKind::JavaScript:
+  case mods::MOD_KIND_JAVA_SCRIPT:
     return "JavaScript";
   }
   return "?";
 }
 
-std::string utf8(const std::filesystem::path &p) {
+std::string Utf8(const std::filesystem::path &p) {
   auto u = p.u8string();
   return std::string(u.begin(), u.end());
 }
 
 } // namespace
 
-std::vector<ModRow> mods_rows(const mods::ModManager &manager) {
-  std::vector<ModRow> rows;
-  for (const auto &m : manager.mods()) {
-    ModRow r;
-    r.id = m->id;
-    const bool check_failed =
-        m->state == mods::ModState::Failed && m->faults == 0;
-    r.name = m->manifest.ini.name.empty() ? m->folder : m->manifest.ini.name;
-    r.author = m->manifest.ini.author;
-    r.version = m->manifest.ini.version;
-    r.description = m->manifest.ini.description;
-    r.kind = check_failed ? "" : kind_text(m->manifest.kind);
-    r.loose = m->manifest.loose && m->state == mods::ModState::Running;
-    r.can_toggle = !check_failed;
-    r.on = m->state == mods::ModState::Running;
-    switch (m->state) {
-    case mods::ModState::Running:
-      r.state = "running";
+std::vector<CModRow> ModsRows(const mods::CModManager &manager) {
+  std::vector<CModRow> rows;
+  for (const auto &m : manager.Mods()) {
+    CModRow r;
+    r.m_Id = m->m_Id;
+    const bool checkFailed =
+        m->m_State == mods::MOD_STATE_FAILED && m->m_nFaults == 0;
+    r.m_Name = m->m_Manifest.m_Ini.m_Name.empty() ? m->m_Folder
+                                                  : m->m_Manifest.m_Ini.m_Name;
+    r.m_Author = m->m_Manifest.m_Ini.m_Author;
+    r.m_Version = m->m_Manifest.m_Ini.m_Version;
+    r.m_Description = m->m_Manifest.m_Ini.m_Description;
+    r.m_Kind = checkFailed ? "" : KindText(m->m_Manifest.m_Kind);
+    r.m_bLoose =
+        m->m_Manifest.m_bLoose && m->m_State == mods::MOD_STATE_RUNNING;
+    r.m_bCanToggle = !checkFailed;
+    r.m_bOn = m->m_State == mods::MOD_STATE_RUNNING;
+    switch (m->m_State) {
+    case mods::MOD_STATE_RUNNING:
+      r.m_State = "running";
       break;
-    case mods::ModState::Disabled:
-    case mods::ModState::Checked:
-      r.state = "off";
+    case mods::MOD_STATE_DISABLED:
+    case mods::MOD_STATE_CHECKED:
+      r.m_State = "off";
       break;
-    case mods::ModState::Failed:
-      r.state =
-          (check_failed ? "failed: " : "stopped after a fault: ") + m->failure;
+    case mods::MOD_STATE_FAILED:
+      r.m_State =
+          (checkFailed ? "failed: " : "stopped after a fault: ") + m->m_Failure;
       break;
     }
     rows.push_back(std::move(r));
@@ -64,18 +66,18 @@ std::vector<ModRow> mods_rows(const mods::ModManager &manager) {
   return rows;
 }
 
-void draw_mods_window(mods::ModManager *manager, const UiInfo &info,
-                      const std::string &label, UiRect area) {
-  ImGui::SetNextWindowPos(ImVec2(area.x + 320, area.y + 20),
+void DrawModsWindow(mods::CModManager *pManager, const CUiInfo &info,
+                    const std::string &label, CUiRect area) {
+  ImGui::SetNextWindowPos(ImVec2(area.m_fX + 320, area.m_fY + 20),
                           ImGuiCond_FirstUseEver); // beside the window list
   ImGui::SetNextWindowSize(ImVec2(800, 480), ImGuiCond_FirstUseEver);
-  if (!ImGui::Begin(kModsWindowTitle)) {
+  if (!ImGui::Begin(MODS_WINDOW_TITLE)) {
     ImGui::End();
     return;
   }
   ImGui::Text("gtasamf %s", label.c_str());
-  if (!info.build.empty())
-    ImGui::TextDisabled("%s", info.build.c_str());
+  if (!info.m_Build.empty())
+    ImGui::TextDisabled("%s", info.m_Build.c_str());
   ImGui::Separator();
   // 008: two tabs, the mods and the resource packs
   if (!ImGui::BeginTabBar("top")) {
@@ -84,7 +86,7 @@ void draw_mods_window(mods::ModManager *manager, const UiInfo &info,
   }
   if (ImGui::BeginTabItem("Resource packs", nullptr,
                           ImGuiTabItemFlags_Trailing)) { // after Mods
-    draw_resource_packs_page(mods::session::game_running());
+    DrawResourcePacksPage(mods::session::GameRunning());
     ImGui::EndTabItem();
   }
   if (!ImGui::BeginTabItem("Mods")) {
@@ -92,22 +94,23 @@ void draw_mods_window(mods::ModManager *manager, const UiInfo &info,
     ImGui::End();
     return;
   }
-  if (!manager || !manager->started()) {
+  if (!pManager || !pManager->Started()) {
     ImGui::TextWrapped("Mods are unavailable in this session.");
     ImGui::EndTabItem();
     ImGui::EndTabBar();
     ImGui::End();
     return;
   }
-  if (manager->config().dev_mode)
+  if (pManager->Config().m_bDevMode)
     ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.2f, 1.0f),
                        "Developer mode: scripts in a mod's src/ folder are "
                        "used instead of its packed ones.");
 
-  const std::vector<ModRow> rows = mods_rows(*manager);
+  const std::vector<CModRow> rows = ModsRows(*pManager);
   if (rows.empty()) {
     ImGui::TextWrapped("No mods found. Put each mod's folder in:");
-    ImGui::TextWrapped("%s", utf8(manager->config().paths.mods_dir).c_str());
+    ImGui::TextWrapped("%s",
+                       Utf8(pManager->Config().m_Paths.m_ModsDir).c_str());
   } else if (ImGui::BeginTable("mods", 6,
                                ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg |
                                    ImGuiTableFlags_SizingStretchSame)) {
@@ -120,39 +123,39 @@ void draw_mods_window(mods::ModManager *manager, const UiInfo &info,
                             ImGuiTableColumnFlags_WidthStretch, 2.6f);
     ImGui::TableHeadersRow();
     for (size_t i = 0; i < rows.size(); ++i) {
-      const ModRow &r = rows[i];
+      const CModRow &r = rows[i];
       ImGui::PushID(static_cast<int>(i));
       ImGui::TableNextRow();
       ImGui::TableNextColumn();
-      bool on = r.on;
-      ImGui::BeginDisabled(!r.can_toggle);
+      bool on = r.m_bOn;
+      ImGui::BeginDisabled(!r.m_bCanToggle);
       if (ImGui::Checkbox("##on", &on)) {
-        manager->set_enabled(r.id, on);    // at once (research R12)
-        mods::session::resources_follow(); // 008: its resources/ too
+        pManager->SetEnabled(r.m_Id, on); // at once (research R12)
+        mods::session::ResourcesFollow(); // 008: its resources/ too
       }
       ImGui::EndDisabled();
       ImGui::TableNextColumn();
-      ImGui::TextUnformatted(r.name.c_str());
-      if (r.loose) {
+      ImGui::TextUnformatted(r.m_Name.c_str());
+      if (r.m_bLoose) {
         ImGui::SameLine();
         ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.2f, 1.0f), "(loose scripts)");
       }
       ImGui::TableNextColumn();
-      ImGui::TextUnformatted(r.author.c_str());
+      ImGui::TextUnformatted(r.m_Author.c_str());
       ImGui::TableNextColumn();
-      ImGui::TextUnformatted(r.version.c_str());
+      ImGui::TextUnformatted(r.m_Version.c_str());
       ImGui::TableNextColumn();
-      ImGui::TextUnformatted(r.kind.c_str());
+      ImGui::TextUnformatted(r.m_Kind.c_str());
       ImGui::TableNextColumn();
-      if (r.state == "running")
+      if (r.m_State == "running")
         ImGui::TextUnformatted("running");
-      else if (r.state == "off")
+      else if (r.m_State == "off")
         ImGui::TextDisabled("off");
       else
         ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.4f, 1.0f), "%s",
-                           r.state.c_str());
-      if (!r.description.empty())
-        ImGui::TextWrapped("%s", r.description.c_str());
+                           r.m_State.c_str());
+      if (!r.m_Description.empty())
+        ImGui::TextWrapped("%s", r.m_Description.c_str());
       ImGui::PopID();
     }
     ImGui::EndTable();
@@ -160,28 +163,28 @@ void draw_mods_window(mods::ModManager *manager, const UiInfo &info,
 
   // the mods' pages (US4), a tab each
   bool any = false;
-  manager->pages().for_each(
-      [&](mods::Handle, mods::OwnerId, mods::Page &) { any = true; });
+  pManager->Pages().ForEach(
+      [&](mods::Handle, mods::OwnerId, mods::CPage &) { any = true; });
   if (any && ImGui::BeginTabBar("pages")) {
-    manager->pages().for_each([&](mods::Handle h, mods::OwnerId owner,
-                                  mods::Page &p) {
+    pManager->Pages().ForEach([&](mods::Handle h, mods::OwnerId owner,
+                                  mods::CPage &p) {
       ImGui::PushID(h);
-      if (ImGui::BeginTabItem(p.title.c_str())) {
-        for (const mods::PageItem &it : p.items) {
-          if (it.kind == 2) {
+      if (ImGui::BeginTabItem(p.m_Title.c_str())) {
+        for (const mods::CPageItem &it : p.m_Items) {
+          if (it.m_nKind == 2) {
             ImGui::Separator();
             continue;
           }
           ImTextureRef tex;
           ImVec2 size;
-          if (it.kind == 1 &&
-              mod_texture(*manager, owner, it.texture, &tex, &size)) {
+          if (it.m_nKind == 1 &&
+              ModTexture(*pManager, owner, it.m_Texture, &tex, &size)) {
             const float side = ImGui::GetTextLineHeight() * 1.5f;
             ImGui::Image(tex,
                          ImVec2(side * size.x / std::max(1.0f, size.y), side));
             ImGui::SameLine();
           }
-          ImGui::TextWrapped("%s", it.text.c_str());
+          ImGui::TextWrapped("%s", it.m_Text.c_str());
         }
         ImGui::EndTabItem();
       }
@@ -194,9 +197,9 @@ void draw_mods_window(mods::ModManager *manager, const UiInfo &info,
   ImGui::End();
 }
 
-void draw_session_mods_window(const UiInfo &info, const std::string &label,
-                              UiRect area) {
-  draw_mods_window(mods::session::manager(), info, label, area);
+void DrawSessionModsWindow(const CUiInfo &info, const std::string &label,
+                           CUiRect area) {
+  DrawModsWindow(mods::session::Manager(), info, label, area);
 }
 
 } // namespace gtasamf::ui

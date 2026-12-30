@@ -13,24 +13,24 @@
 #include "imgui.h"
 
 namespace gtasamf::mods {
-class ModManager;
+class CModManager;
 }
 
 namespace gtasamf::ui {
 
-inline constexpr int kVisibleToasts = 3;
+inline constexpr int VISIBLE_TOASTS = 3;
 
 // The ImGui texture for a mod's texture handle; false when the handle isn't
 // live.
-bool mod_texture(mods::ModManager &manager, mods::OwnerId owner,
-                 mods::Handle texture, ImTextureRef *out, ImVec2 *size);
+bool ModTexture(mods::CModManager &manager, mods::OwnerId owner,
+                mods::Handle texture, ImTextureRef *pOut, ImVec2 *pSize);
 // Once a frame: textures whose handle is gone are destroyed, then forgotten.
-void collect_mod_textures(mods::ModManager *manager);
+void CollectModTextures(mods::CModManager *pManager);
 
 // Starts the toasts that may show, drops the expired ones (manager time). Pure;
 // exposed for tests.
-void update_toasts(mods::ModManager &manager);
+void UpdateToasts(mods::CModManager &manager);
 // The overlay the mods session gives the UI (set_overlay).
-void draw_session_overlay(UiRect screen, bool in_menu);
+void DrawSessionOverlay(CUiRect screen, bool inMenu);
 
 } // namespace gtasamf::ui

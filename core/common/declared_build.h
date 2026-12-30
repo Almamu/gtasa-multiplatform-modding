@@ -12,26 +12,26 @@
 
 namespace gtasamf {
 
-struct DeclaredIdentity {
-  std::string product, version, revision, target;
+struct CDeclaredIdentity {
+  std::string m_Product, m_Version, m_Revision, m_Target;
 };
 
-struct DeclaredMatch {
-  bool supported = false;
-  std::string reason; // empty when supported
+struct CDeclaredMatch {
+  bool m_bSupported = false;
+  std::string m_Reason; // empty when supported
 };
 
 // Products an embedding host may declare. sa_modern is the only one.
-std::span<const std::string_view> known_products();
+std::span<const std::string_view> KnownProducts();
 
 // Rules in order; the first failing one gives the reason. identity == nullptr:
 // no declaration.
-DeclaredMatch classify_declared(const DeclaredIdentity *identity,
-                                std::string_view core_target,
+CDeclaredMatch ClassifyDeclared(const CDeclaredIdentity *pIdentity,
+                                std::string_view coreTarget,
                                 std::span<const std::string_view> products);
 
 // The embedded core's identification step: reads info.entrypoint / info.host
 // (ABI 1.1).
-Identification identify_declared(const gtasamf_loader_info &info);
+CIdentification IdentifyDeclared(const gtasamf_loader_info &info);
 
 } // namespace gtasamf

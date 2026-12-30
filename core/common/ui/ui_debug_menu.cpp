@@ -10,73 +10,76 @@
 
 namespace gtasamf::ui {
 
-std::vector<DebugSection> debug_sections(mods::ModManager &manager) {
-  std::vector<DebugSection> sections;
-  manager.debug_entries().for_each([&](mods::Handle h, mods::OwnerId owner,
-                                       mods::DebugEntry &e) {
-    const mods::ModRecord *m = manager.record(owner);
-    if (!m || m->state != mods::ModState::Running)
-      return;
-    auto it =
-        std::find_if(sections.begin(), sections.end(),
-                     [&](const DebugSection &s) { return s.owner == owner; });
-    if (it == sections.end()) {
-      DebugSection s;
-      s.owner = owner;
-      s.id = m->id;
-      s.name = m->manifest.ini.name.empty() ? m->folder : m->manifest.ini.name;
-      sections.push_back(std::move(s));
-      it = sections.end() - 1;
-    }
-    DebugRow r;
-    r.handle = h;
-    r.kind = e.kind;
-    r.name = e.name;
-    r.imin = e.imin;
-    r.imax = e.imax;
-    r.fmin = e.fmin;
-    r.fmax = e.fmax;
-    r.capacity = e.capacity;
-    r.action = e.action;
-    switch (e.kind) {
-    case mods::DebugKind::I32:
-    case mods::DebugKind::Bool:
-      manager.debug_read(owner, h, &r.i, 4);
-      break;
-    case mods::DebugKind::F32:
-      manager.debug_read(owner, h, &r.f, 4);
-      break;
-    case mods::DebugKind::Text: {
-      std::string buf(e.capacity, '\0');
-      if (manager.debug_read(owner, h, buf.data(), e.capacity))
-        r.text.assign(buf.c_str());
-      break;
-    }
-    case mods::DebugKind::Action:
-      break;
-    }
-    it->rows.push_back(std::move(r));
-  });
-  std::sort(
-      sections.begin(), sections.end(),
-      [](const DebugSection &a, const DebugSection &b) { return a.id < b.id; });
+std::vector<CDebugSection> DebugSections(mods::CModManager &manager) {
+  std::vector<CDebugSection> sections;
+  manager.DebugEntries().ForEach(
+      [&](mods::Handle h, mods::OwnerId owner, mods::CDebugEntry &e) {
+        const mods::CModRecord *pM = manager.Record(owner);
+        if (!pM || pM->m_State != mods::MOD_STATE_RUNNING)
+          return;
+        auto it = std::find_if(
+            sections.begin(), sections.end(),
+            [&](const CDebugSection &s) { return s.m_Owner == owner; });
+        if (it == sections.end()) {
+          CDebugSection s;
+          s.m_Owner = owner;
+          s.m_Id = pM->m_Id;
+          s.m_Name = pM->m_Manifest.m_Ini.m_Name.empty()
+                         ? pM->m_Folder
+                         : pM->m_Manifest.m_Ini.m_Name;
+          sections.push_back(std::move(s));
+          it = sections.end() - 1;
+        }
+        CDebugRow r;
+        r.m_Handle = h;
+        r.m_Kind = e.m_Kind;
+        r.m_Name = e.m_Name;
+        r.m_nImin = e.m_nImin;
+        r.m_nImax = e.m_nImax;
+        r.m_fFmin = e.m_fFmin;
+        r.m_fFmax = e.m_fFmax;
+        r.m_nCapacity = e.m_nCapacity;
+        r.m_nAction = e.m_nAction;
+        switch (e.m_Kind) {
+        case mods::DEBUG_KIND_I32:
+        case mods::DEBUG_KIND_BOOL:
+          manager.DebugRead(owner, h, &r.m_nI, 4);
+          break;
+        case mods::DEBUG_KIND_F32:
+          manager.DebugRead(owner, h, &r.m_fF, 4);
+          break;
+        case mods::DEBUG_KIND_TEXT: {
+          std::string buf(e.m_nCapacity, '\0');
+          if (manager.DebugRead(owner, h, buf.data(), e.m_nCapacity))
+            r.m_Text.assign(buf.c_str());
+          break;
+        }
+        case mods::DEBUG_KIND_ACTION:
+          break;
+        }
+        it->m_Rows.push_back(std::move(r));
+      });
+  std::sort(sections.begin(), sections.end(),
+            [](const CDebugSection &a, const CDebugSection &b) {
+              return a.m_Id < b.m_Id;
+            });
   return sections;
 }
 
-std::vector<FrameworkRow> framework_rows(const mods::ModManager &manager) {
-  const std::vector<ModRow> states = mods_rows(manager);
-  std::vector<FrameworkRow> rows;
-  for (size_t i = 0; i < manager.mods().size(); ++i) {
-    const mods::ModRecord &m = *manager.mods()[i];
-    const mods::CallStats &f = m.stats[static_cast<int>(mods::Event::Frame)];
-    FrameworkRow r;
-    r.id = m.id;
-    r.name = states[i].name;
-    r.state = states[i].state;
-    r.frames = f.calls;
-    r.avg_us = f.calls ? f.total_us / f.calls : 0;
-    r.max_us = f.max_us;
-    r.faults = m.faults;
+std::vector<CFrameworkRow> FrameworkRows(const mods::CModManager &manager) {
+  const std::vector<CModRow> states = ModsRows(manager);
+  std::vector<CFrameworkRow> rows;
+  for (size_t i = 0; i < manager.Mods().size(); ++i) {
+    const mods::CModRecord &m = *manager.Mods()[i];
+    const mods::CCallStats &f = m.m_aStats[static_cast<int>(mods::EVENT_FRAME)];
+    CFrameworkRow r;
+    r.m_Id = m.m_Id;
+    r.m_Name = states[i].m_Name;
+    r.m_State = states[i].m_State;
+    r.m_nFrames = f.m_nCalls;
+    r.m_nAvgUs = f.m_nCalls ? f.m_nTotalUs / f.m_nCalls : 0;
+    r.m_nMaxUs = f.m_nMaxUs;
+    r.m_nFaults = m.m_nFaults;
     rows.push_back(std::move(r));
   }
   return rows;
@@ -84,109 +87,109 @@ std::vector<FrameworkRow> framework_rows(const mods::ModManager &manager) {
 
 namespace {
 
-const mods::DebugEntry *entry(mods::ModManager &manager, mods::OwnerId owner,
-                              mods::Handle h) {
-  return manager.debug_entries().get(owner, h);
+const mods::CDebugEntry *Entry(mods::CModManager &manager, mods::OwnerId owner,
+                               mods::Handle h) {
+  return manager.DebugEntries().Get(owner, h);
 }
 
 } // namespace
 
-bool debug_set_i32(mods::ModManager &manager, mods::OwnerId owner,
-                   mods::Handle h, int32_t value) {
-  const mods::DebugEntry *e = entry(manager, owner, h);
-  if (!e || e->kind != mods::DebugKind::I32)
+bool DebugSetI32(mods::CModManager &manager, mods::OwnerId owner,
+                 mods::Handle h, int32_t value) {
+  const mods::CDebugEntry *pE = Entry(manager, owner, h);
+  if (!pE || pE->m_Kind != mods::DEBUG_KIND_I32)
     return false;
-  value = std::clamp(value, e->imin, e->imax);
-  return manager.debug_write(owner, h, &value, 4);
+  value = std::clamp(value, pE->m_nImin, pE->m_nImax);
+  return manager.DebugWrite(owner, h, &value, 4);
 }
 
-bool debug_set_f32(mods::ModManager &manager, mods::OwnerId owner,
-                   mods::Handle h, float value) {
-  const mods::DebugEntry *e = entry(manager, owner, h);
-  if (!e || e->kind != mods::DebugKind::F32 || !std::isfinite(value))
+bool DebugSetF32(mods::CModManager &manager, mods::OwnerId owner,
+                 mods::Handle h, float value) {
+  const mods::CDebugEntry *pE = Entry(manager, owner, h);
+  if (!pE || pE->m_Kind != mods::DEBUG_KIND_F32 || !std::isfinite(value))
     return false;
-  value = std::clamp(value, e->fmin, e->fmax);
-  return manager.debug_write(owner, h, &value, 4);
+  value = std::clamp(value, pE->m_fFmin, pE->m_fFmax);
+  return manager.DebugWrite(owner, h, &value, 4);
 }
 
-bool debug_set_bool(mods::ModManager &manager, mods::OwnerId owner,
-                    mods::Handle h, bool value) {
-  const mods::DebugEntry *e = entry(manager, owner, h);
-  if (!e || e->kind != mods::DebugKind::Bool)
+bool DebugSetBool(mods::CModManager &manager, mods::OwnerId owner,
+                  mods::Handle h, bool value) {
+  const mods::CDebugEntry *pE = Entry(manager, owner, h);
+  if (!pE || pE->m_Kind != mods::DEBUG_KIND_BOOL)
     return false;
   const int32_t v = value ? 1 : 0;
-  return manager.debug_write(owner, h, &v, 4);
+  return manager.DebugWrite(owner, h, &v, 4);
 }
 
-bool debug_set_text(mods::ModManager &manager, mods::OwnerId owner,
-                    mods::Handle h, const std::string &value) {
-  const mods::DebugEntry *e = entry(manager, owner, h);
-  if (!e || e->kind != mods::DebugKind::Text || e->capacity == 0)
+bool DebugSetText(mods::CModManager &manager, mods::OwnerId owner,
+                  mods::Handle h, const std::string &value) {
+  const mods::CDebugEntry *pE = Entry(manager, owner, h);
+  if (!pE || pE->m_Kind != mods::DEBUG_KIND_TEXT || pE->m_nCapacity == 0)
     return false;
-  std::string buf(e->capacity, '\0');
+  std::string buf(pE->m_nCapacity, '\0');
   std::memcpy(buf.data(), value.data(),
-              std::min<size_t>(value.size(), e->capacity - 1));
-  return manager.debug_write(owner, h, buf.data(), e->capacity);
+              std::min<size_t>(value.size(), pE->m_nCapacity - 1));
+  return manager.DebugWrite(owner, h, buf.data(), pE->m_nCapacity);
 }
 
-void draw_debug_window(mods::ModManager *manager, const UiInfo &info,
-                       const std::string &label, UiRect area) {
-  ImGui::SetNextWindowPos(ImVec2(area.x + 340, area.y + 60),
+void DrawDebugWindow(mods::CModManager *pManager, const CUiInfo &info,
+                     const std::string &label, CUiRect area) {
+  ImGui::SetNextWindowPos(ImVec2(area.m_fX + 340, area.m_fY + 60),
                           ImGuiCond_FirstUseEver);
   ImGui::SetNextWindowSize(ImVec2(560, 420), ImGuiCond_FirstUseEver);
-  if (!ImGui::Begin(kDebugWindowTitle)) {
+  if (!ImGui::Begin(DEBUG_WINDOW_TITLE)) {
     ImGui::End();
     return;
   }
   ImGui::Text("gtasamf %s", label.c_str());
-  if (!info.build.empty())
-    ImGui::TextDisabled("%s", info.build.c_str());
+  if (!info.m_Build.empty())
+    ImGui::TextDisabled("%s", info.m_Build.c_str());
   ImGui::Separator();
-  if (!manager || !manager->started()) {
+  if (!pManager || !pManager->Started()) {
     ImGui::TextWrapped("Mods are unavailable in this session.");
     ImGui::End();
     return;
   }
 
-  const std::vector<DebugSection> sections = debug_sections(*manager);
+  const std::vector<CDebugSection> sections = DebugSections(*pManager);
   if (sections.empty())
     ImGui::TextDisabled("No running mod has debug entries.");
-  for (const DebugSection &s : sections) {
-    ImGui::PushID(s.owner);
-    if (ImGui::CollapsingHeader(s.name.c_str(),
+  for (const CDebugSection &s : sections) {
+    ImGui::PushID(s.m_Owner);
+    if (ImGui::CollapsingHeader(s.m_Name.c_str(),
                                 ImGuiTreeNodeFlags_DefaultOpen)) {
-      for (const DebugRow &r : s.rows) {
-        ImGui::PushID(r.handle);
-        switch (r.kind) {
-        case mods::DebugKind::I32: {
-          int v = r.i;
-          if (ImGui::SliderInt(r.name.c_str(), &v, r.imin, r.imax))
-            debug_set_i32(*manager, s.owner, r.handle, v);
+      for (const CDebugRow &r : s.m_Rows) {
+        ImGui::PushID(r.m_Handle);
+        switch (r.m_Kind) {
+        case mods::DEBUG_KIND_I32: {
+          int v = r.m_nI;
+          if (ImGui::SliderInt(r.m_Name.c_str(), &v, r.m_nImin, r.m_nImax))
+            DebugSetI32(*pManager, s.m_Owner, r.m_Handle, v);
           break;
         }
-        case mods::DebugKind::F32: {
-          float v = r.f;
-          if (ImGui::SliderFloat(r.name.c_str(), &v, r.fmin, r.fmax))
-            debug_set_f32(*manager, s.owner, r.handle, v);
+        case mods::DEBUG_KIND_F32: {
+          float v = r.m_fF;
+          if (ImGui::SliderFloat(r.m_Name.c_str(), &v, r.m_fFmin, r.m_fFmax))
+            DebugSetF32(*pManager, s.m_Owner, r.m_Handle, v);
           break;
         }
-        case mods::DebugKind::Bool: {
-          bool v = r.i != 0;
-          if (ImGui::Checkbox(r.name.c_str(), &v))
-            debug_set_bool(*manager, s.owner, r.handle, v);
+        case mods::DEBUG_KIND_BOOL: {
+          bool v = r.m_nI != 0;
+          if (ImGui::Checkbox(r.m_Name.c_str(), &v))
+            DebugSetBool(*pManager, s.m_Owner, r.m_Handle, v);
           break;
         }
-        case mods::DebugKind::Text: {
-          std::string buf = r.text;
-          buf.resize(std::max<size_t>(r.capacity, 1), '\0');
-          if (ImGui::InputText(r.name.c_str(), buf.data(), buf.size()))
-            debug_set_text(*manager, s.owner, r.handle,
-                           std::string(buf.c_str()));
+        case mods::DEBUG_KIND_TEXT: {
+          std::string buf = r.m_Text;
+          buf.resize(std::max<size_t>(r.m_nCapacity, 1), '\0');
+          if (ImGui::InputText(r.m_Name.c_str(), buf.data(), buf.size()))
+            DebugSetText(*pManager, s.m_Owner, r.m_Handle,
+                         std::string(buf.c_str()));
           break;
         }
-        case mods::DebugKind::Action:
-          if (ImGui::Button(r.name.c_str()))
-            manager->debug_action(s.owner, r.action);
+        case mods::DEBUG_KIND_ACTION:
+          if (ImGui::Button(r.m_Name.c_str()))
+            pManager->DebugAction(s.m_Owner, r.m_nAction);
           break;
         }
         ImGui::PopID();
@@ -206,28 +209,28 @@ void draw_debug_window(mods::ModManager *manager, const UiInfo &info,
                             ImGuiTableColumnFlags_WidthFixed);
     ImGui::TableSetupColumn("Faults", ImGuiTableColumnFlags_WidthFixed);
     ImGui::TableHeadersRow();
-    for (const FrameworkRow &r : framework_rows(*manager)) {
+    for (const CFrameworkRow &r : FrameworkRows(*pManager)) {
       ImGui::TableNextRow();
       ImGui::TableNextColumn();
-      ImGui::TextUnformatted(r.name.c_str());
+      ImGui::TextUnformatted(r.m_Name.c_str());
       ImGui::TableNextColumn();
-      ImGui::TextUnformatted(r.state.c_str());
+      ImGui::TextUnformatted(r.m_State.c_str());
       ImGui::TableNextColumn();
-      ImGui::Text("%llu", static_cast<unsigned long long>(r.frames));
+      ImGui::Text("%llu", static_cast<unsigned long long>(r.m_nFrames));
       ImGui::TableNextColumn();
-      ImGui::Text("%llu / %llu us", static_cast<unsigned long long>(r.avg_us),
-                  static_cast<unsigned long long>(r.max_us));
+      ImGui::Text("%llu / %llu us", static_cast<unsigned long long>(r.m_nAvgUs),
+                  static_cast<unsigned long long>(r.m_nMaxUs));
       ImGui::TableNextColumn();
-      ImGui::Text("%u", r.faults);
+      ImGui::Text("%u", r.m_nFaults);
     }
     ImGui::EndTable();
   }
   ImGui::End();
 }
 
-void draw_session_debug_window(const UiInfo &info, const std::string &label,
-                               UiRect area) {
-  draw_debug_window(mods::session::manager(), info, label, area);
+void DrawSessionDebugWindow(const CUiInfo &info, const std::string &label,
+                            CUiRect area) {
+  DrawDebugWindow(mods::session::Manager(), info, label, area);
 }
 
 } // namespace gtasamf::ui

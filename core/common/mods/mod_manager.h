@@ -28,210 +28,233 @@
 
 namespace gtasamf::mods {
 
-enum class ModState { Failed, Checked, Running, Disabled };
-const char *to_string(ModState s);
+enum eModState {
+  MOD_STATE_FAILED,
+  MOD_STATE_CHECKED,
+  MOD_STATE_RUNNING,
+  MOD_STATE_DISABLED
+};
+const char *ToString(eModState s);
 
 // Per callback kind: calls, total and max microseconds.
-struct CallStats {
-  uint64_t calls = 0, total_us = 0, max_us = 0;
-  void add(uint64_t us) {
-    ++calls;
-    total_us += us;
-    if (us > max_us)
-      max_us = us;
+struct CCallStats {
+  uint64_t m_nCalls = 0, m_nTotalUs = 0, m_nMaxUs = 0;
+  void Add(uint64_t us) {
+    ++m_nCalls;
+    m_nTotalUs += us;
+    if (us > m_nMaxUs)
+      m_nMaxUs = us;
   }
 };
 
-enum class Event { Loaded, GameStart, Frame, GameEnd, DebugAction, Unloading };
-inline constexpr int kEventCount = 6;
-const char *export_name(Event e); // "gtasamf_on_loaded", ...
+enum eEvent {
+  EVENT_LOADED,
+  EVENT_GAME_START,
+  EVENT_FRAME,
+  EVENT_GAME_END,
+  EVENT_DEBUG_ACTION,
+  EVENT_UNLOADING
+};
+inline constexpr int EVENT_COUNT = 6;
+const char *ExportName(eEvent e); // "gtasamf_on_loaded", ...
 
-struct ModRecord {
-  std::string folder; // the folder's name
+struct CModRecord {
+  std::string m_Folder; // the folder's name
   std::string
-      id; // the manifest's id, or the folder name when the check failed early
-  Manifest manifest;
-  ModState state = ModState::Failed;
-  std::string failure; // why it failed (check or fault)
-  bool enabled = true; // gtasamf/mods.ini
-  uint32_t faults = 0;
-  CallStats stats[kEventCount];
+      m_Id; // the manifest's id, or the folder name when the check failed early
+  CManifest m_Manifest;
+  eModState m_State = MOD_STATE_FAILED;
+  std::string m_Failure;  // why it failed (check or fault)
+  bool m_bEnabled = true; // gtasamf/mods.ini
+  uint32_t m_nFaults = 0;
+  CCallStats m_aStats[EVENT_COUNT];
 
   // while running
-  std::unique_ptr<Module> module;
-  std::unique_ptr<Instance> instance;
-  std::unique_ptr<ModContext> context;
-  Settings settings;
-  bool exports[kEventCount] = {};
-  bool game_started =
-      false;        // on_game_start went out to this mod in the current game
-  bool ran = false; // was running at some point (MOD_STATS at stop)
+  std::unique_ptr<CModule> m_Module;
+  std::unique_ptr<CInstance> m_Instance;
+  std::unique_ptr<CModContext> m_Context;
+  CSettings m_Settings;
+  bool m_aExports[EVENT_COUNT] = {};
+  bool m_bGameStarted =
+      false;           // on_game_start went out to this mod in the current game
+  bool m_bRan = false; // was running at some point (MOD_STATS at stop)
 };
 
 // What mods give the UI (data-model.md "Mod page", "Notification", "Debug
 // entry").
-struct Texture {
-  int width = 0, height = 0;
-  std::vector<uint8_t> rgba;
+struct CTexture {
+  int m_nWidth = 0, m_nHeight = 0;
+  std::vector<uint8_t> m_Rgba;
 };
-struct PageItem {
-  int32_t kind = 0; // GTASAMF_ITEM_*
-  Handle texture = 0;
-  std::string text;
+struct CPageItem {
+  int32_t m_nKind = 0; // GTASAMF_ITEM_*
+  Handle m_Texture = 0;
+  std::string m_Text;
 };
-struct Page {
-  std::string title;
-  std::vector<PageItem> items;
+struct CPage {
+  std::string m_Title;
+  std::vector<CPageItem> m_Items;
 };
-struct Notification {
-  OwnerId owner = -1;
-  std::string text;
-  Handle texture = 0;
-  float seconds = 0;
-  int64_t until_ms =
+struct CNotification {
+  OwnerId m_Owner = -1;
+  std::string m_Text;
+  Handle m_Texture = 0;
+  float m_fSeconds = 0;
+  int64_t m_nUntilMs =
       0; // set when first shown (ModManager::now_ms); 0: still queued
 };
-enum class DebugKind { I32, F32, Bool, Text, Action };
-struct DebugEntry {
-  DebugKind kind = DebugKind::I32;
-  std::string name;
-  uint32_t offset = 0,
-           capacity = 0; // into the mod's memory (not for actions)
-  int32_t imin = 0, imax = 0, action = 0;
-  float fmin = 0, fmax = 0;
+enum eDebugKind {
+  DEBUG_KIND_I32,
+  DEBUG_KIND_F32,
+  DEBUG_KIND_BOOL,
+  DEBUG_KIND_TEXT,
+  DEBUG_KIND_ACTION
+};
+struct CDebugEntry {
+  eDebugKind m_Kind = DEBUG_KIND_I32;
+  std::string m_Name;
+  uint32_t m_nOffset = 0,
+           m_nCapacity = 0; // into the mod's memory (not for actions)
+  int32_t m_nImin = 0, m_nImax = 0, m_nAction = 0;
+  float m_fFmin = 0, m_fFmax = 0;
 };
 
-inline constexpr size_t kMaxPageTitle = 64, kMaxPageItems = 64,
-                        kMaxItemText = 256;
-inline constexpr size_t kMaxNotifyText = 256, kMaxNotifications = 8;
-inline constexpr int kMaxTextureSide = 1024;
-inline constexpr size_t kMaxDebugName = 64, kMaxDebugText = 4096;
+inline constexpr size_t MAX_PAGE_TITLE = 64, MAX_PAGE_ITEMS = 64,
+                        MAX_ITEM_TEXT = 256;
+inline constexpr size_t MAX_NOTIFY_TEXT = 256, MAX_NOTIFICATIONS = 8;
+inline constexpr int MAX_TEXTURE_SIDE = 1024;
+inline constexpr size_t MAX_DEBUG_NAME = 64, MAX_DEBUG_TEXT = 4096;
 
-struct ModManagerConfig {
-  StoragePaths paths;
-  bool dev_mode = false;
+struct CModManagerConfig {
+  CStoragePaths m_Paths;
+  bool m_bDevMode = false;
 };
 
-using ModLogSink = std::function<void(LogLevel, const char *event,
+using ModLogSink = std::function<void(eLogLevel, const char *pEvent,
                                       const std::string &message)>;
 
-class ModManager {
+class CModManager {
 public:
-  ModManager(GameBackend &backend, ModLogSink log);
-  ~ModManager();
-  ModManager(const ModManager &) = delete;
-  ModManager &operator=(const ModManager &) = delete;
+  CModManager(CGameBackend &backend, ModLogSink log);
+  ~CModManager();
+  CModManager(const CModManager &) = delete;
+  CModManager &operator=(const CModManager &) = delete;
 
   // MODS, MOD_CAPABILITY, then per folder MOD_FOUND/MOD_REJECTED, and
   // MOD_LOADED for each enabled mod once its on_loaded returned. False (MODS
   // state=unavailable) when the engine can't start; the game goes on without
   // mods.
-  bool start(const ModManagerConfig &config);
+  bool Start(const CModManagerConfig &config);
   // on_unloading, MOD_UNLOADED, MOD_STATS for every mod that ran; then the
   // engine stops.
-  void stop();
+  void Stop();
 
   // Once per frame on the main thread. A game running now and not on the
   // previous frame (or after game_end) is a new game: on_game_start(0) first,
   // then on_frame(dt).
-  void frame(float dt_seconds);
+  void Frame(float dtSeconds);
   // The game shut down or restarted: on_game_end to every mod that got
   // on_game_start.
-  void game_end();
+  void GameEnd();
   // The player turns a mod on or off (research R12), at once: off sends
   // on_unloading and removes everything the mod made; on loads it (on_loaded,
   // and on_game_start(1) during a game). Saved in gtasamf/mods.ini. A mod that
   // faulted is off until turned on again; one whose checks failed can't be
   // turned on. Returns false, with the reason, when nothing changed.
-  bool set_enabled(std::string_view id, bool on, std::string *why = nullptr);
+  bool SetEnabled(std::string_view id, bool on, std::string *pWhy = nullptr);
   // A debug-menu action of a mod (the UI).
-  void debug_action(OwnerId owner, int32_t id);
+  void DebugAction(OwnerId owner, int32_t id);
   // The debug menu (T055): an entry's value, as the bytes it has in its mod's
   // memory, read or written between frames. False when the entry isn't a live
   // one of `owner`, the mod isn't running, or `size` is more than the entry
   // holds.
-  bool debug_read(OwnerId owner, Handle entry, void *out, uint32_t size);
-  bool debug_write(OwnerId owner, Handle entry, const void *in, uint32_t size);
+  bool DebugRead(OwnerId owner, Handle entry, void *pOut, uint32_t size);
+  bool DebugWrite(OwnerId owner, Handle entry, const void *pIn, uint32_t size);
 
-  bool started() const { return runtime_ != nullptr; }
-  const std::vector<std::unique_ptr<ModRecord>> &mods() const { return mods_; }
-  ModRecord *find(std::string_view id);
-  ModRecord *record(OwnerId owner);
-  const ModManagerConfig &config() const { return config_; }
+  bool Started() const { return m_Runtime != nullptr; }
+  const std::vector<std::unique_ptr<CModRecord>> &Mods() const {
+    return m_Mods;
+  }
+  CModRecord *Find(std::string_view id);
+  CModRecord *Record(OwnerId owner);
+  const CModManagerConfig &Config() const { return m_Config; }
 
   // --- for the host functions (host_api.cpp) ---
-  GameBackend &backend() { return backend_; }
-  void log(LogLevel level, const char *event, const std::string &message) {
-    log_(level, event, message);
+  CGameBackend &Backend() { return m_Backend; }
+  void Log(eLogLevel level, const char *pEvent, const std::string &message) {
+    m_Log(level, pEvent, message);
   }
-  int64_t now_ms() const;
-  int32_t frames() const { return frames_; }
+  int64_t NowMs() const;
+  int32_t Frames() const { return m_nFrames; }
   // A fatal argument or a native fault inside a host function: ends the current
   // call as a trap; the manager then disables the mod with this reason.
-  void fault_in_call(ModContext &ctx, const char *where,
-                     const std::string &what);
+  void FaultInCall(CModContext &ctx, const char *pWhere,
+                   const std::string &what);
 
-  HandleTable<int32_t> &blips() { return blips_; } // value: the game's blip id
-  HandleTable<Texture> &textures() { return textures_; }
-  HandleTable<Page> &pages() { return pages_; }
-  HandleTable<DebugEntry> &debug_entries() { return debug_; }
-  std::deque<Notification> &notifications() { return notifications_; }
+  CHandleTable<int32_t> &Blips() {
+    return m_Blips;
+  } // value: the game's blip id
+  CHandleTable<CTexture> &Textures() { return m_Textures; }
+  CHandleTable<CPage> &Pages() { return m_Pages; }
+  CHandleTable<CDebugEntry> &DebugEntries() { return m_Debug; }
+  std::deque<CNotification> &Notifications() { return m_Notifications; }
 
   // The shared gang-war policy (data-model.md): the last call wins. Returns
   // kOverridden when another running mod had set this field to a different
   // value.
-  int32_t set_policy_fightable(OwnerId owner, int gang, bool on);
-  int32_t set_policy_defensive(OwnerId owner, bool on);
-  int32_t set_policy_colour(OwnerId owner, int mode);
-  const GangPolicy &policy() const { return policy_; }
+  int32_t SetPolicyFightable(OwnerId owner, int gang, bool on);
+  int32_t SetPolicyDefensive(OwnerId owner, bool on);
+  int32_t SetPolicyColour(OwnerId owner, int mode);
+  const CGangPolicy &Policy() const { return m_Policy; }
 
 private:
-  void discover();
-  void load(ModRecord &m);
-  void unload(ModRecord &m, bool call_unloading);
-  void release_handles(OwnerId owner);
-  void save_enabled_states();
+  void Discover();
+  void Load(CModRecord &m);
+  void Unload(CModRecord &m, bool callUnloading);
+  void ReleaseHandles(OwnerId owner);
+  void SaveEnabledStates();
   // Calls an event export if the mod has it. False when the mod faulted (and is
   // now failed).
-  bool call(ModRecord &m, Event e, const std::vector<Value> &args, Phase phase);
-  void on_fault(ModRecord &m, const char *in, const std::string &what);
+  bool Call(CModRecord &m, eEvent e, const std::vector<CValue> &args,
+            ePhase phase);
+  void OnFault(CModRecord &m, const char *pIn, const std::string &what);
   // Calls an export by name with a limit; false when the mod faulted.
-  bool invoke(ModRecord &m, const char *name, const std::vector<Value> &args,
-              uint64_t limit, Phase phase, CallStats *stats);
+  bool Invoke(CModRecord &m, const char *pName, const std::vector<CValue> &args,
+              uint64_t limit, ePhase phase, CCallStats *pStats);
   // The language runtime of a script mod, parsed once (nullptr: not built into
   // this core).
-  Module *script_runtime(ModKind kind, std::string *error);
+  CModule *ScriptRuntime(eModKind kind, std::string *pError);
 
   // policy fields: 0..9 fightable[gang], 10 defensive, 11 colour
-  struct PolicySet {
-    OwnerId owner;
-    int value;
-    uint64_t seq;
+  struct CPolicySet {
+    OwnerId m_Owner;
+    int m_nValue;
+    uint64_t m_nSeq;
   };
-  int32_t set_policy(OwnerId owner, int field, int value);
-  void recompute_policy();
+  int32_t SetPolicy(OwnerId owner, int field, int value);
+  void RecomputePolicy();
 
-  GameBackend &backend_;
-  ModLogSink log_;
-  ModManagerConfig config_;
-  std::unique_ptr<Runtime> runtime_;
-  std::unique_ptr<Module> lua_runtime_, js_runtime_;
-  std::vector<std::unique_ptr<ModRecord>>
-      mods_; // id order; the index is the OwnerId
-  bool game_running_ = false;
-  int32_t frames_ = 0;
-  std::chrono::steady_clock::time_point epoch_ =
+  CGameBackend &m_Backend;
+  ModLogSink m_Log;
+  CModManagerConfig m_Config;
+  std::unique_ptr<CRuntime> m_Runtime;
+  std::unique_ptr<CModule> m_LuaRuntime, m_JsRuntime;
+  std::vector<std::unique_ptr<CModRecord>>
+      m_Mods; // id order; the index is the OwnerId
+  bool m_bGameRunning = false;
+  int32_t m_nFrames = 0;
+  std::chrono::steady_clock::time_point m_Epoch =
       std::chrono::steady_clock::now();
 
-  HandleTable<int32_t> blips_{kMaxBlips};
-  HandleTable<Texture> textures_{kMaxTextures};
-  HandleTable<Page> pages_{kMaxPages};
-  HandleTable<DebugEntry> debug_{kMaxDebugEntries};
-  std::deque<Notification> notifications_;
+  CHandleTable<int32_t> m_Blips{MAX_BLIPS};
+  CHandleTable<CTexture> m_Textures{MAX_TEXTURES};
+  CHandleTable<CPage> m_Pages{MAX_PAGES};
+  CHandleTable<CDebugEntry> m_Debug{MAX_DEBUG_ENTRIES};
+  std::deque<CNotification> m_Notifications;
 
-  std::vector<PolicySet> policy_sets_[12];
-  uint64_t policy_seq_ = 0;
-  GangPolicy policy_ = GangPolicy::game_default();
+  std::vector<CPolicySet> m_aPolicySets[12];
+  uint64_t m_nPolicySeq = 0;
+  CGangPolicy m_Policy = CGangPolicy::GameDefault();
 };
 
 } // namespace gtasamf::mods

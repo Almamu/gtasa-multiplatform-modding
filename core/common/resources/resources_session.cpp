@@ -13,37 +13,37 @@ namespace gtasamf::resources::session {
 namespace fs = std::filesystem;
 namespace {
 
-struct State {
-  Paths paths;
-  Kinds kinds;
-  LogSink log;
-  std::vector<ModResources> mods;
-  std::set<std::string>
-      inactive_mods; // mods' entries that don't count (mod disabled or faulted)
-  std::vector<ListItem> order;
-  IndexHolder holder;
-  StreamingAccess *access = nullptr;
-  std::unique_ptr<StreamingOverrides> streaming;
-  std::unique_ptr<AudioOverrides> audio;
-  bool ides_loaded =
-      false;          // once, before the game reads its archives' directories
-  fs::path modloader; // the modloader folder in use, or empty
-  std::string modloader_state =
+struct CState {
+  CPaths m_Paths;
+  CKinds m_Kinds;
+  LogSink m_Log;
+  std::vector<CModResources> m_Mods;
+  std::set<std::string> m_InactiveMods; // mods' entries that don't count (mod
+                                        // disabled or faulted)
+  std::vector<CListItem> m_Order;
+  CIndexHolder m_Holder;
+  CStreamingAccess *m_pAccess = nullptr;
+  std::unique_ptr<CStreamingOverrides> m_Streaming;
+  std::unique_ptr<CAudioOverrides> m_Audio;
+  bool m_bIdesLoaded =
+      false;            // once, before the game reads its archives' directories
+  fs::path m_Modloader; // the modloader folder in use, or empty
+  std::string m_ModloaderState =
       "absent"; // used | absent | skipped-modloader-installed
-  bool remap_pending = false;
-  std::string note;
+  bool m_bRemapPending = false;
+  std::string m_Note;
 };
 
-std::unique_ptr<State> g;
+std::unique_ptr<CState> g;
 std::mutex g_ui_mutex; // the window and the session's own calls (main thread;
                        // the lock is for safety)
 
-void write(LogLevel level, const char *event, const std::string &message) {
-  if (g && g->log)
-    g->log(level, event, message);
+void Write(eLogLevel level, const char *pEvent, const std::string &message) {
+  if (g && g->m_Log)
+    g->m_Log(level, pEvent, message);
 }
 
-std::string qstr(const std::string &s) {
+std::string Qstr(const std::string &s) {
   std::string out = "\"";
   for (char c : s)
     out += (c == '"' ? '\'' : c);
@@ -52,310 +52,313 @@ std::string qstr(const std::string &s) {
 
 // Rebuilds the index from disk for the current order; logs as
 // contracts/log-format-delta.md says.
-void rebuild(const char *changed) {
-  std::vector<Entry> found =
-      discover(g->paths.packs_dir, g->mods, g->modloader);
-  g->order = merge_list(g->order, found);
-  std::vector<ListItem> effective = g->order;
-  for (ListItem &i : effective)
-    if (g->inactive_mods.count(i.id.substr(i.id.rfind(':') + 1)) &&
-        i.id.rfind("mod:", 0) == 0)
-      i.enabled = false;
-  auto idx = build_index(std::move(found), effective);
+void Rebuild(const char *pChanged) {
+  std::vector<CEntry> found =
+      Discover(g->m_Paths.m_PacksDir, g->m_Mods, g->m_Modloader);
+  g->m_Order = MergeList(g->m_Order, found);
+  std::vector<CListItem> effective = g->m_Order;
+  for (CListItem &i : effective)
+    if (g->m_InactiveMods.count(i.m_Id.substr(i.m_Id.rfind(':') + 1)) &&
+        i.m_Id.rfind("mod:", 0) == 0)
+      i.m_bEnabled = false;
+  auto idx = BuildIndex(std::move(found), effective);
   std::string active;
-  for (size_t e = 0; e < idx->entries.size(); ++e)
-    if (idx->state[e].enabled)
-      active += (active.empty() ? "" : ",") + idx->entries[e].id;
-  if (std::string_view(changed) == "start") {
-    for (size_t e = 0; e < idx->entries.size(); ++e) {
-      const Entry &en = idx->entries[e];
-      write(LogLevel::Info, "PACK_FOUND",
-            "id=" + en.id + " kind=" +
-                (en.is_mod         ? "mod"
-                 : en.is_modloader ? "modloader"
-                                   : "pack") +
-                " name=" + qstr(en.name) +
-                " files=" + std::to_string(en.files.size()) +
-                " enabled=" + (idx->state[e].enabled ? "1" : "0") +
+  for (size_t e = 0; e < idx->m_Entries.size(); ++e)
+    if (idx->m_State[e].m_bEnabled)
+      active += (active.empty() ? "" : ",") + idx->m_Entries[e].m_Id;
+  if (std::string_view(pChanged) == "start") {
+    for (size_t e = 0; e < idx->m_Entries.size(); ++e) {
+      const CEntry &en = idx->m_Entries[e];
+      Write(LOG_LEVEL_INFO, "PACK_FOUND",
+            "id=" + en.m_Id + " kind=" +
+                (en.m_bIsMod         ? "mod"
+                 : en.m_bIsModloader ? "modloader"
+                                     : "pack") +
+                " name=" + Qstr(en.m_Name) +
+                " files=" + std::to_string(en.m_Files.size()) +
+                " enabled=" + (idx->m_State[e].m_bEnabled ? "1" : "0") +
                 " position=" + std::to_string(e + 1) +
-                (en.is_modloader
-                     ? " not_served=" + std::to_string(en.not_served)
+                (en.m_bIsModloader
+                     ? " not_served=" + std::to_string(en.m_nNotServed)
                      : std::string()) +
-                (en.archives ? " archives=" + std::to_string(en.archives) +
-                                   " archive_shadowed=" +
-                                   std::to_string(en.archive_shadowed)
-                             : std::string()));
-      for (const Problem &p : en.problems)
-        write(LogLevel::Warn, "PACK_PROBLEM",
-              "id=" + en.id + " file=" + qstr(p.file) +
-                  " problem=" + p.problem);
-      if (g->kinds.tracks && g->kinds.tracks_ogg_only)
-        for (const AssetFile &f : en.files)
-          if (f.kind == AssetKind::Track && f.path.extension() != ".ogg" &&
-              f.path.extension() != ".OGG")
-            write(LogLevel::Warn, "PACK_PROBLEM",
-                  "id=" + en.id + " file=" + qstr(utf8(f.path.filename())) +
+                (en.m_nArchives
+                     ? " archives=" + std::to_string(en.m_nArchives) +
+                           " archive_shadowed=" +
+                           std::to_string(en.m_nArchiveShadowed)
+                     : std::string()));
+      for (const CProblem &p : en.m_Problems)
+        Write(LOG_LEVEL_WARN, "PACK_PROBLEM",
+              "id=" + en.m_Id + " file=" + Qstr(p.m_File) +
+                  " problem=" + p.m_Problem);
+      if (g->m_Kinds.m_bTracks && g->m_Kinds.m_bTracksOggOnly)
+        for (const CAssetFile &f : en.m_Files)
+          if (f.m_Kind == ASSET_TRACK && f.m_Path.extension() != ".ogg" &&
+              f.m_Path.extension() != ".OGG")
+            Write(LOG_LEVEL_WARN, "PACK_PROBLEM",
+                  "id=" + en.m_Id + " file=" + Qstr(Utf8(f.m_Path.filename())) +
                       " problem=track-format-not-supported");
     }
   }
-  write(LogLevel::Info, "PACK_ORDER",
-        "order=" + qstr(active) + " changed=" + changed +
-            (std::string_view(changed) == "start"
+  Write(LOG_LEVEL_INFO, "PACK_ORDER",
+        "order=" + Qstr(active) + " changed=" + pChanged +
+            (std::string_view(pChanged) == "start"
                  ? ""
-                 : " applies=" + std::string(g->note.empty()
+                 : " applies=" + std::string(g->m_Note.empty()
                                                  ? "now"
                                                  : "partly-at-restart")));
   size_t n = 0;
-  for (const Conflict &c : idx->conflicts) {
+  for (const CConflict &c : idx->m_Conflicts) {
     if (++n > 200) {
-      write(LogLevel::Info, "PACK_CONFLICT",
-            "more=" + std::to_string(idx->conflicts.size() - 200));
+      Write(LOG_LEVEL_INFO, "PACK_CONFLICT",
+            "more=" + std::to_string(idx->m_Conflicts.size() - 200));
       break;
     }
     std::string others;
-    for (int o : c.others)
-      others += (others.empty() ? "" : ",") + idx->entries[size_t(o)].id;
-    write(LogLevel::Info, "PACK_CONFLICT",
-          "key=" + qstr(c.key) + " winner=" +
-              idx->entries[size_t(c.winner)].id + " others=" + qstr(others));
+    for (int o : c.m_Others)
+      others += (others.empty() ? "" : ",") + idx->m_Entries[size_t(o)].m_Id;
+    Write(LOG_LEVEL_INFO, "PACK_CONFLICT",
+          "key=" + Qstr(c.m_Key) +
+              " winner=" + idx->m_Entries[size_t(c.m_nWinner)].m_Id +
+              " others=" + Qstr(others));
   }
-  g->holder.publish(std::move(idx));
-  if (g->audio)
-    g->audio->prepare(g->holder.current()); // tracks to the cache (Android)
+  g->m_Holder.Publish(std::move(idx));
+  if (g->m_Audio)
+    g->m_Audio->Prepare(g->m_Holder.Current()); // tracks to the cache (Android)
 }
 
-std::string kinds_list(const Kinds &k) {
+std::string KindsList(const CKinds &k) {
   std::string s;
-  auto add = [&](bool on, const char *name) {
+  auto add = [&](bool on, const char *pName) {
     if (on)
-      s += (s.empty() ? "" : ",") + std::string(name);
+      s += (s.empty() ? "" : ",") + std::string(pName);
   };
-  add(k.archives, "archives");
-  add(k.loose, "loose");
-  add(k.sounds, "sounds");
-  add(k.tracks, "tracks");
-  add(k.ide, "ide");
+  add(k.m_bArchives, "archives");
+  add(k.m_bLoose, "loose");
+  add(k.m_bSounds, "sounds");
+  add(k.m_bTracks, "tracks");
+  add(k.m_bIde, "ide");
   return s;
 }
 
 } // namespace
 
-void start(const Paths &paths, const Kinds &kinds,
-           std::vector<ModResources> mods,
-           const std::vector<std::string> &active_mods, LogSink log) {
+void Start(const CPaths &paths, const CKinds &kinds,
+           std::vector<CModResources> mods,
+           const std::vector<std::string> &activeMods, LogSink log) {
   std::lock_guard<std::mutex> lock(g_ui_mutex);
-  g = std::make_unique<State>();
-  g->paths = paths;
-  g->kinds = kinds;
-  g->log = std::move(log);
-  g->mods = std::move(mods);
-  const std::set<std::string> active(active_mods.begin(), active_mods.end());
-  for (const ModResources &m : g->mods)
-    if (!active.count(m.id))
-      g->inactive_mods.insert(m.id);
-  g->order = load_list(paths.state_dir / "resourcepacks.ini");
+  g = std::make_unique<CState>();
+  g->m_Paths = paths;
+  g->m_Kinds = kinds;
+  g->m_Log = std::move(log);
+  g->m_Mods = std::move(mods);
+  const std::set<std::string> active(activeMods.begin(), activeMods.end());
+  for (const CModResources &m : g->m_Mods)
+    if (!active.count(m.m_Id))
+      g->m_InactiveMods.insert(m.m_Id);
+  g->m_Order = LoadList(paths.m_StateDir / "resourcepacks.ini");
   std::error_code ec;
-  fs::create_directories(paths.packs_dir, ec);
-  if (!paths.modloader_dir.empty() &&
-      fs::is_directory(paths.modloader_dir, ec)) {
-    const fs::path root = paths.modloader_dir.parent_path();
+  fs::create_directories(paths.m_PacksDir, ec);
+  if (!paths.m_ModloaderDir.empty() &&
+      fs::is_directory(paths.m_ModloaderDir, ec)) {
+    const fs::path root = paths.m_ModloaderDir.parent_path();
     if (fs::exists(root / "modloader.asi", ec) ||
         fs::exists(root / "scripts" / "modloader.asi", ec)) {
-      g->modloader_state = "skipped-modloader-installed";
+      g->m_ModloaderState = "skipped-modloader-installed";
     } else {
-      g->modloader = paths.modloader_dir;
-      g->modloader_state = "used";
+      g->m_Modloader = paths.m_ModloaderDir;
+      g->m_ModloaderState = "used";
     }
   }
-  std::vector<Entry> found = discover(paths.packs_dir, g->mods, g->modloader);
-  write(LogLevel::Info, "PACKS",
-        "state=available folder=" + qstr(utf8(paths.packs_dir)) + " found=" +
-            std::to_string(found.size()) + " kinds=" + kinds_list(kinds) +
-            (kinds.unavailable.empty()
+  std::vector<CEntry> found =
+      Discover(paths.m_PacksDir, g->m_Mods, g->m_Modloader);
+  Write(LOG_LEVEL_INFO, "PACKS",
+        "state=available folder=" + Qstr(Utf8(paths.m_PacksDir)) + " found=" +
+            std::to_string(found.size()) + " kinds=" + KindsList(kinds) +
+            (kinds.m_Unavailable.empty()
                  ? ""
-                 : " unavailable=" + qstr(kinds.unavailable)) +
-            " modloader=" + g->modloader_state);
-  if (kinds.sounds || kinds.tracks) {
-    AudioKeys keys;
-    keys.load(paths.game_root / "audio" / "CONFIG");
-    std::unique_ptr<TrackCache> cache;
-    if (kinds.tracks_as_wav)
-      cache = std::make_unique<TrackCache>(
-          paths.state_dir / "cache" / "audio", 2ull << 30,
+                 : " unavailable=" + Qstr(kinds.m_Unavailable)) +
+            " modloader=" + g->m_ModloaderState);
+  if (kinds.m_bSounds || kinds.m_bTracks) {
+    CAudioKeys keys;
+    keys.Load(paths.m_GameRoot / "audio" / "CONFIG");
+    std::unique_ptr<CTrackCache> cache;
+    if (kinds.m_bTracksAsWav)
+      cache = std::make_unique<CTrackCache>(
+          paths.m_StateDir / "cache" / "audio", 2ull << 30,
           [](const std::string &m) {
             if (m.find("problem=") != std::string::npos)
-              write(LogLevel::Warn, "PACK_PROBLEM", m);
+              Write(LOG_LEVEL_WARN, "PACK_PROBLEM", m);
             else
-              write(LogLevel::Info, "PACK_CACHE", m);
+              Write(LOG_LEVEL_INFO, "PACK_CACHE", m);
           });
-    write(LogLevel::Info, "PACK_AUDIO",
-          "banks=" + std::to_string(keys.banks()) +
-              " tracks=" + std::to_string(keys.tracks()) +
+    Write(LOG_LEVEL_INFO, "PACK_AUDIO",
+          "banks=" + std::to_string(keys.Banks()) +
+              " tracks=" + std::to_string(keys.Tracks()) +
               " cache=" + (cache ? "wav" : "none"));
-    g->audio = std::make_unique<AudioOverrides>(
+    g->m_Audio = std::make_unique<CAudioOverrides>(
         std::move(keys), std::move(cache),
-        [](const std::string &m) { write(LogLevel::Warn, "PACK_PROBLEM", m); });
-    g->audio->on_served([](const std::string &key, const char *kind) {
-      write(LogLevel::Debug, "PACK_SERVED",
-            "key=" + qstr(key) + " kind=" + kind);
+        [](const std::string &m) { Write(LOG_LEVEL_WARN, "PACK_PROBLEM", m); });
+    g->m_Audio->OnServed([](const std::string &key, const char *pKind) {
+      Write(LOG_LEVEL_DEBUG, "PACK_SERVED",
+            "key=" + Qstr(key) + " kind=" + pKind);
     });
   }
-  rebuild("start");
-  save_list(paths.state_dir / "resourcepacks.ini", g->order);
+  Rebuild("start");
+  SaveList(paths.m_StateDir / "resourcepacks.ini", g->m_Order);
 }
 
-void stop() {
+void Stop() {
   std::lock_guard<std::mutex> lock(g_ui_mutex);
   if (!g)
     return;
-  if (g->streaming)
-    g->streaming->stop();
-  g->streaming.reset();
-  g->audio.reset(); // the cache's thread stops first
-  g->holder.clear();
+  if (g->m_Streaming)
+    g->m_Streaming->Stop();
+  g->m_Streaming.reset();
+  g->m_Audio.reset(); // the cache's thread stops first
+  g->m_Holder.Clear();
   g.reset();
 }
 
-bool started() { return g != nullptr; }
+bool Started() { return g != nullptr; }
 
-const Index *index() { return g ? g->holder.current() : nullptr; }
+const CIndex *Index() { return g ? g->m_Holder.Current() : nullptr; }
 
-AudioOverrides *audio() { return g ? g->audio.get() : nullptr; }
+CAudioOverrides *Audio() { return g ? g->m_Audio.get() : nullptr; }
 
-void set_streaming(StreamingAccess *access) {
-  if (!g || !g->kinds.archives || !access)
+void SetStreaming(CStreamingAccess *pAccess) {
+  if (!g || !g->m_Kinds.m_bArchives || !pAccess)
     return;
-  g->access = access;
-  g->streaming = std::make_unique<StreamingOverrides>(*access);
-  g->streaming->on_read_failed([](const std::string &m) {
-    write(LogLevel::Warn, "PACK_PROBLEM", m + " problem=read-failed");
+  g->m_pAccess = pAccess;
+  g->m_Streaming = std::make_unique<CStreamingOverrides>(*pAccess);
+  g->m_Streaming->OnReadFailed([](const std::string &m) {
+    Write(LOG_LEVEL_WARN, "PACK_PROBLEM", m + " problem=read-failed");
   });
-  g->streaming->on_served([](const std::string &key) {
-    write(LogLevel::Debug, "PACK_SERVED", "key=" + qstr(key) + " kind=archive");
+  g->m_Streaming->OnServed([](const std::string &key) {
+    Write(LOG_LEVEL_DEBUG, "PACK_SERVED", "key=" + Qstr(key) + " kind=archive");
   });
 }
 
-StreamingOverrides *streaming() { return g ? g->streaming.get() : nullptr; }
+CStreamingOverrides *Streaming() { return g ? g->m_Streaming.get() : nullptr; }
 
-void directories_begin() {
-  if (!g || g->ides_loaded)
+void DirectoriesBegin() {
+  if (!g || g->m_bIdesLoaded)
     return;
-  g->ides_loaded = true;
-  const Index *idx = g->holder.current();
-  if (!idx)
+  g->m_bIdesLoaded = true;
+  const CIndex *pIdx = g->m_Holder.Current();
+  if (!pIdx)
     return;
   // lowest priority first: a higher entry's definitions are read last, so
   // they're the ones that stay
-  for (size_t e = idx->entries.size(); e-- > 0;) {
-    if (!idx->state[e].enabled)
+  for (size_t e = pIdx->m_Entries.size(); e-- > 0;) {
+    if (!pIdx->m_State[e].m_bEnabled)
       continue;
-    for (const AssetFile &f : idx->entries[e].files) {
-      if (f.kind != AssetKind::Ide)
+    for (const CAssetFile &f : pIdx->m_Entries[e].m_Files) {
+      if (f.m_Kind != ASSET_IDE)
         continue;
-      const bool ok =
-          g->kinds.ide && g->kinds.load_ide && g->kinds.load_ide(f.path);
-      write(ok ? LogLevel::Info : LogLevel::Warn, "PACK_IDE",
-            "id=" + idx->entries[e].id + " file=" + qstr(f.entry) +
+      const bool ok = g->m_Kinds.m_bIde && g->m_Kinds.m_LoadIde &&
+                      g->m_Kinds.m_LoadIde(f.m_Path);
+      Write(ok ? LOG_LEVEL_INFO : LOG_LEVEL_WARN, "PACK_IDE",
+            "id=" + pIdx->m_Entries[e].m_Id + " file=" + Qstr(f.m_Entry) +
                 " loaded=" + (ok ? "1" : "0"));
     }
   }
 }
 
-void directory_loaded(int image) {
-  if (g && g->streaming)
-    g->streaming->directory_loaded(g->holder.current(), image);
+void DirectoryLoaded(int image) {
+  if (g && g->m_Streaming)
+    g->m_Streaming->DirectoryLoaded(g->m_Holder.Current(), image);
 }
 
-void directories_done() {
-  if (!g || !g->streaming)
+void DirectoriesDone() {
+  if (!g || !g->m_Streaming)
     return;
-  g->streaming->directories_done(g->holder.current());
-  for (const StreamingProblem &p : g->streaming->problems())
-    write(LogLevel::Warn, "PACK_PROBLEM",
-          "file=" + qstr(p.key) + " problem=" + p.problem);
-  write(LogLevel::Info, "PACK_ARCHIVES",
-        "overridden=" + std::to_string(g->streaming->overridden_count()) +
-            " added=" + std::to_string(g->streaming->added_count()));
+  g->m_Streaming->DirectoriesDone(g->m_Holder.Current());
+  for (const CStreamingProblem &p : g->m_Streaming->Problems())
+    Write(LOG_LEVEL_WARN, "PACK_PROBLEM",
+          "file=" + Qstr(p.m_Key) + " problem=" + p.m_Problem);
+  Write(LOG_LEVEL_INFO, "PACK_ARCHIVES",
+        "overridden=" + std::to_string(g->m_Streaming->OverriddenCount()) +
+            " added=" + std::to_string(g->m_Streaming->AddedCount()));
 }
 
-std::optional<fs::path> open_path(std::string_view path,
-                                  std::string_view mode) {
-  if (!g || !g->kinds.loose)
+std::optional<fs::path> OpenPath(std::string_view path, std::string_view mode) {
+  if (!g || !g->m_Kinds.m_bLoose)
     return std::nullopt;
   // relative paths start from the game's current directory (CFileMgr::SetDir),
   // or its root when the current directory is outside it
   std::error_code ec;
   fs::path cwd = fs::current_path(ec);
-  if (ec || loose_key(".", g->paths.game_root, cwd).empty() &&
-                cwd.lexically_normal() != g->paths.game_root.lexically_normal())
-    cwd = g->paths.game_root;
-  auto sub = loose_substitute(g->holder.current(), path, mode,
-                              g->paths.game_root, cwd);
+  if (ec ||
+      LooseKey(".", g->m_Paths.m_GameRoot, cwd).empty() &&
+          cwd.lexically_normal() != g->m_Paths.m_GameRoot.lexically_normal())
+    cwd = g->m_Paths.m_GameRoot;
+  auto sub = LooseSubstitute(g->m_Holder.Current(), path, mode,
+                             g->m_Paths.m_GameRoot, cwd);
   // the game opening a pack file we handed it (RwStreamOpen opens our path
   // through fopen): already ours
   if (sub && fs::path(path).lexically_normal() == sub->lexically_normal())
     return std::nullopt;
   if (sub)
-    write(LogLevel::Debug, "PACK_SERVED",
-          "key=" + qstr(loose_key(path, g->paths.game_root, cwd)) +
+    Write(LOG_LEVEL_DEBUG, "PACK_SERVED",
+          "key=" + Qstr(LooseKey(path, g->m_Paths.m_GameRoot, cwd)) +
               " kind=loose");
   return sub;
 }
 
-void frame() {
-  if (!g || !g->remap_pending)
+void Frame() {
+  if (!g || !g->m_bRemapPending)
     return;
-  if (!g->streaming) {
-    g->remap_pending = false;
+  if (!g->m_Streaming) {
+    g->m_bRemapPending = false;
     return;
   }
-  g->remap_pending = g->streaming->remap(g->holder.current()) >
-                     0; // slots in flight: next frame
+  g->m_bRemapPending = g->m_Streaming->Remap(g->m_Holder.Current()) >
+                       0; // slots in flight: next frame
 }
 
-std::vector<ListItem> order() {
+std::vector<CListItem> Order() {
   std::lock_guard<std::mutex> lock(g_ui_mutex);
-  return g ? g->order : std::vector<ListItem>{};
+  return g ? g->m_Order : std::vector<CListItem>{};
 }
 
-void set_order(const std::vector<ListItem> &order, bool in_game) {
+void SetOrder(const std::vector<CListItem> &order, bool inGame) {
   std::lock_guard<std::mutex> lock(g_ui_mutex);
   if (!g)
     return;
-  g->order = order;
-  save_list(g->paths.state_dir / "resourcepacks.ini", g->order);
+  g->m_Order = order;
+  SaveList(g->m_Paths.m_StateDir / "resourcepacks.ini", g->m_Order);
   // what applies now and what waits (contracts/window.md)
-  g->note = in_game ? "Textures and models change as the game loads them "
-                      "again; sounds at their next play, "
-                      "tracks at their next start. The HUD, fonts and other "
-                      "textures loaded at start, and IDE "
-                      "files, change at the next start."
-                    : "";
-  rebuild("ui");
-  g->remap_pending = true;
+  g->m_Note = inGame ? "Textures and models change as the game loads them "
+                       "again; sounds at their next play, "
+                       "tracks at their next start. The HUD, fonts and other "
+                       "textures loaded at start, and IDE "
+                       "files, change at the next start."
+                     : "";
+  Rebuild("ui");
+  g->m_bRemapPending = true;
 }
 
-std::string change_note() {
+std::string ChangeNote() {
   std::lock_guard<std::mutex> lock(g_ui_mutex);
-  return g ? g->note : std::string();
+  return g ? g->m_Note : std::string();
 }
 
-Kinds kinds() { return g ? g->kinds : Kinds{}; }
-fs::path packs_dir() { return g ? g->paths.packs_dir : fs::path(); }
+CKinds Kinds() { return g ? g->m_Kinds : CKinds{}; }
+fs::path PacksDir() { return g ? g->m_Paths.m_PacksDir : fs::path(); }
 
-void mods_changed(std::vector<ModResources> mods,
-                  std::vector<std::string> active_ids) {
+void ModsChanged(std::vector<CModResources> mods,
+                 std::vector<std::string> activeIds) {
   std::lock_guard<std::mutex> lock(g_ui_mutex);
   if (!g)
     return;
-  g->mods = std::move(mods);
-  g->inactive_mods.clear();
-  std::set<std::string> active(active_ids.begin(), active_ids.end());
-  for (const ModResources &m : g->mods)
-    if (!active.count(m.id))
-      g->inactive_mods.insert(m.id);
-  rebuild("mods");
-  g->remap_pending = true;
+  g->m_Mods = std::move(mods);
+  g->m_InactiveMods.clear();
+  std::set<std::string> active(activeIds.begin(), activeIds.end());
+  for (const CModResources &m : g->m_Mods)
+    if (!active.count(m.m_Id))
+      g->m_InactiveMods.insert(m.m_Id);
+  Rebuild("mods");
+  g->m_bRemapPending = true;
 }
 
 } // namespace gtasamf::resources::session

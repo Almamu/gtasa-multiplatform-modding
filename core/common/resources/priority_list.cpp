@@ -8,13 +8,13 @@
 
 namespace gtasamf::resources {
 
-std::vector<ListItem> load_list(const std::filesystem::path &ini) {
-  std::vector<ListItem> out;
+std::vector<CListItem> LoadList(const std::filesystem::path &ini) {
+  std::vector<CListItem> out;
   std::ifstream f(ini, std::ios::binary);
   if (!f)
     return out;
   std::string line, section;
-  std::map<long, ListItem> by_pos;
+  std::map<long, CListItem> byPos;
   while (std::getline(f, line)) {
     while (!line.empty() && (line.back() == '\r' || line.back() == ' '))
       line.pop_back();
@@ -42,26 +42,27 @@ std::vector<ListItem> load_list(const std::filesystem::path &ini) {
     };
     id = trim(id);
     state = trim(state);
-    if (id.empty() || pos <= 0 || by_pos.count(pos))
+    if (id.empty() || pos <= 0 || byPos.count(pos))
       continue;
-    by_pos[pos] = {id, state != "off"};
+    byPos[pos] = {id, state != "off"};
   }
   std::set<std::string> seen;
-  for (auto &[pos, item] : by_pos)
-    if (seen.insert(item.id).second)
+  for (auto &[pos, item] : byPos)
+    if (seen.insert(item.m_Id).second)
       out.push_back(item);
   return out;
 }
 
-bool save_list(const std::filesystem::path &ini,
-               const std::vector<ListItem> &items) {
+bool SaveList(const std::filesystem::path &ini,
+              const std::vector<CListItem> &items) {
   std::ostringstream s;
   s << "; gtasamf's resource packs, highest priority first (spec 008). Written "
        "by gtasamf on each change.\n";
   s << "[order]\n";
   int n = 1;
-  for (const ListItem &i : items)
-    s << n++ << " = " << i.id << ", " << (i.enabled ? "on" : "off") << "\n";
+  for (const CListItem &i : items)
+    s << n++ << " = " << i.m_Id << ", " << (i.m_bEnabled ? "on" : "off")
+      << "\n";
   std::error_code ec;
   std::filesystem::create_directories(ini.parent_path(), ec);
   std::filesystem::path tmp = ini;
@@ -78,22 +79,22 @@ bool save_list(const std::filesystem::path &ini,
   return !ec;
 }
 
-std::vector<ListItem> merge_list(const std::vector<ListItem> &saved,
-                                 const std::vector<Entry> &found) {
+std::vector<CListItem> MergeList(const std::vector<CListItem> &saved,
+                                 const std::vector<CEntry> &found) {
   std::set<std::string> present;
-  for (const Entry &e : found)
-    present.insert(e.id);
-  std::vector<ListItem> out;
+  for (const CEntry &e : found)
+    present.insert(e.m_Id);
+  std::vector<CListItem> out;
   std::set<std::string> listed;
-  for (const ListItem &i : saved)
-    if (present.count(i.id) && listed.insert(i.id).second)
+  for (const CListItem &i : saved)
+    if (present.count(i.m_Id) && listed.insert(i.m_Id).second)
       out.push_back(i);
-  for (const Entry &e : found)
-    if (!listed.count(e.id)) {
+  for (const CEntry &e : found)
+    if (!listed.count(e.m_Id)) {
       out.push_back(
-          {e.id,
-           !e.modloader_ignored}); // new: on, unless modloader.ini ignores it
-      listed.insert(e.id);
+          {e.m_Id,
+           !e.m_bModloaderIgnored}); // new: on, unless modloader.ini ignores it
+      listed.insert(e.m_Id);
     }
   return out;
 }

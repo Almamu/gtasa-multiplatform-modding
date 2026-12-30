@@ -18,29 +18,29 @@ namespace {
 int g_kind = 0;
 unsigned long g_code = 0;
 
-void on_fault(void *env, int kind, unsigned long code) {
+void OnFault(void *pEnv, int kind, unsigned long code) {
   g_kind = kind;
   g_code = code;
-  if (Instance *inst = Runtime::instance_of(env))
-    inst->terminate("native fault");
+  if (CInstance *pInst = CRuntime::InstanceOf(pEnv))
+    pInst->Terminate("native fault");
 }
 
-int32_t host_crashes(void *, int32_t) {
-  volatile int *volatile p = nullptr;
-  return *p; // an access violation inside a host function
+int32_t HostCrashes(void *, int32_t) {
+  volatile int *volatile p_ = nullptr;
+  return *p_; // an access violation inside a host function
 }
 
 int32_t host_ok(void *, int32_t v) { return v + 1; }
 
-NativeFunction g_natives[] = {
-    {"throws", raw_native<&host_crashes>(), "(i)i", nullptr},
-    {"ok", raw_native<&host_ok>(), "(i)i", nullptr}};
+CNativeFunction g_natives[] = {
+    {"throws", RawNative<&HostCrashes>(), "(i)i", nullptr},
+    {"ok", RawNative<&host_ok>(), "(i)i", nullptr}};
 
 // (module (import "t2" "throws" (func (param i32) (result i32)))
 //         (import "t2" "ok" (func (param i32) (result i32)))
 //         (func (export "crash") (result i32) i32.const 1 call 0)
 //         (func (export "fine") (result i32) i32.const 41 call 1))
-const std::vector<uint8_t> kModule = {
+const std::vector<uint8_t> MODULE = {
     0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x0a, 0x02, 0x60,
     0x01, 0x7f, 0x01, 0x7f, 0x60, 0x00, 0x01, 0x7f, 0x02, 0x15, 0x02, 0x02,
     0x74, 0x32, 0x06, 0x74, 0x68, 0x72, 0x6f, 0x77, 0x73, 0x00, 0x00, 0x02,
@@ -53,26 +53,26 @@ const std::vector<uint8_t> kModule = {
 
 TEST_CASE("an access violation in a host function is that call's fault, and "
           "the engine goes on") {
-  set_native_guard(&gtasamf::pc::seh_guard);
-  set_native_fault_handler(&on_fault);
+  SetNativeGuard(&gtasamf::pc::SehGuard);
+  SetNativeFaultHandler(&OnFault);
   std::string err;
-  auto rt = Runtime::create(&err);
+  auto rt = CRuntime::Create(&err);
   REQUIRE(rt);
-  REQUIRE(rt->register_natives("t2", g_natives, 2));
-  auto m = rt->load(kModule, &err);
+  REQUIRE(rt->RegisterNatives("t2", g_natives, 2));
+  auto m = rt->Load(MODULE, &err);
   REQUIRE_MESSAGE(m, err);
-  auto inst = m->instantiate(InstanceLimits{}, &err);
+  auto inst = m->Instantiate(CInstanceLimits{}, &err);
   REQUIRE_MESSAGE(inst, err);
 
-  auto r = inst->call("crash", {}, 1, 1000000);
-  CHECK(r.status == CallResult::Trap);
-  CHECK(r.message.find("native fault") != std::string::npos);
+  auto r = inst->Call("crash", {}, 1, 1000000);
+  CHECK(r.m_Status == CCallResult::CALL_TRAP);
+  CHECK(r.m_Message.find("native fault") != std::string::npos);
   CHECK(g_kind == 2);
   CHECK(g_code == 0xC0000005ul); // EXCEPTION_ACCESS_VIOLATION
 
-  auto ok = inst->call("fine", {}, 1, 1000000); // the same instance still works
-  REQUIRE(ok.status == CallResult::Ok);
-  CHECK(ok.results.at(0).i32 == 42);
-  set_native_guard(nullptr);
-  set_native_fault_handler(nullptr);
+  auto ok = inst->Call("fine", {}, 1, 1000000); // the same instance still works
+  REQUIRE(ok.m_Status == CCallResult::CALL_OK);
+  CHECK(ok.m_Results.at(0).m_nI32 == 42);
+  SetNativeGuard(nullptr);
+  SetNativeFaultHandler(nullptr);
 }

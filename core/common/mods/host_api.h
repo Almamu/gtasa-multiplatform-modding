@@ -16,63 +16,64 @@
 
 namespace gtasamf::mods {
 
-class ModManager;
-struct ModRecord;
+class CModManager;
+struct CModRecord;
 
 // The phase bits of the generated table: L1 M2 G4 U8.
-enum Phase : uint32_t {
-  PhaseLoading = 1,
-  PhaseMenu = 2,
-  PhaseGame = 4,
-  PhaseUnloading = 8
+enum ePhase : uint32_t {
+  PHASE_LOADING = 1,
+  PHASE_MENU = 2,
+  PHASE_GAME = 4,
+  PHASE_UNLOADING = 8
 };
-const char *phase_name(Phase p);
+const char *PhaseName(ePhase p);
 
 // The host interface's status codes (GTASAMF_OK, GTASAMF_E_*).
-inline constexpr int32_t kOk = 0, kOverridden = 1, kEPhase = -1, kEHandle = -2,
-                         kEArg = -3, kELimit = -4, kEUnavailable = -5,
-                         kENotFound = -6, kEIo = -7;
+inline constexpr int32_t HOST_OK = 0, HOST_OVERRIDDEN = 1, HOST_E_PHASE = -1,
+                         HOST_E_HANDLE = -2, HOST_E_ARG = -3, HOST_E_LIMIT = -4,
+                         HOST_E_UNAVAILABLE = -5, HOST_E_NOT_FOUND = -6,
+                         HOST_E_IO = -7;
 
 // The instance context of every mod: what a host function knows about its
 // caller.
-struct ModContext final : WasiSink {
-  static constexpr uint32_t kMagic =
+struct CModContext final : CWasiSink {
+  static constexpr uint32_t MAGIC =
       0x4D4F4443; // "MODC": a context the manager made
-  uint32_t magic = kMagic;
-  ModManager *manager = nullptr;
-  ModRecord *record = nullptr;
-  OwnerId owner = -1;
-  Instance *instance = nullptr;
-  Phase phase = PhaseMenu;
-  const char *current = nullptr; // the export being called (MOD_FAULT in=)
-  const char *host_fn =
+  uint32_t m_nMagic = MAGIC;
+  CModManager *m_pManager = nullptr;
+  CModRecord *m_pRecord = nullptr;
+  OwnerId m_Owner = -1;
+  CInstance *m_pInstance = nullptr;
+  ePhase m_Phase = PHASE_MENU;
+  const char *m_pCurrent = nullptr; // the export being called (MOD_FAULT in=)
+  const char *m_pHostFn =
       nullptr; // the host function last entered (a native fault's in=)
 
   // gtasamf_log: 100 lines a second per mod
-  int64_t log_window_ms = 0;
-  int log_lines = 0;
-  int log_dropped = 0;
+  int64_t m_nLogWindowMs = 0;
+  int m_nLogLines = 0;
+  int m_nLogDropped = 0;
 
   // set when a host function ends the call as a fault (a fatal argument)
-  std::string fault_in, fault_what;
+  std::string m_FaultIn, m_FaultWhat;
 
   // script runtimes' stdout/stderr (the WASI subset) become MOD_LOG lines
-  void write_line(int fd, std::string_view line) override;
+  void WriteLine(int fd, std::string_view line) override;
 };
 
 // The "gtasamf" natives, for the engine. The array lives for the process.
-bool register_host_api(Runtime &rt);
+bool RegisterHostApi(CRuntime &rt);
 // "gtasamf_rt": the language runtimes' access to their mod's scripts (runtime
 // modules only).
-bool register_runtime_api(Runtime &rt);
+bool RegisterRuntimeApi(CRuntime &rt);
 // The interface's WAMR signature for an import name (check_mod's ImportLookup).
-std::optional<std::string> host_signature(std::string_view name);
+std::optional<std::string> HostSignature(std::string_view name);
 
 // gtasamf_log's text, as a MOD_LOG line, with the rate limit applied (also used
 // by write_line).
-void mod_log(ModContext &ctx, int32_t level, std::string_view text);
+void ModLog(CModContext &ctx, int32_t level, std::string_view text);
 
-inline constexpr int kLogLinesPerSecond = 100;
-inline constexpr size_t kMaxLogLine = 1024;
+inline constexpr int LOG_LINES_PER_SECOND = 100;
+inline constexpr size_t MAX_LOG_LINE = 1024;
 
 } // namespace gtasamf::mods

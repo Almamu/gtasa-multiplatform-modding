@@ -13,16 +13,16 @@ namespace fs = std::filesystem;
 
 namespace {
 
-std::string trim(std::string_view s) {
-  const char *ws = " \t\r\n";
-  auto b = s.find_first_not_of(ws);
+std::string Trim(std::string_view s) {
+  const char *pWs = " \t\r\n";
+  auto b = s.find_first_not_of(pWs);
   if (b == std::string_view::npos)
     return {};
-  auto e = s.find_last_not_of(ws);
+  auto e = s.find_last_not_of(pWs);
   return std::string(s.substr(b, e - b + 1));
 }
 
-std::optional<std::string> slurp(const fs::path &p) {
+std::optional<std::string> Slurp(const fs::path &p) {
   std::ifstream in(p, std::ios::binary);
   if (!in)
     return std::nullopt;
@@ -32,7 +32,7 @@ std::optional<std::string> slurp(const fs::path &p) {
 }
 
 // settings.ini values are escaped so any text survives: \\ \n \r
-std::string escape(std::string_view v) {
+std::string Escape(std::string_view v) {
   std::string out;
   for (char c : v) {
     if (c == '\\')
@@ -47,7 +47,7 @@ std::string escape(std::string_view v) {
   return out;
 }
 
-std::string unescape(std::string_view v) {
+std::string Unescape(std::string_view v) {
   std::string out;
   for (size_t i = 0; i < v.size(); ++i) {
     if (v[i] == '\\' && i + 1 < v.size()) {
@@ -60,12 +60,12 @@ std::string unescape(std::string_view v) {
   return out;
 }
 
-void put_u32(std::string &s, uint32_t v) {
+void PutU32(std::string &s, uint32_t v) {
   for (int i = 0; i < 4; ++i)
     s += static_cast<char>(v >> (8 * i));
 }
 
-uint32_t get_u32(std::string_view s, size_t at) {
+uint32_t GetU32(std::string_view s, size_t at) {
   uint32_t v = 0;
   for (int i = 0; i < 4; ++i)
     v |= static_cast<uint32_t>(static_cast<unsigned char>(s[at + i]))
@@ -75,7 +75,7 @@ uint32_t get_u32(std::string_view s, size_t at) {
 
 } // namespace
 
-bool atomic_write(const fs::path &path, std::string_view bytes) {
+bool AtomicWrite(const fs::path &path, std::string_view bytes) {
   std::error_code ec;
   if (path.has_parent_path())
     fs::create_directories(path.parent_path(), ec);
@@ -99,27 +99,27 @@ bool atomic_write(const fs::path &path, std::string_view bytes) {
   return true;
 }
 
-std::map<std::string, bool> load_enabled(const fs::path &file) {
+std::map<std::string, bool> LoadEnabled(const fs::path &file) {
   std::map<std::string, bool> out;
-  auto text = slurp(file);
+  auto text = Slurp(file);
   if (!text)
     return out;
   std::istringstream in(*text);
   std::string line, section;
   while (std::getline(in, line)) {
-    line = trim(line);
+    line = Trim(line);
     if (line.empty() || line[0] == ';' || line[0] == '#')
       continue;
     if (line.front() == '[' && line.back() == ']') {
-      section = trim(std::string_view(line).substr(1, line.size() - 2));
+      section = Trim(std::string_view(line).substr(1, line.size() - 2));
       continue;
     }
     auto eq = line.find('=');
     if (section != "mods" || eq == std::string::npos)
       continue;
-    std::string id = trim(std::string_view(line).substr(0, eq));
-    std::string v = trim(std::string_view(line).substr(eq + 1));
-    if (!valid_id(id))
+    std::string id = Trim(std::string_view(line).substr(0, eq));
+    std::string v = Trim(std::string_view(line).substr(eq + 1));
+    if (!ValidId(id))
       continue;
     if (v == "enabled")
       out[id] = true;
@@ -129,19 +129,19 @@ std::map<std::string, bool> load_enabled(const fs::path &file) {
   return out;
 }
 
-bool save_enabled(const fs::path &file,
-                  const std::map<std::string, bool> &states) {
+bool SaveEnabled(const fs::path &file,
+                 const std::map<std::string, bool> &states) {
   std::string text = "; gtasamf: which mods are enabled (the Mods window "
                      "writes this)\n[mods]\n";
   for (const auto &[id, on] : states)
     text += id + " = " + (on ? "enabled" : "disabled") + "\n";
-  return atomic_write(file, text);
+  return AtomicWrite(file, text);
 }
 
-bool Settings::load(const fs::path &file) {
-  values_.clear();
-  dirty_ = false;
-  auto text = slurp(file);
+bool CSettings::Load(const fs::path &file) {
+  m_Values.clear();
+  m_bDirty = false;
+  auto text = Slurp(file);
   if (!text)
     return false;
   std::istringstream in(*text);
@@ -154,46 +154,46 @@ bool Settings::load(const fs::path &file) {
     auto eq = line.find('=');
     if (eq == std::string::npos)
       continue;
-    std::string name = trim(std::string_view(line).substr(0, eq));
-    std::string value = unescape(std::string_view(line).substr(eq + 1));
-    if (!valid_setting_name(name) || value.size() > kMaxValue ||
-        values_.size() >= kMaxSettings)
+    std::string name = Trim(std::string_view(line).substr(0, eq));
+    std::string value = Unescape(std::string_view(line).substr(eq + 1));
+    if (!ValidSettingName(name) || value.size() > MAX_VALUE ||
+        m_Values.size() >= MAX_SETTINGS)
       continue;
-    values_[name] = value;
+    m_Values[name] = value;
   }
   return true;
 }
 
-bool Settings::save(const fs::path &file) const {
+bool CSettings::Save(const fs::path &file) const {
   std::string text = "; this mod's settings (gtasamf)\n";
-  for (const auto &[k, v] : values_)
-    text += k + "=" + escape(v) + "\n";
-  return atomic_write(file, text);
+  for (const auto &[k, v] : m_Values)
+    text += k + "=" + Escape(v) + "\n";
+  return AtomicWrite(file, text);
 }
 
-std::optional<std::string> Settings::get(std::string_view name) const {
-  auto it = values_.find(std::string(name));
-  if (it == values_.end())
+std::optional<std::string> CSettings::Get(std::string_view name) const {
+  auto it = m_Values.find(std::string(name));
+  if (it == m_Values.end())
     return std::nullopt;
   return it->second;
 }
 
-Settings::Set Settings::set(std::string_view name, std::string_view value) {
-  if (!valid_setting_name(name))
-    return Set::BadName;
-  if (value.size() > kMaxValue)
-    return Set::TooLong;
-  auto it = values_.find(std::string(name));
-  if (it == values_.end() && values_.size() >= kMaxSettings)
-    return Set::TooMany;
-  if (it == values_.end() || it->second != value) {
-    values_[std::string(name)] = std::string(value);
-    dirty_ = true;
+CSettings::eSet CSettings::Set(std::string_view name, std::string_view value) {
+  if (!ValidSettingName(name))
+    return SET_BAD_NAME;
+  if (value.size() > MAX_VALUE)
+    return SET_TOO_LONG;
+  auto it = m_Values.find(std::string(name));
+  if (it == m_Values.end() && m_Values.size() >= MAX_SETTINGS)
+    return SET_TOO_MANY;
+  if (it == m_Values.end() || it->second != value) {
+    m_Values[std::string(name)] = std::string(value);
+    m_bDirty = true;
   }
-  return Set::Ok;
+  return SET_OK;
 }
 
-uint32_t crc32(std::string_view bytes) {
+uint32_t Crc32(std::string_view bytes) {
   uint32_t c = 0xFFFFFFFFu;
   for (unsigned char b : bytes) {
     c ^= b;
@@ -203,63 +203,63 @@ uint32_t crc32(std::string_view bytes) {
   return ~c;
 }
 
-DataResult read_data(const fs::path &file, uint64_t now_unix) {
-  DataResult r;
-  auto raw = slurp(file);
+CDataResult ReadData(const fs::path &file, uint64_t nowUnix) {
+  CDataResult r;
+  auto raw = Slurp(file);
   if (!raw)
     return r;
   const std::string &s = *raw;
   bool good =
-      s.size() >= 16 && s.compare(0, 4, "GSMD") == 0 && get_u32(s, 4) == 1;
+      s.size() >= 16 && s.compare(0, 4, "GSMD") == 0 && GetU32(s, 4) == 1;
   if (good) {
-    uint32_t len = get_u32(s, 8);
-    good = len <= kMaxSavedData && s.size() == 16u + len &&
-           get_u32(s, 12) == crc32(std::string_view(s).substr(16));
+    uint32_t len = GetU32(s, 8);
+    good = len <= MAX_SAVED_DATA && s.size() == 16u + len &&
+           GetU32(s, 12) == Crc32(std::string_view(s).substr(16));
   }
   if (good) {
-    r.status = DataRead::Ok;
-    r.bytes = s.substr(16);
+    r.m_Status = DATA_READ_OK;
+    r.m_Bytes = s.substr(16);
     return r;
   }
-  r.status = DataRead::Damaged;
+  r.m_Status = DATA_READ_DAMAGED;
   fs::path aside = file;
-  aside += ".bad-" + std::to_string(now_unix);
+  aside += ".bad-" + std::to_string(nowUnix);
   std::error_code ec;
   fs::rename(file, aside, ec);
   if (!ec)
-    r.moved = aside;
+    r.m_Moved = aside;
   return r;
 }
 
-bool write_data(const fs::path &file, std::string_view payload) {
-  if (payload.size() > kMaxSavedData)
+bool WriteData(const fs::path &file, std::string_view payload) {
+  if (payload.size() > MAX_SAVED_DATA)
     return false;
   std::string s = "GSMD";
-  put_u32(s, 1);
-  put_u32(s, static_cast<uint32_t>(payload.size()));
-  put_u32(s, crc32(payload));
+  PutU32(s, 1);
+  PutU32(s, static_cast<uint32_t>(payload.size()));
+  PutU32(s, Crc32(payload));
   s.append(payload);
-  return atomic_write(file, s);
+  return AtomicWrite(file, s);
 }
 
-bool dev_mode_requested(const fs::path &state_dir) {
-  if (const char *env = std::getenv("GTASAMF_DEVMODE");
-      env && std::string_view(env) == "1")
+bool DevModeRequested(const fs::path &stateDir) {
+  if (const char *pEnv = std::getenv("GTASAMF_DEVMODE");
+      pEnv && std::string_view(pEnv) == "1")
     return true;
-  auto text = slurp(state_dir / "gtasamf.ini");
+  auto text = Slurp(stateDir / "gtasamf.ini");
   if (!text)
     return false;
   std::istringstream in(*text);
   std::string line;
   while (std::getline(in, line)) {
-    line = trim(line);
+    line = Trim(line);
     if (line.empty() || line[0] == ';' || line[0] == '#')
       continue;
     auto eq = line.find('=');
     if (eq == std::string::npos)
       continue;
-    if (trim(std::string_view(line).substr(0, eq)) == "dev_mode")
-      return trim(std::string_view(line).substr(eq + 1)) == "1";
+    if (Trim(std::string_view(line).substr(0, eq)) == "dev_mode")
+      return Trim(std::string_view(line).substr(eq + 1)) == "1";
   }
   return false;
 }

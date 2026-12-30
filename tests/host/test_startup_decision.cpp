@@ -8,35 +8,35 @@
 using namespace gtasamf;
 
 TEST_CASE("supported build is ready") {
-  CatalogEntry e{{},
-                 Platform::PcWin32X86,
-                 "PC 1.0 US (compact)",
-                 Classification::Supported,
-                 "x"};
-  StartupDecision d = decide_startup({BuildMatch::Supported, &e});
-  CHECK(d.outcome == CoreOutcome::Ready);
-  CHECK(d.level == LogLevel::Info);
-  CHECK(d.reason == "supported build");
+  CCatalogEntry e{{},
+                  PLATFORM_PC_WIN32_X86,
+                  "PC 1.0 US (compact)",
+                  CLASSIFICATION_SUPPORTED,
+                  "x"};
+  CStartupDecision d = DecideStartup({CBuildMatch::MATCH_SUPPORTED, &e});
+  CHECK(d.m_Outcome == CORE_OUTCOME_READY);
+  CHECK(d.m_Level == LOG_LEVEL_INFO);
+  CHECK(d.m_Reason == "supported build");
 }
 
 TEST_CASE("unsupported build is refused with its name") {
-  CatalogEntry e{
-      {}, Platform::PcWin32X86, "PC 1.01 US", Classification::Unsupported, "x"};
-  StartupDecision d = decide_startup({BuildMatch::Unsupported, &e});
-  CHECK(d.outcome == CoreOutcome::Refused);
-  CHECK(d.level == LogLevel::Warn);
-  CHECK(d.reason == "build 'PC 1.01 US' is not supported");
+  CCatalogEntry e{
+      {}, PLATFORM_PC_WIN32_X86, "PC 1.01 US", CLASSIFICATION_UNSUPPORTED, "x"};
+  CStartupDecision d = DecideStartup({CBuildMatch::MATCH_UNSUPPORTED, &e});
+  CHECK(d.m_Outcome == CORE_OUTCOME_REFUSED);
+  CHECK(d.m_Level == LOG_LEVEL_WARN);
+  CHECK(d.m_Reason == "build 'PC 1.01 US' is not supported");
 }
 
 TEST_CASE("unknown build is refused") {
-  StartupDecision d = decide_startup({BuildMatch::Unknown, nullptr});
-  CHECK(d.outcome == CoreOutcome::Refused);
-  CHECK(d.level == LogLevel::Warn);
-  CHECK(d.reason == "unknown build");
+  CStartupDecision d = DecideStartup({CBuildMatch::MATCH_UNKNOWN, nullptr});
+  CHECK(d.m_Outcome == CORE_OUTCOME_REFUSED);
+  CHECK(d.m_Level == LOG_LEVEL_WARN);
+  CHECK(d.m_Reason == "unknown build");
 }
 
 TEST_CASE("outcomes map to the boundary start codes") {
-  CHECK(to_start_code(CoreOutcome::Ready) == GTASAMF_START_READY);
-  CHECK(to_start_code(CoreOutcome::Refused) == GTASAMF_START_REFUSED);
-  CHECK(to_start_code(CoreOutcome::Failed) == GTASAMF_START_FAILED);
+  CHECK(ToStartCode(CORE_OUTCOME_READY) == GTASAMF_START_READY);
+  CHECK(ToStartCode(CORE_OUTCOME_REFUSED) == GTASAMF_START_REFUSED);
+  CHECK(ToStartCode(CORE_OUTCOME_FAILED) == GTASAMF_START_FAILED);
 }

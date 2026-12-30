@@ -15,142 +15,141 @@ namespace gtasamf::mods::session {
 
 namespace {
 
-struct State {
-  LifecycleBackend lifecycle;
-  GameBackend *backend = nullptr;
-  LifecycleBackend *counters =
+struct CState {
+  CLifecycleBackend m_Lifecycle;
+  CGameBackend *m_pBackend = nullptr;
+  CLifecycleBackend *m_pCounters =
       nullptr; // the backend's lifecycle part, when it has one
-  std::unique_ptr<ModManager> manager;
-  std::chrono::steady_clock::time_point last_frame{};
-  bool have_last = false;
+  std::unique_ptr<CModManager> m_Manager;
+  std::chrono::steady_clock::time_point m_LastFrame{};
+  bool m_bHaveLast = false;
   std::vector<std::string>
-      active_seen; // 008: the mods whose resources/ counted last time
+      m_ActiveSeen; // 008: the mods whose resources/ counted last time
 };
 
-State &state() {
-  static State s;
+CState &State() {
+  static CState s;
   return s;
 }
 
 } // namespace
 
-void start(const StoragePaths &paths, bool dev_mode, GameBackend *backend,
+void Start(const CStoragePaths &paths, bool devMode, CGameBackend *pBackend,
            ModLogSink log) {
-  State &s = state();
-  if (s.manager)
+  CState &s = State();
+  if (s.m_Manager)
     return;
 #if defined(_WIN32)
-  set_native_guard(&pc::seh_guard); // native faults in host functions: the
-                                    // calling mod's (T038)
+  SetNativeGuard(&pc::SehGuard); // native faults in host functions: the
+                                 // calling mod's (T038)
 #endif
-  s.backend = backend ? backend : &s.lifecycle;
-  s.counters = dynamic_cast<LifecycleBackend *>(s.backend);
-  s.manager = std::make_unique<ModManager>(*s.backend, std::move(log));
-  ModManagerConfig cfg;
-  cfg.paths = paths;
-  cfg.dev_mode = dev_mode;
-  if (!s.manager->start(cfg))
-    s.manager.reset(); // MODS state=unavailable was logged
-  s.active_seen =
-      active_mod_ids(); // 008: what the resource session starts with
-  ui::set_mods_window(
-      &ui::draw_session_mods_window); // the Mods window shows this session
-  ui::set_debug_window(
-      &ui::draw_session_debug_window); // and the debug menu (US5)
-  ui::set_overlay(
-      &ui::draw_session_overlay); // and its notifications, in menus and in play
+  s.m_pBackend = pBackend ? pBackend : &s.m_Lifecycle;
+  s.m_pCounters = dynamic_cast<CLifecycleBackend *>(s.m_pBackend);
+  s.m_Manager = std::make_unique<CModManager>(*s.m_pBackend, std::move(log));
+  CModManagerConfig cfg;
+  cfg.m_Paths = paths;
+  cfg.m_bDevMode = devMode;
+  if (!s.m_Manager->Start(cfg))
+    s.m_Manager.reset();           // MODS state=unavailable was logged
+  s.m_ActiveSeen = ActiveModIds(); // 008: what the resource session starts with
+  ui::SetModsWindow(
+      &ui::DrawSessionModsWindow); // the Mods window shows this session
+  ui::SetDebugWindow(&ui::DrawSessionDebugWindow); // and the debug menu (US5)
+  ui::SetOverlay(
+      &ui::DrawSessionOverlay); // and its notifications, in menus and in play
 }
 
-void stop() {
-  State &s = state();
-  if (!s.manager)
+void Stop() {
+  CState &s = State();
+  if (!s.m_Manager)
     return;
-  s.manager->stop();
-  s.manager.reset();
-  if (s.counters) {
-    s.counters->running = false;
-    s.counters->frames = 0;
-    s.counters->time_ms = 0;
+  s.m_Manager->Stop();
+  s.m_Manager.reset();
+  if (s.m_pCounters) {
+    s.m_pCounters->m_bRunning = false;
+    s.m_pCounters->m_nFrames = 0;
+    s.m_pCounters->m_nTimeMs = 0;
   }
-  s.counters = nullptr;
-  s.have_last = false;
+  s.m_pCounters = nullptr;
+  s.m_bHaveLast = false;
 }
 
 // 008: tells the resource session when the set of running mods changed (a
 // toggle, a fault, FR-010)
-void resources_follow() {
-  State &s = state();
-  if (!s.manager || !resources::session::started())
+void ResourcesFollow() {
+  CState &s = State();
+  if (!s.m_Manager || !resources::session::Started())
     return;
-  std::vector<std::string> active = active_mod_ids();
-  if (active == s.active_seen)
+  std::vector<std::string> active = ActiveModIds();
+  if (active == s.m_ActiveSeen)
     return;
-  s.active_seen = active;
-  resources::session::mods_changed(mod_resources(), std::move(active));
+  s.m_ActiveSeen = active;
+  resources::session::ModsChanged(ModResources(), std::move(active));
 }
 
-void frame() {
-  State &s = state();
-  if (!s.manager)
+void Frame() {
+  CState &s = State();
+  if (!s.m_Manager)
     return;
   auto now = std::chrono::steady_clock::now();
-  float dt = s.have_last
-                 ? std::chrono::duration<float>(now - s.last_frame).count()
+  float dt = s.m_bHaveLast
+                 ? std::chrono::duration<float>(now - s.m_LastFrame).count()
                  : 0.0f;
   dt = std::clamp(dt, 0.0f,
                   0.25f); // a stall (loading, a breakpoint) isn't one huge step
-  s.last_frame = now;
-  s.have_last = true;
-  if (s.counters) {
-    s.counters->running = true;
-    ++s.counters->frames;
-    s.counters->time_ms += static_cast<int64_t>(dt * 1000.0f);
+  s.m_LastFrame = now;
+  s.m_bHaveLast = true;
+  if (s.m_pCounters) {
+    s.m_pCounters->m_bRunning = true;
+    ++s.m_pCounters->m_nFrames;
+    s.m_pCounters->m_nTimeMs += static_cast<int64_t>(dt * 1000.0f);
   }
-  s.manager->frame(dt);
-  resources_follow(); // 008: a mod that faulted this frame drops its resources/
+  s.m_Manager->Frame(dt);
+  ResourcesFollow(); // 008: a mod that faulted this frame drops its resources/
 }
 
-void game_end() {
-  State &s = state();
-  if (!s.manager)
+void GameEnd() {
+  CState &s = State();
+  if (!s.m_Manager)
     return;
-  if (s.counters)
-    s.counters->running = false;
-  s.have_last = false;
-  s.manager->game_end();
+  if (s.m_pCounters)
+    s.m_pCounters->m_bRunning = false;
+  s.m_bHaveLast = false;
+  s.m_Manager->GameEnd();
 }
 
-ModManager *manager() { return state().manager.get(); }
+CModManager *Manager() { return State().m_Manager.get(); }
 
-std::vector<resources::ModResources> mod_resources() {
-  std::vector<resources::ModResources> out;
-  ModManager *m = state().manager.get();
-  if (!m)
+std::vector<resources::CModResources> ModResources() {
+  std::vector<resources::CModResources> out;
+  CModManager *pM = State().m_Manager.get();
+  if (!pM)
     return out;
-  for (const auto &r : m->mods()) {
-    resources::ModResources res;
-    res.id = r->id;
-    res.name = r->manifest.ini.name;
-    res.author = r->manifest.ini.author;
-    res.version = r->manifest.ini.version;
-    res.description = r->manifest.ini.description;
-    res.resources = m->config().paths.mods_dir / r->folder / "resources";
+  for (const auto &r : pM->Mods()) {
+    resources::CModResources res;
+    res.m_Id = r->m_Id;
+    res.m_Name = r->m_Manifest.m_Ini.m_Name;
+    res.m_Author = r->m_Manifest.m_Ini.m_Author;
+    res.m_Version = r->m_Manifest.m_Ini.m_Version;
+    res.m_Description = r->m_Manifest.m_Ini.m_Description;
+    res.m_Resources =
+        pM->Config().m_Paths.m_ModsDir / r->m_Folder / "resources";
     out.push_back(std::move(res));
   }
   return out;
 }
 
-bool game_running() {
-  State &s = state();
-  return s.backend && s.backend->game_running();
+bool GameRunning() {
+  CState &s = State();
+  return s.m_pBackend && s.m_pBackend->GameRunning();
 }
 
-std::vector<std::string> active_mod_ids() {
+std::vector<std::string> ActiveModIds() {
   std::vector<std::string> out;
-  if (ModManager *m = state().manager.get())
-    for (const auto &r : m->mods())
-      if (r->enabled && r->state == ModState::Running)
-        out.push_back(r->id);
+  if (CModManager *pM = State().m_Manager.get())
+    for (const auto &r : pM->Mods())
+      if (r->m_bEnabled && r->m_State == MOD_STATE_RUNNING)
+        out.push_back(r->m_Id);
   return out;
 }
 

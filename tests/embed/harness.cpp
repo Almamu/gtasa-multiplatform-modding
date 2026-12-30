@@ -26,7 +26,7 @@ namespace {
 int g_failures = 0;
 std::string g_log_dir;
 
-void check(bool ok, const std::string &what) {
+void Check(bool ok, const std::string &what) {
   if (!ok) {
     std::printf("FAIL: %s\n", what.c_str());
     ++g_failures;
@@ -34,7 +34,7 @@ void check(bool ok, const std::string &what) {
 }
 
 // "EVENT: message" of each line, without the timestamp, level and component.
-std::vector<std::string> read_events(const std::string &file) {
+std::vector<std::string> ReadEvents(const std::string &file) {
   std::vector<std::string> out;
   std::ifstream in(file, std::ios::binary);
   std::string line;
@@ -47,18 +47,18 @@ std::vector<std::string> read_events(const std::string &file) {
   return out;
 }
 
-std::vector<std::string> session() {
-  return read_events(g_log_dir + "/session.log");
+std::vector<std::string> Session() {
+  return ReadEvents(g_log_dir + "/session.log");
 }
 
-bool has(const std::vector<std::string> &ev, const std::string &prefix) {
+bool Has(const std::vector<std::string> &ev, const std::string &prefix) {
   for (auto &e : ev)
     if (e.rfind(prefix, 0) == 0)
       return true;
   return false;
 }
 
-int count(const std::vector<std::string> &ev, const std::string &prefix) {
+int Count(const std::vector<std::string> &ev, const std::string &prefix) {
   int n = 0;
   for (auto &e : ev)
     n += e.rfind(prefix, 0) == 0;
@@ -66,37 +66,37 @@ int count(const std::vector<std::string> &ev, const std::string &prefix) {
 }
 
 // Each prefix appears, in this order.
-void expect_order(const std::vector<std::string> &ev,
-                  const std::vector<std::string> &prefixes) {
+void ExpectOrder(const std::vector<std::string> &ev,
+                 const std::vector<std::string> &prefixes) {
   size_t at = 0;
   for (auto &p : prefixes) {
     while (at < ev.size() && ev[at].rfind(p, 0) != 0)
       ++at;
-    check(at < ev.size(), "in order: " + p);
+    Check(at < ev.size(), "in order: " + p);
     if (at < ev.size())
       ++at;
   }
 }
 
-void dump(const std::vector<std::string> &ev) {
+void Dump(const std::vector<std::string> &ev) {
   for (auto &e : ev)
     std::printf("  | %s\n", e.c_str());
 }
 
 std::string g_user_dir;
 
-gtasamf_embed_host host(const char *product = "sa_modern",
-                        const char *user_dir = nullptr) {
+gtasamf_embed_host Host(const char *pProduct = "sa_modern",
+                        const char *pUserDir = nullptr) {
   gtasamf_embed_host h{};
   h.struct_size = sizeof(h);
-  h.product = product;
+  h.product = pProduct;
   h.version = "v0.0.0-test";
   h.revision = "0123abc";
-  h.user_dir = user_dir ? user_dir : g_user_dir.c_str();
+  h.user_dir = pUserDir ? pUserDir : g_user_dir.c_str();
   return h;
 }
 
-std::string target() {
+std::string Target() {
 #if defined(_WIN32)
 #if defined(_WIN64)
   return "windows-x64";
@@ -118,83 +118,83 @@ std::string target() {
 #endif
 }
 
-void expect_ready_session(const std::vector<std::string> &ev) {
-  expect_order(
+void ExpectReadySession(const std::vector<std::string> &ev) {
+  ExpectOrder(
       ev,
       {"SESSION_START: loader=", "HANDSHAKE: loader_abi=1.2 core_abi=1.2",
        "CORE_START: core=",
        "BUILD_DETECTED: source=declared product=sa_modern version=v0.0.0-test "
        "revision=0123abc target=" +
-           target() + " class=supported",
+           Target() + " class=supported",
        "STARTUP_OUTCOME: ready", "STARTUP_RESULT: code=0 (ready)"});
-  check(has(ev, "SESSION_START: loader=") &&
-            ev[0].find("entrypoint=embedded target=" + target()) !=
+  Check(Has(ev, "SESSION_START: loader=") &&
+            ev[0].find("entrypoint=embedded target=" + Target()) !=
                 std::string::npos,
         "SESSION_START names the embedded entrypoint and target");
 }
 
-int run_ready() {
-  gtasamf_embed_host h = host();
-  check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "start returns ready");
+int RunReady() {
+  gtasamf_embed_host h = Host();
+  Check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "start returns ready");
   gtasamf_embed_stop();
   gtasamf_embed_stop();
-  auto ev = session();
-  expect_ready_session(ev);
-  check(count(ev, "SHUTDOWN: state=ready") == 1, "one SHUTDOWN: state=ready");
+  auto ev = Session();
+  ExpectReadySession(ev);
+  Check(Count(ev, "SHUTDOWN: state=ready") == 1, "one SHUTDOWN: state=ready");
   if (g_failures)
-    dump(ev);
+    Dump(ev);
   return 0;
 }
 
-int run_rotation() {
-  auto before = session(); // the previous run's session
-  run_ready();
-  auto prev = read_events(g_log_dir + "/session.prev.log");
-  check(!before.empty() && prev == before,
+int RunRotation() {
+  auto before = Session(); // the previous run's session
+  RunReady();
+  auto prev = ReadEvents(g_log_dir + "/session.prev.log");
+  Check(!before.empty() && prev == before,
         "session.prev.log holds the previous session");
   return 0;
 }
 
-int run_restart() {
-  gtasamf_embed_host h = host();
-  check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "first start ready");
-  auto n = session().size();
-  check(gtasamf_embed_start(&h) == GTASAMF_START_READY,
+int RunRestart() {
+  gtasamf_embed_host h = Host();
+  Check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "first start ready");
+  auto n = Session().size();
+  Check(gtasamf_embed_start(&h) == GTASAMF_START_READY,
         "second start returns the first result");
-  check(session().size() == n, "second start logs nothing");
+  Check(Session().size() == n, "second start logs nothing");
   gtasamf_embed_stop();
   return 0;
 }
 
-int run_refused(const char *product, const char *reason) {
-  gtasamf_embed_host h = host(product);
-  check(gtasamf_embed_start(&h) == GTASAMF_START_REFUSED,
+int RunRefused(const char *pProduct, const char *pReason) {
+  gtasamf_embed_host h = Host(pProduct);
+  Check(gtasamf_embed_start(&h) == GTASAMF_START_REFUSED,
         "start returns refused");
   gtasamf_embed_stop();
-  auto ev = session();
-  check(has(ev,
-            std::string("STARTUP_OUTCOME: refused reason=\"") + reason + "\""),
-        std::string("refused because ") + reason);
-  check(has(ev, "STARTUP_RESULT: code=1 (refused)"), "STARTUP_RESULT code=1");
-  check(count(ev, "SHUTDOWN: state=refused") == 1, "SHUTDOWN: state=refused");
+  auto ev = Session();
+  Check(Has(ev,
+            std::string("STARTUP_OUTCOME: refused reason=\"") + pReason + "\""),
+        std::string("refused because ") + pReason);
+  Check(Has(ev, "STARTUP_RESULT: code=1 (refused)"), "STARTUP_RESULT code=1");
+  Check(Count(ev, "SHUTDOWN: state=refused") == 1, "SHUTDOWN: state=refused");
   if (g_failures)
-    dump(ev);
+    Dump(ev);
   return 0;
 }
 
-int run_fault(const char *what) {
-  gtasamf_embed_host h = host();
-  check(gtasamf_embed_start(&h) == GTASAMF_START_FAILED,
+int RunFault(const char *pWhat) {
+  gtasamf_embed_host h = Host();
+  Check(gtasamf_embed_start(&h) == GTASAMF_START_FAILED,
         "start returns failed");
   gtasamf_embed_stop();
-  auto ev = session();
-  check(
-      has(ev, std::string("STARTUP_OUTCOME: failed reason=\"internal fault ") +
-                  what),
-      std::string("failed with internal fault ") + what);
-  check(count(ev, "SHUTDOWN: state=failed") == 1, "SHUTDOWN: state=failed");
+  auto ev = Session();
+  Check(
+      Has(ev, std::string("STARTUP_OUTCOME: failed reason=\"internal fault ") +
+                  pWhat),
+      std::string("failed with internal fault ") + pWhat);
+  Check(Count(ev, "SHUTDOWN: state=failed") == 1, "SHUTDOWN: state=failed");
   if (g_failures)
-    dump(ev);
+    Dump(ev);
   std::printf("alive\n");
   return 0;
 }
@@ -205,18 +205,18 @@ std::vector<std::string> g_host_lines;
 std::vector<int> g_host_levels;
 void *g_host_user = nullptr;
 
-void GTASAMF_CDECL host_log(void *user, gtasamf_i32 level, const char *line) {
-  g_host_user = user;
+void GTASAMF_CDECL HostLog(void *pUser, gtasamf_i32 level, const char *pLine) {
+  g_host_user = pUser;
   g_host_levels.push_back(level);
-  g_host_lines.push_back(line);
+  g_host_lines.push_back(pLine);
 }
 
-std::vector<std::string> raw_lines(const std::string &file) {
+std::vector<std::string> RawLines(const std::string &file) {
   std::vector<std::string> out;
   std::ifstream in(file, std::ios::binary);
   std::string line;
   while (std::getline(in, line)) {
-    check(!line.empty() && line.back() == '\r',
+    Check(!line.empty() && line.back() == '\r',
           "session.log lines end in CRLF");
     if (!line.empty() && line.back() == '\r')
       line.pop_back();
@@ -225,26 +225,26 @@ std::vector<std::string> raw_lines(const std::string &file) {
   return out;
 }
 
-int run_host_log() {
+int RunHostLog() {
   int user = 0;
-  gtasamf_embed_host h = host();
-  h.log = &host_log;
+  gtasamf_embed_host h = Host();
+  h.log = &HostLog;
   h.log_user = &user;
-  check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "start returns ready");
+  Check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "start returns ready");
   gtasamf_embed_stop();
   size_t n = g_host_lines.size();
   gtasamf_embed_stop();
-  check(g_host_lines.size() == n, "nothing after stop");
-  auto file = raw_lines(g_log_dir + "/session.log");
-  check(!file.empty() && g_host_lines == file,
+  Check(g_host_lines.size() == n, "nothing after stop");
+  auto file = RawLines(g_log_dir + "/session.log");
+  Check(!file.empty() && g_host_lines == file,
         "the host's logger got session.log's lines");
-  check(g_host_user == &user, "log_user is passed back");
-  check(g_host_levels.size() == n && n > 0 &&
+  Check(g_host_user == &user, "log_user is passed back");
+  Check(g_host_levels.size() == n && n > 0 &&
             g_host_levels[0] == GTASAMF_LOG_INFO,
         "levels are passed");
-  expect_ready_session(session());
+  ExpectReadySession(Session());
   if (g_failures) {
-    dump(session());
+    Dump(Session());
     for (auto &l : g_host_lines)
       std::printf("  host| %s\n", l.c_str());
   }
@@ -253,44 +253,44 @@ int run_host_log() {
 
 // A host built with the 0.2 header passes the smaller struct: no logger is read
 // past it.
-int run_host_log_v1() {
-  gtasamf_embed_host h = host();
+int RunHostLogV1() {
+  gtasamf_embed_host h = Host();
   h.struct_size = GTASAMF_EMBED_HOST_V1_SIZE;
-  h.log = &host_log;
-  check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "start returns ready");
+  h.log = &HostLog;
+  Check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "start returns ready");
   gtasamf_embed_stop();
-  check(g_host_lines.empty(), "a V1 host's logger field is never read");
-  expect_ready_session(session());
+  Check(g_host_lines.empty(), "a V1 host's logger field is never read");
+  ExpectReadySession(Session());
   return 0;
 }
 
 #if !defined(_WIN32)
-int run_host_log_no_file() {
-  gtasamf_embed_host h = host();
+int RunHostLogNoFile() {
+  gtasamf_embed_host h = Host();
   h.user_dir = nullptr;
-  h.log = &host_log;
-  check(gtasamf_embed_start(&h) == GTASAMF_START_READY,
+  h.log = &HostLog;
+  Check(gtasamf_embed_start(&h) == GTASAMF_START_READY,
         "start without user_dir is ready");
   gtasamf_embed_stop();
-  check(!g_host_lines.empty(), "the host got the lines");
+  Check(!g_host_lines.empty(), "the host got the lines");
   std::vector<std::string> ev;
   for (auto &l : g_host_lines) {
     auto b = l.find("] ");
     ev.push_back(b == std::string::npos ? l : l.substr(b + 2));
   }
-  expect_ready_session(ev);
-  check(count(ev, "SHUTDOWN: state=ready") == 1, "the host got SHUTDOWN");
+  ExpectReadySession(ev);
+  Check(Count(ev, "SHUTDOWN: state=ready") == 1, "the host got SHUTDOWN");
   return 0;
 }
 
-int run_no_user_dir() {
-  gtasamf_embed_host h = host();
+int RunNoUserDir() {
+  gtasamf_embed_host h = Host();
   h.user_dir = nullptr;
-  check(gtasamf_embed_start(&h) == GTASAMF_START_READY,
+  Check(gtasamf_embed_start(&h) == GTASAMF_START_READY,
         "start without user_dir is ready");
   gtasamf_embed_stop();
   struct stat st;
-  check(stat((g_user_dir + "/gtasamf").c_str(), &st) != 0,
+  Check(stat((g_user_dir + "/gtasamf").c_str(), &st) != 0,
         "no log folder was made");
   return 0;
 }
@@ -306,23 +306,23 @@ std::string exe_dir() {
 
 void load_note_dll() {
   HMODULE m = LoadLibraryA((exe_dir() + "\\note_dll.dll").c_str());
-  check(m != nullptr, "note_dll.dll loads");
+  Check(m != nullptr, "note_dll.dll loads");
 }
 
 int run_duplicate(bool before) {
   if (before)
     load_note_dll();
-  gtasamf_embed_host h = host();
-  check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "embedded start ready");
+  gtasamf_embed_host h = Host();
+  Check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "embedded start ready");
   if (!before)
     load_note_dll();
   gtasamf_embed_stop();
-  auto ev = session();
-  check(count(ev, "SESSION_START:") == 1, "one session");
-  check(count(ev, "DUPLICATE: entrypoint=asi path=") == 1,
+  auto ev = Session();
+  Check(Count(ev, "SESSION_START:") == 1, "one session");
+  Check(Count(ev, "DUPLICATE: entrypoint=asi path=") == 1,
         "one DUPLICATE from the asi");
-  check(
-      has(ev, "DUPLICATE: entrypoint=asi path=") &&
+  Check(
+      Has(ev, "DUPLICATE: entrypoint=asi path=") &&
           [&] {
             for (auto &e : ev)
               if (e.rfind("DUPLICATE:", 0) == 0)
@@ -332,13 +332,13 @@ int run_duplicate(bool before) {
           }(),
       "DUPLICATE names the dll and the action");
   if (before)
-    expect_order(ev, {"SESSION_START:", "DUPLICATE: entrypoint=asi",
-                      "STARTUP_OUTCOME: ready"});
+    ExpectOrder(ev, {"SESSION_START:", "DUPLICATE: entrypoint=asi",
+                     "STARTUP_OUTCOME: ready"});
   else
-    expect_order(ev, {"SESSION_START:", "STARTUP_RESULT: code=0",
-                      "DUPLICATE: entrypoint=asi"});
+    ExpectOrder(ev, {"SESSION_START:", "STARTUP_RESULT: code=0",
+                     "DUPLICATE: entrypoint=asi"});
   if (g_failures)
-    dump(ev);
+    Dump(ev);
   return 0;
 }
 
@@ -346,17 +346,17 @@ int run_mutex_held() {
   std::wstring name =
       L"Local\\gtasamf.loader." + std::to_wstring(GetCurrentProcessId());
   HANDLE m = CreateMutexW(nullptr, FALSE, name.c_str());
-  check(m != nullptr, "test mutex created");
-  gtasamf_embed_host h = host();
-  check(gtasamf_embed_start(&h) == GTASAMF_START_REFUSED,
+  Check(m != nullptr, "test mutex created");
+  gtasamf_embed_host h = Host();
+  Check(gtasamf_embed_start(&h) == GTASAMF_START_REFUSED,
         "start refused: session held");
   gtasamf_embed_stop();
-  auto ev = session();
-  check(count(ev, "DUPLICATE: entrypoint=embedded") == 1,
+  auto ev = Session();
+  Check(Count(ev, "DUPLICATE: entrypoint=embedded") == 1,
         "DUPLICATE: entrypoint=embedded");
-  check(count(ev, "SESSION_START:") == 0, "no session started");
+  Check(Count(ev, "SESSION_START:") == 0, "no session started");
   if (g_failures)
-    dump(ev);
+    Dump(ev);
   return 0;
 }
 #endif
@@ -366,119 +366,118 @@ int run_mutex_held() {
 
 std::vector<unsigned char> g_pixels;
 int g_draws = 0, g_rasters = 0;
-void *fake_create(int w, int h, int, int) {
+void *FakeCreate(int w, int h, int, int) {
   ++g_rasters;
   g_pixels.assign(static_cast<size_t>(w) * h * 4, 0);
   return &g_pixels;
 }
-unsigned char *fake_lock(void *, int, int) { return g_pixels.data(); }
-void fake_unlock(void *) {}
-void fake_destroy(void *) {}
-int fake_stride(void *) { return 0; }
-int fake_set(int, void *) { return 1; }
-int fake_draw(int, void *, int, unsigned short *, int) { return ++g_draws, 1; }
-float fake_one() { return 1.0f; }
-void fake_write(void *, float, float, float, float, gtasamf_u32, float, float) {
-}
+unsigned char *FakeLock(void *, int, int) { return g_pixels.data(); }
+void FakeUnlock(void *) {}
+void FakeDestroy(void *) {}
+int FakeStride(void *) { return 0; }
+int FakeSet(int, void *) { return 1; }
+int FakeDraw(int, void *, int, unsigned short *, int) { return ++g_draws, 1; }
+float FakeOne() { return 1.0f; }
+void FakeWrite(void *, float, float, float, float, gtasamf_u32, float, float) {}
 
-gtasamf_embed_rw fake_rw() {
+gtasamf_embed_rw FakeRw() {
   gtasamf_embed_rw rw{};
   rw.struct_size = sizeof(rw);
-  rw.raster_create = &fake_create;
-  rw.raster_lock = &fake_lock;
-  rw.raster_unlock = &fake_unlock;
-  rw.raster_destroy = &fake_destroy;
-  rw.raster_stride = &fake_stride;
-  rw.render_state_set = &fake_set;
-  rw.im2d_render_indexed = &fake_draw;
-  rw.near_screen_z = &fake_one;
-  rw.recip_near_z = &fake_one;
+  rw.raster_create = &FakeCreate;
+  rw.raster_lock = &FakeLock;
+  rw.raster_unlock = &FakeUnlock;
+  rw.raster_destroy = &FakeDestroy;
+  rw.raster_stride = &FakeStride;
+  rw.render_state_set = &FakeSet;
+  rw.im2d_render_indexed = &FakeDraw;
+  rw.near_screen_z = &FakeOne;
+  rw.recip_near_z = &FakeOne;
   rw.vertex_size = 28;
-  rw.write_vertex = &fake_write;
+  rw.write_vertex = &FakeWrite;
   rw.raster_format = 0x500;
   return rw;
 }
 
 // CPad's four states (CKeyboardState 0x270 bytes, CMouseControllerState 20), as
 // the game has them
-struct Pads {
-  std::vector<unsigned char> kb = std::vector<unsigned char>(0x270),
-                             old_kb = kb;
-  std::vector<unsigned char> mouse = std::vector<unsigned char>(20),
-                             old_mouse = mouse;
+struct CPads {
+  std::vector<unsigned char> m_Kb = std::vector<unsigned char>(0x270),
+                             m_OldKb = m_Kb;
+  std::vector<unsigned char> m_Mouse = std::vector<unsigned char>(20),
+                             m_OldMouse = m_Mouse;
   // one game frame: CPad::UpdatePads (old = last new), then the call; returns
   // its result
-  int update(bool f10) {
-    old_kb = kb;
-    old_mouse = mouse;
-    kb[18] = f10 ? 0xff : 0;   // kFunc[9], F10
-    kb[0x18 + 2 * 'W'] = 0xff; // a key held, which a swallow must hide
-    return gtasamf_embed_after_update_pads(kb.data(), old_kb.data(),
-                                           mouse.data(), old_mouse.data(), 640,
-                                           480, 100, 100);
+  int Update(bool f10) {
+    m_OldKb = m_Kb;
+    m_OldMouse = m_Mouse;
+    m_Kb[18] = f10 ? 0xff : 0;   // kFunc[9], F10
+    m_Kb[0x18 + 2 * 'W'] = 0xff; // a key held, which a swallow must hide
+    return gtasamf_embed_after_update_pads(m_Kb.data(), m_OldKb.data(),
+                                           m_Mouse.data(), m_OldMouse.data(),
+                                           640, 480, 100, 100);
   }
 };
 
-int run_ui() {
-  Pads p;
-  check(p.update(false) == 0, "before start: no-op");
+int RunUi() {
+  CPads p;
+  Check(p.Update(false) == 0, "before start: no-op");
   gtasamf_embed_after_draw_menu(1, 9);
-  check(g_draws == 0, "before start: nothing drawn");
+  Check(g_draws == 0, "before start: nothing drawn");
 
-  gtasamf_embed_rw rw = fake_rw();
-  gtasamf_embed_host h = host();
+  gtasamf_embed_rw rw = FakeRw();
+  gtasamf_embed_host h = Host();
   h.rw = &rw;
   gtasamf_embed_menu_area(80, 0, 480, 480); // before start: a no-op
-  check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "start returns ready");
+  Check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "start returns ready");
   gtasamf_embed_menu_area(80, 0, 480, 480); // the menu in a box in the middle
   for (int i = 0; i < 3; ++i) {
-    check(p.update(false) == 0, "closed: the game keeps its input");
+    Check(p.Update(false) == 0, "closed: the game keeps its input");
     gtasamf_embed_after_draw_menu(1, 9);
   }
-  check(g_draws > 0, "the notice is drawn through the host's Im2D");
-  check(g_rasters == 1, "one raster: the font atlas");
-  check(p.update(true) == 1, "F10 in the menu: swallowed (opens)");
+  Check(g_draws > 0, "the notice is drawn through the host's Im2D");
+  Check(g_rasters == 1, "one raster: the font atlas");
+  Check(p.Update(true) == 1, "F10 in the menu: swallowed (opens)");
   gtasamf_embed_after_draw_menu(1, 9);
-  check(p.update(false) == 1, "open: swallowed");
-  check(p.kb == p.old_kb, "swallowed: new keyboard = old");
+  Check(p.Update(false) == 1, "open: swallowed");
+  Check(p.m_Kb == p.m_OldKb, "swallowed: new keyboard = old");
   gtasamf_embed_after_draw_menu(1, 9);
-  p.update(false);
+  p.Update(false);
   gtasamf_embed_after_draw_menu(0, 9); // the menu closed
-  p.update(false);
+  p.Update(false);
   gtasamf_embed_stop();
   const int draws = g_draws;
-  check(p.update(true) == 0, "after stop: no-op");
+  Check(p.Update(true) == 0, "after stop: no-op");
   gtasamf_embed_after_draw_menu(1, 9);
-  check(g_draws == draws, "after stop: nothing drawn");
+  Check(g_draws == draws, "after stop: nothing drawn");
 
-  auto ev = session();
-  expect_ready_session(ev);
-  expect_order(
-      ev,
-      {"BUILD_DETECTED:", "UI: state=available renderer=rw-im2d label=",
-       "STARTUP_OUTCOME: ready", "UI_OPEN: by=key", "UI_CLOSE: by=menu-closed",
-       "UI_STATS: menu_frames=5 notice_frames=5 ui_frames=2 ",
-       "SHUTDOWN: state=ready"});
+  auto ev = Session();
+  ExpectReadySession(ev);
+  ExpectOrder(ev,
+              {"BUILD_DETECTED:", "UI: state=available renderer=rw-im2d label=",
+               "STARTUP_OUTCOME: ready", "UI_OPEN: by=key",
+               "UI_CLOSE: by=menu-closed",
+               "UI_STATS: menu_frames=5 notice_frames=5 ui_frames=2 ",
+               "SHUTDOWN: state=ready"});
   if (g_failures)
-    dump(ev);
+    Dump(ev);
   return 0;
 }
 
-int run_ui_none() {
-  Pads p;
-  gtasamf_embed_host h = host(); // rw NULL
-  check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "start returns ready");
+int RunUiNone() {
+  CPads p;
+  gtasamf_embed_host h = Host(); // rw NULL
+  Check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "start returns ready");
   gtasamf_embed_after_draw_menu(1, 9);
-  check(p.update(true) == 0, "no table: no-op");
+  Check(p.Update(true) == 0, "no table: no-op");
   gtasamf_embed_after_draw_menu(1, 9);
   gtasamf_embed_stop();
-  auto ev = session();
-  expect_order(ev, {"UI: state=unavailable reason=rw-table-missing",
-                    "STARTUP_OUTCOME: ready"});
-  check(count(ev, "UI_OPEN") == 0, "never opens");
-  check(g_draws == 0, "nothing drawn");
+  auto ev = Session();
+  ExpectOrder(ev, {"UI: state=unavailable reason=rw-table-missing",
+                   "STARTUP_OUTCOME: ready"});
+  Check(Count(ev, "UI_OPEN") == 0, "never opens");
+  Check(g_draws == 0, "nothing drawn");
   if (g_failures)
-    dump(ev);
+    Dump(ev);
   return 0;
 }
 
@@ -487,7 +486,7 @@ int run_ui_none() {
 // mods folder, a game of 5 frames, its end, and the stop. Without a game table
 // every capability is unavailable, so the conformance mods check plausibility
 // only.
-int run_mods() {
+int RunMods() {
   namespace fs = std::filesystem;
 #if defined(_WIN32)
   const fs::path mods = fs::path(exe_dir()) / "mods";
@@ -499,14 +498,14 @@ int run_mods() {
   std::error_code ec;
   fs::remove_all(mods, ec);
   fs::create_directories(mods);
-  for (const char *id : ids)
-    fs::copy(fs::path(GTASAMF_TEST_MODS_DIR) / id, mods / id,
+  for (const char *pId : ids)
+    fs::copy(fs::path(GTASAMF_TEST_MODS_DIR) / pId, mods / pId,
              fs::copy_options::recursive);
 
   gtasamf_embed_frame(); // before start: no-ops
   gtasamf_embed_game_end();
-  gtasamf_embed_host h = host();
-  check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "start returns ready");
+  gtasamf_embed_host h = Host();
+  Check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "start returns ready");
   for (int i = 0; i < 5; ++i)
     gtasamf_embed_frame();
   gtasamf_embed_game_end();
@@ -514,9 +513,9 @@ int run_mods() {
   gtasamf_embed_stop();
   gtasamf_embed_frame(); // after stop: a no-op
 
-  auto ev = session();
-  expect_ready_session(ev);
-  expect_order(
+  auto ev = Session();
+  ExpectReadySession(ev);
+  ExpectOrder(
       ev, {"MODS: state=available runtime=wamr-2.4.6 api=1.1 "
            "languages=c,cpp,rust,lua-5.5.1,"
            "quickjs-ng-0.19.0 dev_mode=off folder=",
@@ -526,25 +525,26 @@ int run_mods() {
            "MOD_LOG: id=test-lifecycle on_game_end frames=5",
            "MOD_UNLOADED: id=conformance-c",
            "MOD_STATS: id=conformance-c frames=5 ", "SHUTDOWN: state=ready"});
-  check(has(ev, "MODS: state=available") && count(ev, "MOD_FOUND:") == 6,
+  Check(Has(ev, "MODS: state=available") && Count(ev, "MOD_FOUND:") == 6,
         "six mods found");
-  check(count(ev, "MOD_LOADED:") == 6, "six mods loaded");
-  check(count(ev, "MOD_FAULT:") == 0, "no faults");
-  check(count(ev, "MOD_LOG: id=test-lifecycle on_game_end") == 1,
+  Check(Count(ev, "MOD_LOADED:") == 6, "six mods loaded");
+  Check(Count(ev, "MOD_FAULT:") == 0, "no faults");
+  Check(Count(ev, "MOD_LOG: id=test-lifecycle on_game_end") == 1,
         "one game end");
-  for (const char *id : ids) {
-    if (std::string(id) == "test-lifecycle")
+  for (const char *pId : ids) {
+    if (std::string(pId) == "test-lifecycle")
       continue;
-    check(has(ev, "MOD_LOG: id=" + std::string(id) + " DONE " + id + " pass="),
-          std::string(id) + " finished");
+    Check(
+        Has(ev, "MOD_LOG: id=" + std::string(pId) + " DONE " + pId + " pass="),
+        std::string(pId) + " finished");
     for (auto &e : ev)
-      if (e.rfind("MOD_LOG: id=" + std::string(id) + " DONE", 0) == 0)
-        check(e.find(" fail=0") != std::string::npos, e);
-    check(count(ev, "MOD_LOG: id=" + std::string(id) + " FAIL") == 0,
-          std::string(id) + " has no failures");
+      if (e.rfind("MOD_LOG: id=" + std::string(pId) + " DONE", 0) == 0)
+        Check(e.find(" fail=0") != std::string::npos, e);
+    Check(Count(ev, "MOD_LOG: id=" + std::string(pId) + " FAIL") == 0,
+          std::string(pId) + " has no failures");
   }
   if (g_failures)
-    dump(ev);
+    Dump(ev);
   return 0;
 }
 
@@ -554,65 +554,65 @@ int run_mods() {
 // game.
 namespace fake_game {
 int blips = 0, help = 0;
-int position(gtasamf_cvector *p) {
-  p->x = KS_POS_X;
-  p->y = KS_POS_Y;
-  p->z = KS_POS_Z;
+int Position(gtasamf_cvector *p_) {
+  p_->x = KS_POS_X;
+  p_->y = KS_POS_Y;
+  p_->z = KS_POS_Z;
   return 1;
 }
-int status(float *h, float *a, gtasamf_i32 *m, gtasamf_i32 *w) {
-  *h = KS_HEALTH;
-  *a = KS_ARMOUR;
-  *m = KS_MONEY;
-  *w = KS_WANTED;
+int Status(float *pH, float *pA, gtasamf_i32 *pM, gtasamf_i32 *pW) {
+  *pH = KS_HEALTH;
+  *pA = KS_ARMOUR;
+  *pM = KS_MONEY;
+  *pW = KS_WANTED;
   return 1;
 }
-gtasamf_i32 vehicle() { return KS_VEHICLE; }
-int global(gtasamf_i32 i, gtasamf_i32 *out) {
+gtasamf_i32 Vehicle() { return KS_VEHICLE; }
+int Global(gtasamf_i32 i, gtasamf_i32 *pOut) {
   float f = KS_GLOBAL_F32;
   if (i == KS_GLOBAL_I32_INDEX)
-    *out = KS_GLOBAL_I32;
+    *pOut = KS_GLOBAL_I32;
   else if (i == KS_GLOBAL_F32_INDEX)
-    std::memcpy(out, &f, 4);
+    std::memcpy(pOut, &f, 4);
   else
     return 0;
   return 1;
 }
-int stat(gtasamf_i32 id, float *out) {
+int Stat(gtasamf_i32 id, float *pOut) {
   if (id != KS_STAT_ID)
     return 0;
-  *out = KS_STAT;
+  *pOut = KS_STAT;
   return 1;
 }
-gtasamf_i32 zones() { return KS_ZONES; }
-int zone(gtasamf_i32 z, float c[2], gtasamf_u8 d[10], gtasamf_i32 *owner) {
+gtasamf_i32 Zones() { return KS_ZONES; }
+int Zone(gtasamf_i32 z, float pC[2], gtasamf_u8 pD[10], gtasamf_i32 *pOwner) {
   if (z < 0 || z >= KS_ZONES)
     return 0;
-  std::memset(d, 0, 10);
-  c[0] = z == 0 ? KS_ZONE0_X : 0;
-  c[1] = z == 0 ? KS_ZONE0_Y : 0;
-  *owner = z == 0 ? KS_ZONE0_OWNER : -1;
+  std::memset(pD, 0, 10);
+  pC[0] = z == 0 ? KS_ZONE0_X : 0;
+  pC[1] = z == 0 ? KS_ZONE0_Y : 0;
+  *pOwner = z == 0 ? KS_ZONE0_OWNER : -1;
   if (z == 0)
-    d[KS_ZONE0_OWNER] = KS_ZONE0_GROVE_DENSITY;
+    pD[KS_ZONE0_OWNER] = KS_ZONE0_GROVE_DENSITY;
   return 1;
 }
-gtasamf_i32 count(gtasamf_i32 kind) { return kind == 0 ? KS_TAGS : 0; }
-int get(gtasamf_i32 kind, gtasamf_i32 i, gtasamf_cvector *p,
-        gtasamf_i32 *done) {
+gtasamf_i32 Count(gtasamf_i32 kind) { return kind == 0 ? KS_TAGS : 0; }
+int Get(gtasamf_i32 kind, gtasamf_i32 i, gtasamf_cvector *p_,
+        gtasamf_i32 *pDone) {
   if (kind != 0 || i < 0 || i >= KS_TAGS)
     return 0;
-  p->x = i == 0 ? KS_TAG0_X : 2;
-  p->y = p->z = 0;
-  *done = i == 0;
+  p_->x = i == 0 ? KS_TAG0_X : 2;
+  p_->y = p_->z = 0;
+  *pDone = i == 0;
   return 1;
 }
-gtasamf_i32 blip_add(const gtasamf_cvector *, gtasamf_i32, gtasamf_u32) {
+gtasamf_i32 BlipAdd(const gtasamf_cvector *, gtasamf_i32, gtasamf_u32) {
   return ++blips;
 }
-void blip_move(gtasamf_i32, const gtasamf_cvector *) {}
-void blip_visible(gtasamf_i32, gtasamf_i32) {}
-void blip_remove(gtasamf_i32) { --blips; }
-void help_message(const char *) { ++help; }
+void BlipMove(gtasamf_i32, const gtasamf_cvector *) {}
+void BlipVisible(gtasamf_i32, gtasamf_i32) {}
+void BlipRemove(gtasamf_i32) { --blips; }
+void HelpMessage(const char *) { ++help; }
 // the gang-war functions' access table (gtasamf_embed_gang_wars): storage for
 // each static and stub functions; this case checks the table is taken (the
 // gangs capability), not gang wars themselves
@@ -627,35 +627,33 @@ gtasamf_czone *zone_to_fight;
 gtasamf_cvector point_of_attack, coors_at_start;
 gtasamf_u32 time_started, time_ms;
 gtasamf_cautomobile *drive_by_car;
-const gtasamf_u8 colours[10] = {0};
+const gtasamf_u8 COLOURS[10] = {0};
 char gxt[] = "text";
-gtasamf_bool8 GTASAMF_CDECL on_mission() { return 0; }
-void GTASAMF_CDECL init_sequence(gtasamf_i32) {}
-gtasamf_i32 GTASAMF_CDECL sequence(gtasamf_i32 e) { return e; }
-float GTASAMF_CDECL zone_distance(gtasamf_czone *, gtasamf_czone *) {
-  return 0;
-}
-gtasamf_cvector GTASAMF_CDECL player_coors(gtasamf_i32) {
+gtasamf_bool8 GTASAMF_CDECL OnMission() { return 0; }
+void GTASAMF_CDECL InitSequence(gtasamf_i32) {}
+gtasamf_i32 GTASAMF_CDECL Sequence(gtasamf_i32 e) { return e; }
+float GTASAMF_CDECL ZoneDistance(gtasamf_czone *, gtasamf_czone *) { return 0; }
+gtasamf_cvector GTASAMF_CDECL PlayerCoors(gtasamf_i32) {
   gtasamf_cvector v = {KS_POS_X, KS_POS_Y, KS_POS_Z};
   return v;
 }
-gtasamf_czone_info *GTASAMF_CDECL zone_info_at(const gtasamf_cvector *,
-                                               gtasamf_czone **z) {
-  *z = (gtasamf_czone *)gw_zones;
+gtasamf_czone_info *GTASAMF_CDECL ZoneInfoAt(const gtasamf_cvector *,
+                                             gtasamf_czone **pZ) {
+  *pZ = (gtasamf_czone *)gw_zones;
   return (gtasamf_czone_info *)gw_zone_infos;
 }
-gtasamf_bool8 GTASAMF_CDECL can_start(gtasamf_czone_info *) { return 1; }
-float GTASAMF_CDECL get_stat_value(gtasamf_u16) { return 0; }
-void GTASAMF_CDECL set_stat_value(gtasamf_u16, float) {}
-char *GTASAMF_CDECL text_get(const char *) { return gxt; }
-void GTASAMF_CDECL add_message(char *, gtasamf_u32, gtasamf_u16,
-                               gtasamf_bool8) {}
-void GTASAMF_CDECL add_brief(char *, gtasamf_i32, gtasamf_i32, gtasamf_i32,
-                             gtasamf_i32, gtasamf_i32, gtasamf_i32, char *) {}
-void GTASAMF_CDECL clear_streets() {}
-void GTASAMF_CDECL tell_gang(gtasamf_i32) {}
+gtasamf_bool8 GTASAMF_CDECL CanStart(gtasamf_czone_info *) { return 1; }
+float GTASAMF_CDECL GetStatValue(gtasamf_u16) { return 0; }
+void GTASAMF_CDECL SetStatValue(gtasamf_u16, float) {}
+char *GTASAMF_CDECL TextGet(const char *) { return gxt; }
+void GTASAMF_CDECL AddMessage(char *, gtasamf_u32, gtasamf_u16, gtasamf_bool8) {
+}
+void GTASAMF_CDECL AddBrief(char *, gtasamf_i32, gtasamf_i32, gtasamf_i32,
+                            gtasamf_i32, gtasamf_i32, gtasamf_i32, char *) {}
+void GTASAMF_CDECL ClearStreets() {}
+void GTASAMF_CDECL TellGang(gtasamf_i32) {}
 
-gtasamf_embed_gang_wars gang_wars_table() {
+gtasamf_embed_gang_wars GangWarsTable() {
   gtasamf_embed_gang_wars w;
   std::memset(&w, 0, sizeof w);
   w.struct_size = sizeof w;
@@ -683,27 +681,27 @@ gtasamf_embed_gang_wars gang_wars_table() {
   w.pDriveByCar = &drive_by_car;
   w.GangRatings = ratings;
   w.GangRatingStrength = rating_strength;
-  w.gaGangColoursR = w.gaGangColoursG = w.gaGangColoursB = colours;
+  w.gaGangColoursR = w.gaGangColoursG = w.gaGangColoursB = COLOURS;
   w.m_snTimeInMilliseconds = &time_ms;
-  w.IsPlayerOnAMission = &on_mission;
-  w.InitSequence = &init_sequence;
-  w.FindSequenceElement = &sequence;
-  w.Calc2DDistanceBetween2Zones = &zone_distance;
-  w.FindPlayerCoors = &player_coors;
-  w.GetZoneInfo = &zone_info_at;
-  w.CanPlayerStartAGangWarHere = &can_start;
-  w.GetStatValue = &get_stat_value;
-  w.SetStatValue = &set_stat_value;
-  w.text_get = &text_get;
-  w.AddMessage = &add_message;
-  w.AddToPreviousBriefArray = &add_brief;
-  w.ClearTheStreets = &clear_streets;
-  w.TellGangMembersTo = &tell_gang;
+  w.IsPlayerOnAMission = &OnMission;
+  w.InitSequence = &InitSequence;
+  w.FindSequenceElement = &Sequence;
+  w.Calc2DDistanceBetween2Zones = &ZoneDistance;
+  w.FindPlayerCoors = &PlayerCoors;
+  w.GetZoneInfo = &ZoneInfoAt;
+  w.CanPlayerStartAGangWarHere = &CanStart;
+  w.GetStatValue = &GetStatValue;
+  w.SetStatValue = &SetStatValue;
+  w.text_get = &TextGet;
+  w.AddMessage = &AddMessage;
+  w.AddToPreviousBriefArray = &AddBrief;
+  w.ClearTheStreets = &ClearStreets;
+  w.TellGangMembersTo = &TellGang;
   return w;
 }
 } // namespace fake_game
 
-int run_embed_game() {
+int RunEmbedGame() {
   namespace fs = std::filesystem;
 #if defined(_WIN32)
   const fs::path base = fs::path(exe_dir());
@@ -724,124 +722,124 @@ int run_embed_game() {
   gtasamf_embed_game g;
   std::memset(&g, 0, sizeof g);
   g.struct_size = sizeof g;
-  g.player_position = &position;
-  g.player_status = &status;
-  g.player_vehicle_model = &vehicle;
-  g.script_global = &global;
-  g.stat_get = &stat;
-  g.zone_count = &zones;
-  g.zone_info = &zone;
-  g.collectible_count = &count;
-  g.collectible_get = &get;
-  g.blip_add = &fake_game::blip_add;
-  g.blip_move = &fake_game::blip_move;
-  g.blip_always_visible = &blip_visible;
-  g.blip_remove = &fake_game::blip_remove;
-  g.help_message = &help_message;
-  gtasamf_embed_gang_wars gw = gang_wars_table();
+  g.player_position = &Position;
+  g.player_status = &Status;
+  g.player_vehicle_model = &Vehicle;
+  g.script_global = &Global;
+  g.stat_get = &Stat;
+  g.zone_count = &Zones;
+  g.zone_info = &Zone;
+  g.collectible_count = &Count;
+  g.collectible_get = &Get;
+  g.blip_add = &fake_game::BlipAdd;
+  g.blip_move = &fake_game::BlipMove;
+  g.blip_always_visible = &BlipVisible;
+  g.blip_remove = &fake_game::BlipRemove;
+  g.help_message = &HelpMessage;
+  gtasamf_embed_gang_wars gw = GangWarsTable();
   g.gang_wars = &gw;
-  gtasamf_embed_host h = host();
+  gtasamf_embed_host h = Host();
   h.game = &g;
 
   gtasamf_i32 picked = 0;
-  check(gtasamf_embed_pick_zone_to_attack(&picked) == 0,
+  Check(gtasamf_embed_pick_zone_to_attack(&picked) == 0,
         "before start: the game's own functions run");
-  check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "start returns ready");
+  Check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "start returns ready");
   // the mod set a policy in on_loaded: gtasamf's versions run instead of the
   // game's
-  check(gtasamf_embed_pick_zone_to_attack(&picked) == 1,
+  Check(gtasamf_embed_pick_zone_to_attack(&picked) == 1,
         "a policy: gtasamf runs PickZoneToAttack");
-  check(gtasamf_embed_fill_zones_with_gang_colours(0) == 1,
+  Check(gtasamf_embed_fill_zones_with_gang_colours(0) == 1,
         "and FillZonesWithGangColours");
-  check(gtasamf_embed_update_territory_under_control_percentage() == 1,
+  Check(gtasamf_embed_update_territory_under_control_percentage() == 1,
         "and the territory count");
-  check(gtasamf_embed_add_kill_to_provocation(7) == 1 && provocation == 1.0f,
+  Check(gtasamf_embed_add_kill_to_provocation(7) == 1 && provocation == 1.0f,
         "a Ballas kill provokes (PEDTYPE_GANG1)");
   for (int i = 0; i < 5; ++i) {
     gtasamf_embed_frame();
     gtasamf_embed_after_hud_draw(640, 480); // no UI table: a no-op
   }
-  check(blips == 1, "the kept blip is in the game");
-  check(help == 1, "the help message reached the game");
+  Check(blips == 1, "the kept blip is in the game");
+  Check(help == 1, "the help message reached the game");
   gtasamf_embed_game_end();
-  check(blips == 0, "blips go with the game");
+  Check(blips == 0, "blips go with the game");
   gtasamf_embed_stop();
-  check(gtasamf_embed_fill_zones_with_gang_colours(0) == 0,
+  Check(gtasamf_embed_fill_zones_with_gang_colours(0) == 0,
         "after stop: the game's own functions again");
 
-  auto ev = session();
-  expect_order(ev, {"MOD_CAPABILITY: player=available script_vars=available "
-                    "stats=available gangs=available "
-                    "collectibles=available blips=available notify=available",
-                    "MOD_LOADED: id=conformance-c",
-                    "MOD_LOG: id=conformance-c PASS on_game_start",
-                    "MOD_LOG: id=conformance-c DONE conformance-c",
-                    "SHUTDOWN: state=ready"});
+  auto ev = Session();
+  ExpectOrder(ev, {"MOD_CAPABILITY: player=available script_vars=available "
+                   "stats=available gangs=available "
+                   "collectibles=available blips=available notify=available",
+                   "MOD_LOADED: id=conformance-c",
+                   "MOD_LOG: id=conformance-c PASS on_game_start",
+                   "MOD_LOG: id=conformance-c DONE conformance-c",
+                   "SHUTDOWN: state=ready"});
   // the one check that can't pass here: nothing presses the mod's debug button
   // (US5's debug menu)
   for (auto &e : ev)
     if (e.rfind("MOD_LOG: id=conformance-c DONE", 0) == 0)
-      check(e.find(" fail=1") != std::string::npos, e);
-  check(count(ev, "MOD_LOG: id=conformance-c FAIL") == 1 &&
-            has(ev, "MOD_LOG: id=conformance-c FAIL on_debug_action.count"),
+      Check(e.find(" fail=1") != std::string::npos, e);
+  Check(Count(ev, "MOD_LOG: id=conformance-c FAIL") == 1 &&
+            Has(ev, "MOD_LOG: id=conformance-c FAIL on_debug_action.count"),
         "no failures but the unpressed debug button");
   if (g_failures)
-    dump(ev);
+    Dump(ev);
   return 0;
 }
 
 // --- 008: the resources table (contracts/embed-resources.md), driven through
 // each core entry ---
 namespace fake_streaming {
-struct Slot {
-  gtasamf_i32 image, status, next;
-  gtasamf_u32 posn, size;
+struct CSlot {
+  gtasamf_i32 m_Image, m_Status, m_Next;
+  gtasamf_u32 m_Posn, m_Size;
 };
-Slot slots[4] = {{0, 0, -1, 0, 0},
-                 {0, 0, -1, 0, 0},
-                 {0, 0, -1, 1, 1},
-                 {0, 0, -1, 0, 0}}; // slot 2: infernus.txd
+CSlot slots[4] = {{0, 0, -1, 0, 0},
+                  {0, 0, -1, 0, 0},
+                  {0, 0, -1, 1, 1},
+                  {0, 0, -1, 0, 0}}; // slot 2: infernus.txd
 gtasamf_u32 buffer = 2;
 int completions = 0, completion_errors = 0;
-gtasamf_i32 archive_count() { return 1; }
-const char *archive_name(gtasamf_i32) { return "MODELS\\GTA3.IMG"; }
-gtasamf_u32 archive_handle(gtasamf_i32) { return 3; }
-gtasamf_i32 slot_count() { return 4; }
-void slot_get(gtasamf_i32 i, gtasamf_i32 *image, gtasamf_u32 *posn,
-              gtasamf_u32 *size, gtasamf_i32 *status, gtasamf_i32 *next) {
-  *image = slots[i].image;
-  *posn = slots[i].posn;
-  *size = slots[i].size;
-  *status = slots[i].status;
-  *next = slots[i].next;
+gtasamf_i32 ArchiveCount() { return 1; }
+const char *ArchiveName(gtasamf_i32) { return "MODELS\\GTA3.IMG"; }
+gtasamf_u32 ArchiveHandle(gtasamf_i32) { return 3; }
+gtasamf_i32 SlotCount() { return 4; }
+void SlotGet(gtasamf_i32 i, gtasamf_i32 *pImage, gtasamf_u32 *pPosn,
+             gtasamf_u32 *pSize, gtasamf_i32 *pStatus, gtasamf_i32 *pNext) {
+  *pImage = slots[i].m_Image;
+  *pPosn = slots[i].m_Posn;
+  *pSize = slots[i].m_Size;
+  *pStatus = slots[i].m_Status;
+  *pNext = slots[i].m_Next;
 }
-void slot_set(gtasamf_i32 i, gtasamf_i32 image, gtasamf_u32 posn,
-              gtasamf_u32 size) {
-  slots[i].image = image;
-  slots[i].posn = posn;
-  slots[i].size = size;
+void SlotSet(gtasamf_i32 i, gtasamf_i32 image, gtasamf_u32 posn,
+             gtasamf_u32 size) {
+  slots[i].m_Image = image;
+  slots[i].m_Posn = posn;
+  slots[i].m_Size = size;
 }
-void slot_set_next(gtasamf_i32 i, gtasamf_i32 next) { slots[i].next = next; }
-gtasamf_u32 buffer_sectors() { return buffer; }
-gtasamf_i32 buffer_grow(gtasamf_u32 s) {
+void SlotSetNext(gtasamf_i32 i, gtasamf_i32 next) { slots[i].m_Next = next; }
+gtasamf_u32 BufferSectors() { return buffer; }
+gtasamf_i32 BufferGrow(gtasamf_u32 s) {
   if (s > buffer)
     buffer = s;
   return 1;
 }
-gtasamf_i32 slot_for_name(const char *) { return -1; }
-void cd_complete(gtasamf_i32, gtasamf_i32 error) {
+gtasamf_i32 SlotForName(const char *) { return -1; }
+void CdComplete(gtasamf_i32, gtasamf_i32 error) {
   ++completions;
   completion_errors += error;
 }
 int ides = 0;
 std::string last_ide;
-void load_ide(const char *path) {
+void LoadIde(const char *pPath) {
   ++ides;
-  last_ide = path;
+  last_ide = pPath;
 }
 
 // a VER2 archive with one entry, infernus.txd at sector 1 (one sector)
-std::string img() {
+std::string Img() {
   std::string out = "VER2";
   auto u32 = [&](gtasamf_u32 v) {
     for (int i = 0; i < 4; ++i)
@@ -860,7 +858,7 @@ std::string img() {
 }
 } // namespace fake_streaming
 
-int run_resources() {
+int RunResources() {
   namespace fs = std::filesystem;
 #if defined(_WIN32)
   const fs::path base = fs::path(exe_dir());
@@ -870,7 +868,7 @@ int run_resources() {
   std::error_code ec;
   fs::create_directories(base / "game" / "models", ec);
   std::ofstream(base / "game" / "models" / "gta3.img", std::ios::binary)
-      << fake_streaming::img(); // lower case on disk
+      << fake_streaming::Img(); // lower case on disk
   fs::create_directories(base / "resourcepacks" / "p" / "models" / "gta3.img",
                          ec);
   std::ofstream(base / "resourcepacks" / "p" / "models" / "gta3.img" /
@@ -883,107 +881,107 @@ int run_resources() {
   std::ofstream(base / "resourcepacks" / "p" / "loader.txt")
       << "IDE DATA/MAPS/extra.ide\n";
   std::ofstream(base / "resourcepacks" / "p" / "extra.ide") << "txdp\nend\n";
-  const std::string game_dir = (base / "game").string();
+  const std::string gameDir = (base / "game").string();
 
   using namespace fake_streaming;
   gtasamf_embed_resources r;
   std::memset(&r, 0, sizeof r);
   r.struct_size = sizeof r;
   r.calls = GTASAMF_EMBED_RES_LOOSE | GTASAMF_EMBED_RES_SOUNDS;
-  r.game_dir = game_dir.c_str();
-  r.archive_count = &archive_count;
-  r.archive_name = &archive_name;
-  r.archive_handle = &archive_handle;
-  r.slot_count = &slot_count;
-  r.slot_get = &slot_get;
-  r.slot_set = &slot_set;
-  r.slot_set_next_on_cd = &slot_set_next;
-  r.buffer_sectors = &buffer_sectors;
-  r.buffer_grow = &buffer_grow;
-  r.slot_for_name = &slot_for_name;
-  r.cd_complete = &cd_complete;
-  r.load_ide = &load_ide;
+  r.game_dir = gameDir.c_str();
+  r.archive_count = &ArchiveCount;
+  r.archive_name = &ArchiveName;
+  r.archive_handle = &ArchiveHandle;
+  r.slot_count = &SlotCount;
+  r.slot_get = &SlotGet;
+  r.slot_set = &SlotSet;
+  r.slot_set_next_on_cd = &SlotSetNext;
+  r.buffer_sectors = &BufferSectors;
+  r.buffer_grow = &BufferGrow;
+  r.slot_for_name = &SlotForName;
+  r.cd_complete = &CdComplete;
+  r.load_ide = &LoadIde;
   gtasamf_embed_game g;
   std::memset(&g, 0, sizeof g);
   g.struct_size = sizeof g;
   g.resources = &r;
-  gtasamf_embed_host h = host();
+  gtasamf_embed_host h = Host();
   h.game = &g;
 
   char out[1024];
-  check(gtasamf_embed_open_path("models\\hud.txd", "rb", out, sizeof out) == 0,
+  Check(gtasamf_embed_open_path("models\\hud.txd", "rb", out, sizeof out) == 0,
         "before start: nothing served");
-  check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "start returns ready");
+  Check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "start returns ready");
   gtasamf_embed_cd_directories_begin();
-  check(ides == 1 && last_ide.find("extra.ide") != std::string::npos,
+  Check(ides == 1 && last_ide.find("extra.ide") != std::string::npos,
         "the pack's IDE file went to the game's loader");
   gtasamf_embed_cd_directory_loaded(0);
   gtasamf_embed_cd_directories_done();
-  check(slots[2].size == 3 && slots[2].posn == 1 && slots[2].image == 0,
+  Check(slots[2].m_Size == 3 && slots[2].m_Posn == 1 && slots[2].m_Image == 0,
         "the entry keeps its place, three sectors");
-  check(buffer >= 3, "the streaming buffer grew for it");
+  Check(buffer >= 3, "the streaming buffer grew for it");
 
   std::vector<char> buf(3 * 2048, 'z');
   gtasamf_i32 result = -1;
-  check(gtasamf_embed_cd_read(0, buf.data(), (3u << 24) | 1u, 3) == 1,
+  Check(gtasamf_embed_cd_read(0, buf.data(), (3u << 24) | 1u, 3) == 1,
         "a read at the entry's position is the core's");
   gtasamf_i32 busy = gtasamf_embed_cd_busy(0);
-  check(
+  Check(
       busy == 1 || busy == 0,
       "the channel is the core's while its read goes on or waits to be taken");
-  check(gtasamf_embed_cd_busy(1) == -1, "another channel isn't");
-  check(gtasamf_embed_cd_sync(0, &result) == 1 && result == 0,
+  Check(gtasamf_embed_cd_busy(1) == -1, "another channel isn't");
+  Check(gtasamf_embed_cd_sync(0, &result) == 1 && result == 0,
         "sync waits for it: done");
-  check(buf[0] == 'X' && buf[4999] == 'X' && buf[5000] == 0 &&
+  Check(buf[0] == 'X' && buf[4999] == 'X' && buf[5000] == 0 &&
             buf[3 * 2048 - 1] == 0,
         "the pack's file, zero-padded");
-  check(completions == 1 && completion_errors == 0,
+  Check(completions == 1 && completion_errors == 0,
         "cd_complete told the host");
-  check(gtasamf_embed_cd_status(0, &result) == 0,
+  Check(gtasamf_embed_cd_status(0, &result) == 0,
         "the channel is the game's again");
-  check(gtasamf_embed_cd_busy(0) == -1,
+  Check(gtasamf_embed_cd_busy(0) == -1,
         "and isn't the core's once its result is taken");
-  check(gtasamf_embed_cd_read(0, buf.data(), (3u << 24) | 7u, 1) == 0,
+  Check(gtasamf_embed_cd_read(0, buf.data(), (3u << 24) | 7u, 1) == 0,
         "another position is the game's");
   gtasamf_i32 size = 0;
-  check(gtasamf_embed_request_file_size((3u << 24) | 1u, 0, &size) == 0 ||
+  Check(gtasamf_embed_request_file_size((3u << 24) | 1u, 0, &size) == 0 ||
             size == 3,
         "request_file_size answers sizes only");
 
-  check(gtasamf_embed_open_path("models\\hud.txd", "rb", out, sizeof out) ==
+  Check(gtasamf_embed_open_path("models\\hud.txd", "rb", out, sizeof out) ==
                 1 &&
             std::string(out).find("hud.txd") != std::string::npos &&
             std::string(out).find("resourcepacks") != std::string::npos,
         "a loose file opens the pack's");
-  check(gtasamf_embed_open_path("models\\fonts.txd", "rb", out, sizeof out) ==
+  Check(gtasamf_embed_open_path("models\\fonts.txd", "rb", out, sizeof out) ==
             0,
         "a file no pack has is the game's");
-  check(gtasamf_embed_open_path("models\\hud.txd", "rb", out, 4) == 0,
+  Check(gtasamf_embed_open_path("models\\hud.txd", "rb", out, 4) == 0,
         "a path that doesn't fit isn't half-written");
-  const gtasamf_i16 *pcm = 0;
+  const gtasamf_i16 *pPcm = 0;
   gtasamf_u32 samples = 0, rate = 0;
   gtasamf_i32 loop = 0;
-  check(gtasamf_embed_sound(0, 0, -1, &pcm, &samples, &rate, &loop) == 0,
+  Check(gtasamf_embed_sound(0, 0, -1, &pPcm, &samples, &rate, &loop) == 0,
         "no pack sound: the game's");
-  check(gtasamf_embed_track(0, out, sizeof out) == 0,
+  Check(gtasamf_embed_track(0, out, sizeof out) == 0,
         "tracks aren't called by this host: none");
   gtasamf_embed_stop();
-  check(gtasamf_embed_cd_read(0, buf.data(), (3u << 24) | 1u, 3) == 0,
+  Check(gtasamf_embed_cd_read(0, buf.data(), (3u << 24) | 1u, 3) == 0,
         "after stop: the game's");
 
-  auto ev = session();
-  check(has(ev, "PACKS: state=available"), "PACKS logged");
+  auto ev = Session();
+  Check(Has(ev, "PACKS: state=available"), "PACKS logged");
   for (auto &e : ev)
     if (e.rfind("PACKS:", 0) == 0)
-      check(e.find("kinds=archives,loose,sounds") != std::string::npos &&
+      Check(e.find("kinds=archives,loose,sounds") != std::string::npos &&
                 e.find("tracks:not-called") != std::string::npos,
             e);
-  check(has(ev, "PACK_FOUND: id=p kind=pack"), "the pack found");
-  check(has(ev, "PACK_ARCHIVES: overridden=1"), "one archive entry overridden");
-  check(has(ev, "PACK_AUDIO: banks=0 tracks=0 cache=none"),
+  Check(Has(ev, "PACK_FOUND: id=p kind=pack"), "the pack found");
+  Check(Has(ev, "PACK_ARCHIVES: overridden=1"), "one archive entry overridden");
+  Check(Has(ev, "PACK_AUDIO: banks=0 tracks=0 cache=none"),
         "the sounds kind read the (absent) lookup files");
   if (g_failures)
-    dump(ev);
+    Dump(ev);
   return 0;
 }
 
@@ -1004,39 +1002,39 @@ int main(int argc, char **argv) {
 #endif
 
   if (c == "ready")
-    run_ready();
+    RunReady();
   else if (c == "rotation")
-    run_rotation();
+    RunRotation();
   else if (c == "restart")
-    run_restart();
+    RunRestart();
   else if (c == "unknown_product")
-    run_refused("other", "unknown product 'other'");
+    RunRefused("other", "unknown product 'other'");
   else if (c == "refused_identity")
-    run_refused("sa_modern", "incomplete identity: missing revision");
+    RunRefused("sa_modern", "incomplete identity: missing revision");
   else if (c == "fault")
-    run_fault("(exception: test fault)");
+    RunFault("(exception: test fault)");
   else if (c == "host_log")
-    run_host_log();
+    RunHostLog();
   else if (c == "host_log_v1")
-    run_host_log_v1();
+    RunHostLogV1();
   else if (c == "ui")
-    run_ui();
+    RunUi();
   else if (c == "ui_none")
-    run_ui_none();
+    RunUiNone();
   else if (c == "mods")
-    run_mods();
+    RunMods();
   else if (c == "embed_game")
-    run_embed_game();
+    RunEmbedGame();
   else if (c == "resources")
-    run_resources();
+    RunResources();
 #if !defined(_WIN32)
   else if (c == "no_user_dir")
-    run_no_user_dir();
+    RunNoUserDir();
   else if (c == "host_log_no_file")
-    run_host_log_no_file();
+    RunHostLogNoFile();
 #else
   else if (c == "fault_seh")
-    run_fault("(seh 0x");
+    RunFault("(seh 0x");
   else if (c == "duplicate_before")
     run_duplicate(true);
   else if (c == "duplicate_after")

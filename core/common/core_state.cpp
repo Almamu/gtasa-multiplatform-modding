@@ -2,64 +2,64 @@
 
 namespace gtasamf {
 
-bool CoreStateMachine::begin_start() {
-  if (state_ != CoreState::Loaded)
+bool CCoreStateMachine::BeginStart() {
+  if (m_State != CORE_STATE_LOADED)
     return false;
-  state_ = CoreState::Detecting;
+  m_State = CORE_STATE_DETECTING;
   return true;
 }
 
-bool CoreStateMachine::finish(CoreOutcome outcome) {
-  if (state_ != CoreState::Detecting)
+bool CCoreStateMachine::Finish(eCoreOutcome outcome) {
+  if (m_State != CORE_STATE_DETECTING)
     return false;
   switch (outcome) {
-  case CoreOutcome::Ready:
-    state_ = CoreState::Ready;
+  case CORE_OUTCOME_READY:
+    m_State = CORE_STATE_READY;
     break;
-  case CoreOutcome::Refused:
-    state_ = CoreState::Refused;
+  case CORE_OUTCOME_REFUSED:
+    m_State = CORE_STATE_REFUSED;
     break;
-  case CoreOutcome::Failed:
-    state_ = CoreState::Failed;
+  case CORE_OUTCOME_FAILED:
+    m_State = CORE_STATE_FAILED;
     break;
   }
-  outcome_ = outcome;
+  m_Outcome = outcome;
   return true;
 }
 
-bool CoreStateMachine::stop() {
-  if (state_ != CoreState::Ready && state_ != CoreState::Refused &&
-      state_ != CoreState::Failed)
+bool CCoreStateMachine::Stop() {
+  if (m_State != CORE_STATE_READY && m_State != CORE_STATE_REFUSED &&
+      m_State != CORE_STATE_FAILED)
     return false;
-  state_ = CoreState::Stopped;
+  m_State = CORE_STATE_STOPPED;
   return true;
 }
 
-const char *to_string(CoreState state) {
+const char *ToString(eCoreState state) {
   switch (state) {
-  case CoreState::Loaded:
+  case CORE_STATE_LOADED:
     return "loaded";
-  case CoreState::Detecting:
+  case CORE_STATE_DETECTING:
     return "detecting";
-  case CoreState::Ready:
+  case CORE_STATE_READY:
     return "ready";
-  case CoreState::Refused:
+  case CORE_STATE_REFUSED:
     return "refused";
-  case CoreState::Failed:
+  case CORE_STATE_FAILED:
     return "failed";
-  case CoreState::Stopped:
+  case CORE_STATE_STOPPED:
     return "stopped";
   }
   return "unknown";
 }
 
-const char *to_string(CoreOutcome outcome) {
+const char *ToString(eCoreOutcome outcome) {
   switch (outcome) {
-  case CoreOutcome::Ready:
+  case CORE_OUTCOME_READY:
     return "ready";
-  case CoreOutcome::Refused:
+  case CORE_OUTCOME_REFUSED:
     return "refused";
-  case CoreOutcome::Failed:
+  case CORE_OUTCOME_FAILED:
     return "failed";
   }
   return "failed";

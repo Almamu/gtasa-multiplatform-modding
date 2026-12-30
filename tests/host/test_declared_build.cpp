@@ -12,79 +12,80 @@
 using namespace gtasamf;
 
 namespace {
-DeclaredIdentity good() {
+CDeclaredIdentity Good() {
   return {"sa_modern", "v1.4.0", "458ff002d", "linux-x86_64"};
 }
-DeclaredMatch run(const DeclaredIdentity *id) {
-  return classify_declared(id, "linux-x86_64", known_products());
+CDeclaredMatch Run(const CDeclaredIdentity *pId) {
+  return ClassifyDeclared(pId, "linux-x86_64", KnownProducts());
 }
 } // namespace
 
 TEST_CASE("a complete sa_modern identity for this target is supported") {
-  auto id = good();
-  auto m = run(&id);
-  CHECK(m.supported);
-  CHECK(m.reason.empty());
+  auto id = Good();
+  auto m = Run(&id);
+  CHECK(m.m_bSupported);
+  CHECK(m.m_Reason.empty());
 }
 
 TEST_CASE("each rule refuses with its reason") {
-  CHECK(run(nullptr).reason == "no identity from an embedding host");
+  CHECK(Run(nullptr).m_Reason == "no identity from an embedding host");
 
-  auto id = good();
-  id.product = "";
-  CHECK(run(&id).reason == "unknown product ''");
-  id.product = "other";
-  CHECK(run(&id).reason == "unknown product 'other'");
+  auto id = Good();
+  id.m_Product = "";
+  CHECK(Run(&id).m_Reason == "unknown product ''");
+  id.m_Product = "other";
+  CHECK(Run(&id).m_Reason == "unknown product 'other'");
 
-  id = good();
-  id.version = "";
-  CHECK(run(&id).reason == "incomplete identity: missing version");
+  id = Good();
+  id.m_Version = "";
+  CHECK(Run(&id).m_Reason == "incomplete identity: missing version");
 
-  id = good();
-  id.revision = "";
-  CHECK(run(&id).reason == "incomplete identity: missing revision");
+  id = Good();
+  id.m_Revision = "";
+  CHECK(Run(&id).m_Reason == "incomplete identity: missing revision");
 
-  id = good();
-  id.target = "linux-i386";
-  auto m = run(&id);
-  CHECK_FALSE(m.supported);
-  CHECK(m.reason ==
+  id = Good();
+  id.m_Target = "linux-i386";
+  auto m = Run(&id);
+  CHECK_FALSE(m.m_bSupported);
+  CHECK(m.m_Reason ==
         "target mismatch: declared linux-i386, core built for linux-x86_64");
 }
 
 TEST_CASE("the first failing rule wins") {
-  DeclaredIdentity id{"other", "", "", "macos-arm64"};
-  CHECK(run(&id).reason == "unknown product 'other'");
-  id.product = "sa_modern";
-  CHECK(run(&id).reason == "incomplete identity: missing version");
+  CDeclaredIdentity id{"other", "", "", "macos-arm64"};
+  CHECK(Run(&id).m_Reason == "unknown product 'other'");
+  id.m_Product = "sa_modern";
+  CHECK(Run(&id).m_Reason == "incomplete identity: missing version");
 }
 
 TEST_CASE("decisions") {
-  CHECK(decide_startup(DeclaredMatch{true, {}}).outcome == CoreOutcome::Ready);
-  auto d = decide_startup(DeclaredMatch{false, "unknown product 'x'"});
-  CHECK(d.outcome == CoreOutcome::Refused);
-  CHECK(d.level == LogLevel::Warn);
-  CHECK(d.reason == "unknown product 'x'");
+  CHECK(DecideStartup(CDeclaredMatch{true, {}}).m_Outcome ==
+        CORE_OUTCOME_READY);
+  auto d = DecideStartup(CDeclaredMatch{false, "unknown product 'x'"});
+  CHECK(d.m_Outcome == CORE_OUTCOME_REFUSED);
+  CHECK(d.m_Level == LOG_LEVEL_WARN);
+  CHECK(d.m_Reason == "unknown product 'x'");
 }
 
 TEST_CASE("identify_declared reads ABI 1.1 info") {
   gtasamf_host_identity host{sizeof(host), "sa_modern", "v1", "abc",
-                             core_target()};
+                             CoreTarget()};
   gtasamf_loader_info info{};
   info.struct_size = sizeof(info);
   info.entrypoint = GTASAMF_ENTRYPOINT_EMBEDDED;
   info.host = &host;
-  auto id = identify_declared(info);
-  CHECK(id.decision.outcome == CoreOutcome::Ready);
-  CHECK(id.detected ==
+  auto id = IdentifyDeclared(info);
+  CHECK(id.m_Decision.m_Outcome == CORE_OUTCOME_READY);
+  CHECK(id.m_Detected ==
         std::string("source=declared product=sa_modern version=v1 revision=abc "
                     "target=") +
-            core_target() + " class=supported");
+            CoreTarget() + " class=supported");
 
   info.entrypoint = GTASAMF_ENTRYPOINT_ASI;
-  CHECK(identify_declared(info).decision.reason ==
+  CHECK(IdentifyDeclared(info).m_Decision.m_Reason ==
         "no identity from an embedding host");
 
   info.struct_size = GTASAMF_LOADER_INFO_V1_0_SIZE;
-  CHECK(identify_declared(info).decision.outcome == CoreOutcome::Failed);
+  CHECK(IdentifyDeclared(info).m_Decision.m_Outcome == CORE_OUTCOME_FAILED);
 }

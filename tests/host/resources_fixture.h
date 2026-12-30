@@ -17,20 +17,20 @@ namespace resources_test {
 
 namespace fs = std::filesystem;
 
-struct Scratch {
-  fs::path root;
-  Scratch() {
+struct CScratch {
+  fs::path m_Root;
+  CScratch() {
     std::random_device rd;
-    root = fs::temp_directory_path() /
-           ("gtasamf-res-" + std::to_string(rd()) + std::to_string(rd()));
-    fs::create_directories(root);
+    m_Root = fs::temp_directory_path() /
+             ("gtasamf-res-" + std::to_string(rd()) + std::to_string(rd()));
+    fs::create_directories(m_Root);
   }
-  ~Scratch() {
+  ~CScratch() {
     std::error_code ec;
-    fs::remove_all(root, ec);
+    fs::remove_all(m_Root, ec);
   }
-  fs::path write(const std::string &rel, const std::string &bytes) {
-    fs::path p = root / rel;
+  fs::path Write(const std::string &rel, const std::string &bytes) {
+    fs::path p = m_Root / rel;
     fs::create_directories(p.parent_path());
     std::ofstream f(p, std::ios::binary);
     f << bytes;
@@ -38,14 +38,14 @@ struct Scratch {
   }
 };
 
-struct ImgSpec {
-  std::string name;
-  uint32_t posn, size;
+struct CImgSpec {
+  std::string m_Name;
+  uint32_t m_nPosn, m_nSize;
 };
 
 // A VER2 archive: the directory, then each entry's sectors filled with its
 // first letter.
-inline std::string make_img(const std::vector<ImgSpec> &entries) {
+inline std::string MakeImg(const std::vector<CImgSpec> &entries) {
   std::string out = "VER2";
   auto u32 = [&](uint32_t v) {
     for (int i = 0; i < 4; ++i)
@@ -57,64 +57,65 @@ inline std::string make_img(const std::vector<ImgSpec> &entries) {
   };
   u32(uint32_t(entries.size()));
   uint32_t end = 0;
-  for (const ImgSpec &e : entries) {
-    u32(e.posn);
-    u16(uint16_t(e.size));
+  for (const CImgSpec &e : entries) {
+    u32(e.m_nPosn);
+    u16(uint16_t(e.m_nSize));
     u16(0);
     char name[24] = {};
-    std::memcpy(name, e.name.data(), std::min<size_t>(e.name.size(), 23));
+    std::memcpy(name, e.m_Name.data(), std::min<size_t>(e.m_Name.size(), 23));
     out.append(name, 24);
-    end = std::max(end, e.posn + e.size);
+    end = std::max(end, e.m_nPosn + e.m_nSize);
   }
   out.resize(size_t(end) * 2048, '\0');
-  for (const ImgSpec &e : entries)
-    std::memset(&out[size_t(e.posn) * 2048], e.name[0], size_t(e.size) * 2048);
+  for (const CImgSpec &e : entries)
+    std::memset(&out[size_t(e.m_nPosn) * 2048], e.m_Name[0],
+                size_t(e.m_nSize) * 2048);
   return out;
 }
 
 // The game's streaming table and archives, in memory.
-struct FakeStreaming : gtasamf::resources::StreamingAccess {
-  struct Archive {
-    std::string name;
-    fs::path path;
-    uint32_t handle;
+struct CFakeStreaming : gtasamf::resources::CStreamingAccess {
+  struct CArchive {
+    std::string m_Name;
+    fs::path m_Path;
+    uint32_t m_nHandle;
   };
-  std::vector<Archive> archives;
-  std::vector<gtasamf::resources::StreamingSlot> slots;
-  uint32_t buffer = 16;
-  bool can_grow = true;
+  std::vector<CArchive> m_Archives;
+  std::vector<gtasamf::resources::CStreamingSlot> m_Slots;
+  uint32_t m_nBuffer = 16;
+  bool m_bCanGrow = true;
   std::vector<std::pair<std::string, int>> by_name;
 
-  int archive_count() const override { return int(archives.size()); }
-  std::string archive_name(int i) const override {
-    return archives[size_t(i)].name;
+  int ArchiveCount() const override { return int(m_Archives.size()); }
+  std::string ArchiveName(int i) const override {
+    return m_Archives[size_t(i)].m_Name;
   }
-  fs::path archive_path(int i) const override {
-    return archives[size_t(i)].path;
+  fs::path ArchivePath(int i) const override {
+    return m_Archives[size_t(i)].m_Path;
   }
-  uint32_t archive_handle(int i) const override {
-    return archives[size_t(i)].handle;
+  uint32_t ArchiveHandle(int i) const override {
+    return m_Archives[size_t(i)].m_nHandle;
   }
-  int slot_count() const override { return int(slots.size()); }
-  gtasamf::resources::StreamingSlot slot(int i) const override {
-    return slots[size_t(i)];
+  int SlotCount() const override { return int(m_Slots.size()); }
+  gtasamf::resources::CStreamingSlot Slot(int i) const override {
+    return m_Slots[size_t(i)];
   }
-  void set_slot(int i, int image, uint32_t posn, uint32_t size) override {
-    slots[size_t(i)].image = image;
-    slots[size_t(i)].posn = posn;
-    slots[size_t(i)].size = size;
+  void SetSlot(int i, int image, uint32_t posn, uint32_t size) override {
+    m_Slots[size_t(i)].m_nImage = image;
+    m_Slots[size_t(i)].m_nPosn = posn;
+    m_Slots[size_t(i)].m_nSize = size;
   }
-  void set_next_on_cd(int i, int next) override {
-    slots[size_t(i)].next_on_cd = next;
+  void SetNextOnCd(int i, int next) override {
+    m_Slots[size_t(i)].m_nNextOnCd = next;
   }
-  uint32_t buffer_sectors() const override { return buffer; }
-  bool grow_buffer(uint32_t s) override {
-    if (!can_grow)
+  uint32_t BufferSectors() const override { return m_nBuffer; }
+  bool GrowBuffer(uint32_t s) override {
+    if (!m_bCanGrow)
       return false;
-    buffer = std::max(buffer, s);
+    m_nBuffer = std::max(m_nBuffer, s);
     return true;
   }
-  int slot_for_name(std::string_view n) const override {
+  int SlotForName(std::string_view n) const override {
     for (auto &[name, slot] : by_name)
       if (name == n)
         return slot;

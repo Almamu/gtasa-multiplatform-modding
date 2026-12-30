@@ -5,7 +5,7 @@
 
 namespace gtasamf {
 
-constexpr const char *core_target() {
+constexpr const char *CoreTarget() {
 #if defined(_WIN32)
 #if defined(_WIN64)
   return "windows-x64";

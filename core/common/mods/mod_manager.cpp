@@ -8,39 +8,39 @@
 #include <system_error>
 
 #include "common/mods/host_api_table.inc" // GTASAMF_HOST_API_MAJOR/MINOR (generated)
-#include "runtimes_data.inc"              // kLuaRuntime, kJsRuntime (generated)
+#include "runtimes_data.inc"              // LUA_RUNTIME, JS_RUNTIME (generated)
 
 namespace gtasamf::mods {
 
 namespace fs = std::filesystem;
 
-const char *to_string(ModState s) {
+const char *ToString(eModState s) {
   switch (s) {
-  case ModState::Failed:
+  case MOD_STATE_FAILED:
     return "failed";
-  case ModState::Checked:
+  case MOD_STATE_CHECKED:
     return "checked";
-  case ModState::Running:
+  case MOD_STATE_RUNNING:
     return "running";
-  case ModState::Disabled:
+  case MOD_STATE_DISABLED:
     return "disabled";
   }
   return "?";
 }
 
-const char *export_name(Event e) {
+const char *ExportName(eEvent e) {
   switch (e) {
-  case Event::Loaded:
+  case EVENT_LOADED:
     return "gtasamf_on_loaded";
-  case Event::GameStart:
+  case EVENT_GAME_START:
     return "gtasamf_on_game_start";
-  case Event::Frame:
+  case EVENT_FRAME:
     return "gtasamf_on_frame";
-  case Event::GameEnd:
+  case EVENT_GAME_END:
     return "gtasamf_on_game_end";
-  case Event::DebugAction:
+  case EVENT_DEBUG_ACTION:
     return "gtasamf_on_debug_action";
-  case Event::Unloading:
+  case EVENT_UNLOADING:
     return "gtasamf_on_unloading";
   }
   return "";
@@ -49,10 +49,10 @@ const char *export_name(Event e) {
 namespace {
 
 // the interface version this core offers, from api/host-interface.json
-constexpr ApiVersion kCoreApi{GTASAMF_HOST_API_MAJOR, GTASAMF_HOST_API_MINOR};
-constexpr const char *kRuntimeName = "wamr-2.4.6";
+constexpr CApiVersion CORE_API{GTASAMF_HOST_API_MAJOR, GTASAMF_HOST_API_MINOR};
+constexpr const char *RUNTIME_NAME = "wamr-2.4.6";
 
-std::string quote_field(std::string_view s) {
+std::string QuoteField(std::string_view s) {
   std::string out = "\"";
   for (char c : s) {
     if (c == '"' || c == '\\')
@@ -62,12 +62,12 @@ std::string quote_field(std::string_view s) {
   return out + "\"";
 }
 
-std::string utf8(const fs::path &p) {
+std::string Utf8(const fs::path &p) {
   auto u = p.u8string();
   return std::string(u.begin(), u.end());
 }
 
-std::optional<std::string> read_text(const fs::path &p, std::uintmax_t max) {
+std::optional<std::string> ReadText(const fs::path &p, std::uintmax_t max) {
   std::error_code ec;
   if (!fs::is_regular_file(p, ec))
     return std::nullopt;
@@ -83,11 +83,11 @@ std::optional<std::string> read_text(const fs::path &p, std::uintmax_t max) {
 }
 
 // developer mode: every file under src/, by relative path with '/'
-std::optional<std::vector<ScriptFile>> read_loose(const fs::path &src) {
+std::optional<std::vector<CScriptFile>> ReadLoose(const fs::path &src) {
   std::error_code ec;
   if (!fs::is_directory(src, ec))
     return std::nullopt;
-  std::vector<ScriptFile> files;
+  std::vector<CScriptFile> files;
   std::uintmax_t total = 0;
   for (auto it = fs::recursive_directory_iterator(src, ec);
        !ec && it != fs::recursive_directory_iterator(); it.increment(ec)) {
@@ -96,594 +96,603 @@ std::optional<std::vector<ScriptFile>> read_loose(const fs::path &src) {
     auto rel = fs::relative(it->path(), src, ec);
     if (ec)
       continue;
-    auto bytes = read_text(it->path(), kMaxModuleBytes);
+    auto bytes = ReadText(it->path(), MAX_MODULE_BYTES);
     if (!bytes)
       continue;
     total += bytes->size();
-    if (total > kMaxModuleBytes)
+    if (total > MAX_MODULE_BYTES)
       break;
     auto g = rel.generic_u8string();
     files.push_back({std::string(g.begin(), g.end()), std::move(*bytes)});
   }
-  std::sort(
-      files.begin(), files.end(),
-      [](const ScriptFile &a, const ScriptFile &b) { return a.path < b.path; });
+  std::sort(files.begin(), files.end(),
+            [](const CScriptFile &a, const CScriptFile &b) {
+              return a.m_Path < b.m_Path;
+            });
   return files;
 }
 
 // The languages this core runs: compiled mods always; Lua and JavaScript when
 // their runtime is built in (runtimes/, embedded by cmake/EmbedBinary.cmake).
-std::string languages() {
+std::string Languages() {
   std::string l = "c,cpp,rust";
-  if (kLuaRuntime_present)
+  if (LUA_RUNTIME_PRESENT)
     l += ",lua-5.5.1";
-  if (kJsRuntime_present)
+  if (JS_RUNTIME_PRESENT)
     l += ",quickjs-ng-0.19.0";
   return l;
 }
 
-int field_of_gang(int gang) { return gang; }
-constexpr int kFieldDefensive = 10, kFieldColour = 11;
+int FieldOfGang(int gang) { return gang; }
+constexpr int FIELD_DEFENSIVE = 10, FIELD_COLOUR = 11;
 
 } // namespace
 
-ModManager::ModManager(GameBackend &backend, ModLogSink log)
-    : backend_(backend), log_(std::move(log)) {}
+CModManager::CModManager(CGameBackend &backend, ModLogSink log)
+    : m_Backend(backend), m_Log(std::move(log)) {}
 
-ModManager::~ModManager() { stop(); }
+CModManager::~CModManager() { Stop(); }
 
-int64_t ModManager::now_ms() const {
+int64_t CModManager::NowMs() const {
   return std::chrono::duration_cast<std::chrono::milliseconds>(
-             std::chrono::steady_clock::now() - epoch_)
+             std::chrono::steady_clock::now() - m_Epoch)
       .count();
 }
 
-ModRecord *ModManager::find(std::string_view id) {
-  for (auto &m : mods_)
-    if (m->id == id)
+CModRecord *CModManager::Find(std::string_view id) {
+  for (auto &m : m_Mods)
+    if (m->m_Id == id)
       return m.get();
   return nullptr;
 }
 
-ModRecord *ModManager::record(OwnerId owner) {
-  if (owner < 0 || owner >= static_cast<OwnerId>(mods_.size()))
+CModRecord *CModManager::Record(OwnerId owner) {
+  if (owner < 0 || owner >= static_cast<OwnerId>(m_Mods.size()))
     return nullptr;
-  return mods_[static_cast<size_t>(owner)].get();
+  return m_Mods[static_cast<size_t>(owner)].get();
 }
 
-bool ModManager::start(const ModManagerConfig &config) {
-  if (runtime_)
+bool CModManager::Start(const CModManagerConfig &config) {
+  if (m_Runtime)
     return true;
-  config_ = config;
+  m_Config = config;
   std::string err;
-  runtime_ = Runtime::create(&err);
-  if (!runtime_ || !register_host_api(*runtime_) ||
-      !register_runtime_api(*runtime_) || !register_wasi_subset(*runtime_)) {
-    runtime_.reset();
-    log_(LogLevel::Warn, "MODS",
-         "state=unavailable reason=" +
-             quote_field(err.empty() ? "the engine failed to start" : err));
+  m_Runtime = CRuntime::Create(&err);
+  if (!m_Runtime || !RegisterHostApi(*m_Runtime) ||
+      !RegisterRuntimeApi(*m_Runtime) || !RegisterWasiSubset(*m_Runtime)) {
+    m_Runtime.reset();
+    m_Log(LOG_LEVEL_WARN, "MODS",
+          "state=unavailable reason=" +
+              QuoteField(err.empty() ? "the engine failed to start" : err));
     return false;
   }
-  discover();
+  Discover();
 
-  log_(config_.dev_mode ? LogLevel::Warn : LogLevel::Info, "MODS",
-       std::string("state=available runtime=") + kRuntimeName +
-           " api=" + std::to_string(kCoreApi.major) + "." +
-           std::to_string(kCoreApi.minor) + " languages=" + languages() +
-           " dev_mode=" + (config_.dev_mode ? "on" : "off") +
-           " folder=" + quote_field(utf8(config_.paths.mods_dir)) +
-           " found=" + std::to_string(mods_.size()));
+  m_Log(m_Config.m_bDevMode ? LOG_LEVEL_WARN : LOG_LEVEL_INFO, "MODS",
+        std::string("state=available runtime=") + RUNTIME_NAME +
+            " api=" + std::to_string(CORE_API.m_nMajor) + "." +
+            std::to_string(CORE_API.m_nMinor) + " languages=" + Languages() +
+            " dev_mode=" + (m_Config.m_bDevMode ? "on" : "off") +
+            " folder=" + QuoteField(Utf8(m_Config.m_Paths.m_ModsDir)) +
+            " found=" + std::to_string(m_Mods.size()));
 
   static const char *kCapNames[] = {"player", "script_vars",  "stats",
                                     "gangs",  "collectibles", "blips",
                                     "notify"};
   std::string caps;
-  for (int i = 0; i < kCapabilityCount; ++i) {
+  for (int i = 0; i < CAPABILITY_COUNT; ++i) {
     if (i)
       caps += ' ';
     caps +=
         std::string(kCapNames[i]) + "=" +
-        (backend_.available(static_cast<Capability>(i + 1)) ? "available"
-                                                            : "unavailable");
+        (m_Backend.Available(static_cast<eCapability>(i + 1)) ? "available"
+                                                              : "unavailable");
   }
-  log_(LogLevel::Info, "MOD_CAPABILITY", caps);
+  m_Log(LOG_LEVEL_INFO, "MOD_CAPABILITY", caps);
 
-  for (auto &m : mods_) {
-    if (m->state == ModState::Failed) {
-      log_(LogLevel::Warn, "MOD_REJECTED",
-           "id=" + m->id + " reason=" + quote_field(m->failure));
+  for (auto &m : m_Mods) {
+    if (m->m_State == MOD_STATE_FAILED) {
+      m_Log(LOG_LEVEL_WARN, "MOD_REJECTED",
+            "id=" + m->m_Id + " reason=" + QuoteField(m->m_Failure));
       continue;
     }
-    const Manifest &mf = m->manifest;
-    log_(LogLevel::Info, "MOD_FOUND",
-         "id=" + m->id + " name=" + quote_field(mf.ini.name) +
-             " version=" + (mf.ini.version.empty() ? "-" : mf.ini.version) +
-             " api=" + std::to_string(mf.api.major) + "." +
-             std::to_string(mf.api.minor) + " kind=" + to_string(mf.kind));
+    const CManifest &mf = m->m_Manifest;
+    m_Log(
+        LOG_LEVEL_INFO, "MOD_FOUND",
+        "id=" + m->m_Id + " name=" + QuoteField(mf.m_Ini.m_Name) + " version=" +
+            (mf.m_Ini.m_Version.empty() ? "-" : mf.m_Ini.m_Version) +
+            " api=" + std::to_string(mf.m_Api.m_nMajor) + "." +
+            std::to_string(mf.m_Api.m_nMinor) + " kind=" + ToString(mf.m_Kind));
   }
 
-  auto enabled = load_enabled(config_.paths.enabled_file());
-  for (auto &m : mods_) {
-    auto it = enabled.find(m->id);
-    m->enabled = it == enabled.end() ||
-                 it->second; // FR-009: enabled unless the player said no
-    if (m->state != ModState::Checked)
+  auto enabled = LoadEnabled(m_Config.m_Paths.EnabledFile());
+  for (auto &m : m_Mods) {
+    auto it = enabled.find(m->m_Id);
+    m->m_bEnabled = it == enabled.end() ||
+                    it->second; // FR-009: enabled unless the player said no
+    if (m->m_State != MOD_STATE_CHECKED)
       continue;
-    if (!m->enabled) {
-      m->state = ModState::Disabled;
+    if (!m->m_bEnabled) {
+      m->m_State = MOD_STATE_DISABLED;
       continue;
     }
-    load(*m);
+    Load(*m);
   }
   return true;
 }
 
-void ModManager::discover() {
-  mods_.clear();
+void CModManager::Discover() {
+  m_Mods.clear();
   std::error_code ec;
   std::vector<fs::path> folders;
-  if (fs::is_directory(config_.paths.mods_dir, ec))
-    for (auto it = fs::directory_iterator(config_.paths.mods_dir, ec);
+  if (fs::is_directory(m_Config.m_Paths.m_ModsDir, ec))
+    for (auto it = fs::directory_iterator(m_Config.m_Paths.m_ModsDir, ec);
          !ec && it != fs::directory_iterator(); it.increment(ec))
       if (it->is_directory(ec))
         folders.push_back(it->path());
   std::sort(folders.begin(), folders.end());
 
   for (const fs::path &dir : folders) {
-    auto rec = std::make_unique<ModRecord>();
-    rec->folder = utf8(dir.filename());
-    ModFolder f;
-    f.folder_name = rec->folder;
-    f.ini_text = read_text(dir / "mod.ini", 64 * 1024);
+    auto rec = std::make_unique<CModRecord>();
+    rec->m_Folder = Utf8(dir.filename());
+    CModFolder f;
+    f.m_FolderName = rec->m_Folder;
+    f.m_IniText = ReadText(dir / "mod.ini", 64 * 1024);
     fs::path wasm = dir / "mod.wasm";
     if (fs::is_regular_file(wasm, ec)) {
-      f.wasm_size = fs::file_size(wasm, ec);
-      if (f.wasm_size <= kMaxModuleBytes) {
-        auto bytes = read_text(wasm, kMaxModuleBytes);
+      f.m_nWasmSize = fs::file_size(wasm, ec);
+      if (f.m_nWasmSize <= MAX_MODULE_BYTES) {
+        auto bytes = ReadText(wasm, MAX_MODULE_BYTES);
         if (bytes)
-          f.wasm = std::vector<uint8_t>(bytes->begin(), bytes->end());
+          f.m_Wasm = std::vector<uint8_t>(bytes->begin(), bytes->end());
       } else {
-        f.wasm = std::vector<uint8_t>{}; // present but too big: check_mod
-                                         // reports the size
+        f.m_Wasm = std::vector<uint8_t>{}; // present but too big: check_mod
+                                           // reports the size
       }
     }
-    if (config_.dev_mode)
-      f.loose = read_loose(dir / "src");
+    if (m_Config.m_bDevMode)
+      f.m_Loose = ReadLoose(dir / "src");
 
-    CheckResult r = check_mod(f, kCoreApi, host_signature, config_.dev_mode);
-    rec->id = r.ok ? r.manifest.ini.id : rec->folder;
-    if (r.ok && find(rec->id)) {
-      r.ok = false;
-      r.reason = "another mod has the id " + rec->id;
+    CCheckResult r = CheckMod(f, CORE_API, HostSignature, m_Config.m_bDevMode);
+    rec->m_Id = r.m_bOk ? r.m_Manifest.m_Ini.m_Id : rec->m_Folder;
+    if (r.m_bOk && Find(rec->m_Id)) {
+      r.m_bOk = false;
+      r.m_Reason = "another mod has the id " + rec->m_Id;
     }
-    rec->state = r.ok ? ModState::Checked : ModState::Failed;
-    rec->failure = r.reason;
-    rec->manifest = std::move(r.manifest);
-    mods_.push_back(std::move(rec));
+    rec->m_State = r.m_bOk ? MOD_STATE_CHECKED : MOD_STATE_FAILED;
+    rec->m_Failure = r.m_Reason;
+    rec->m_Manifest = std::move(r.m_Manifest);
+    m_Mods.push_back(std::move(rec));
   }
 }
 
-void ModManager::load(ModRecord &m) {
+void CModManager::Load(CModRecord &m) {
   auto fail = [&](const std::string &why) {
-    m.state = ModState::Failed;
-    m.failure = why;
-    log_(LogLevel::Warn, "MOD_REJECTED",
-         "id=" + m.id + " reason=" + quote_field(why));
-    m.instance.reset();
-    m.module.reset();
-    m.context.reset();
+    m.m_State = MOD_STATE_FAILED;
+    m.m_Failure = why;
+    m_Log(LOG_LEVEL_WARN, "MOD_REJECTED",
+          "id=" + m.m_Id + " reason=" + QuoteField(why));
+    m.m_Instance.reset();
+    m.m_Module.reset();
+    m.m_Context.reset();
   };
   auto t0 = std::chrono::steady_clock::now();
-  const bool script = m.manifest.kind != ModKind::Compiled;
+  const bool script = m.m_Manifest.m_Kind != MOD_KIND_COMPILED;
   std::string err;
-  Module *module = nullptr;
+  CModule *pModule = nullptr;
   if (script) { // the shared runtime module; the mod's own module only carries
                 // its scripts
-    module = script_runtime(m.manifest.kind, &err);
-    if (!module)
+    pModule = ScriptRuntime(m.m_Manifest.m_Kind, &err);
+    if (!pModule)
       return fail(err);
   } else {
-    m.module = runtime_->load(m.manifest.wasm, &err);
-    if (!m.module)
+    m.m_Module = m_Runtime->Load(m.m_Manifest.m_Wasm, &err);
+    if (!m.m_Module)
       return fail("the module doesn't load: " + err);
-    module = m.module.get();
+    pModule = m.m_Module.get();
   }
-  InstanceLimits lim;
-  lim.max_memory_pages = script ? kScriptMemoryPages : kCompiledMemoryPages;
+  CInstanceLimits lim;
+  lim.m_nMaxMemoryPages = script ? SCRIPT_MEMORY_PAGES : COMPILED_MEMORY_PAGES;
   if (script)
-    lim.stack_size =
-        kScriptStackBytes; // an interpreter in the interpreter recurses deeply
-  m.instance = module->instantiate(lim, &err);
-  if (!m.instance)
+    lim.m_nStackSize =
+        SCRIPT_STACK_BYTES; // an interpreter in the interpreter recurses deeply
+  m.m_Instance = pModule->Instantiate(lim, &err);
+  if (!m.m_Instance)
     return fail("the module doesn't instantiate: " + err);
 
   OwnerId owner = -1;
-  for (size_t i = 0; i < mods_.size(); ++i)
-    if (mods_[i].get() == &m)
+  for (size_t i = 0; i < m_Mods.size(); ++i)
+    if (m_Mods[i].get() == &m)
       owner = static_cast<OwnerId>(i);
-  m.context = std::make_unique<ModContext>();
-  m.context->manager = this;
-  m.context->record = &m;
-  m.context->owner = owner;
-  m.context->instance = m.instance.get();
-  m.context->phase = PhaseLoading;
-  m.instance->set_context(m.context.get());
-  m.settings.load(config_.paths.settings_file(m.id));
-  for (int e = 0; e < kEventCount; ++e)
-    m.exports[e] = m.instance->has_export(export_name(static_cast<Event>(e)));
-  m.game_started = false;
+  m.m_Context = std::make_unique<CModContext>();
+  m.m_Context->m_pManager = this;
+  m.m_Context->m_pRecord = &m;
+  m.m_Context->m_Owner = owner;
+  m.m_Context->m_pInstance = m.m_Instance.get();
+  m.m_Context->m_Phase = PHASE_LOADING;
+  m.m_Instance->SetContext(m.m_Context.get());
+  m.m_Settings.Load(m_Config.m_Paths.SettingsFile(m.m_Id));
+  for (int e = 0; e < EVENT_COUNT; ++e)
+    m.m_aExports[e] =
+        m.m_Instance->HasExport(ExportName(static_cast<eEvent>(e)));
+  m.m_bGameStarted = false;
 
-  m.state =
-      ModState::Running; // host functions see a running mod during on_loaded
-  m.ran = true;
+  m.m_State =
+      MOD_STATE_RUNNING; // host functions see a running mod during on_loaded
+  m.m_bRan = true;
   if (script) {
     // the runtime's C library, then the interpreter and the entry script
     // (research R14)
-    const uint64_t limit = kStartInstructions * kScriptMultiplier;
-    if (m.instance->has_export("_initialize") &&
-        !invoke(m, "_initialize", {}, limit, PhaseLoading, nullptr))
+    const uint64_t limit = START_INSTRUCTIONS * SCRIPT_MULTIPLIER;
+    if (m.m_Instance->HasExport("_initialize") &&
+        !Invoke(m, "_initialize", {}, limit, PHASE_LOADING, nullptr))
       return;
-    if (!invoke(m, "gtasamf_rt_start", {}, limit, PhaseLoading,
-                &m.stats[static_cast<int>(Event::Loaded)]))
+    if (!Invoke(m, "gtasamf_rt_start", {}, limit, PHASE_LOADING,
+                &m.m_aStats[static_cast<int>(EVENT_LOADED)]))
       return;
   }
-  if (!call(m, Event::Loaded, {Value::from_i32(kCoreApi.minor)}, PhaseLoading))
+  if (!Call(m, EVENT_LOADED, {CValue::FromI32(CORE_API.m_nMinor)},
+            PHASE_LOADING))
     return;
   auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                 std::chrono::steady_clock::now() - t0)
                 .count();
-  log_(LogLevel::Info, "MOD_LOADED",
-       "id=" + m.id + " load_ms=" + std::to_string(ms) +
-           " memory_kib=" + std::to_string(m.instance->memory_bytes() / 1024) +
-           " source=" + (m.manifest.loose ? "loose" : "module"));
+  m_Log(LOG_LEVEL_INFO, "MOD_LOADED",
+        "id=" + m.m_Id + " load_ms=" + std::to_string(ms) + " memory_kib=" +
+            std::to_string(m.m_Instance->MemoryBytes() / 1024) +
+            " source=" + (m.m_Manifest.m_bLoose ? "loose" : "module"));
 }
 
-bool ModManager::call(ModRecord &m, Event e, const std::vector<Value> &args,
-                      Phase phase) {
-  if (m.state != ModState::Running || !m.instance)
+bool CModManager::Call(CModRecord &m, eEvent e, const std::vector<CValue> &args,
+                       ePhase phase) {
+  if (m.m_State != MOD_STATE_RUNNING || !m.m_Instance)
     return false;
   int ei = static_cast<int>(e);
-  if (!m.exports[ei])
+  if (!m.m_aExports[ei])
     return true;
-  uint64_t limit = (e == Event::Loaded || e == Event::GameStart)
-                       ? kStartInstructions
-                       : kEventInstructions;
-  if (m.manifest.kind != ModKind::Compiled)
-    limit *= kScriptMultiplier;
-  return invoke(m, export_name(e), args, limit, phase, &m.stats[ei]);
+  uint64_t limit = (e == EVENT_LOADED || e == EVENT_GAME_START)
+                       ? START_INSTRUCTIONS
+                       : EVENT_INSTRUCTIONS;
+  if (m.m_Manifest.m_Kind != MOD_KIND_COMPILED)
+    limit *= SCRIPT_MULTIPLIER;
+  return Invoke(m, ExportName(e), args, limit, phase, &m.m_aStats[ei]);
 }
 
-Module *ModManager::script_runtime(ModKind kind, std::string *error) {
-  const bool lua = kind == ModKind::Lua;
-  std::unique_ptr<Module> &slot = lua ? lua_runtime_ : js_runtime_;
+CModule *CModManager::ScriptRuntime(eModKind kind, std::string *pError) {
+  const bool lua = kind == MOD_KIND_LUA;
+  std::unique_ptr<CModule> &slot = lua ? m_LuaRuntime : m_JsRuntime;
   if (slot)
     return slot.get();
-  const bool present = lua ? kLuaRuntime_present : kJsRuntime_present;
+  const bool present = lua ? LUA_RUNTIME_PRESENT : JS_RUNTIME_PRESENT;
   if (!present) {
-    *error = std::string("the ") + to_string(kind) +
-             " runtime isn't built into this core";
+    *pError = std::string("the ") + ToString(kind) +
+              " runtime isn't built into this core";
     return nullptr;
   }
-  const unsigned char *bytes = lua ? kLuaRuntime : kJsRuntime;
-  size_t size = lua ? kLuaRuntime_size : kJsRuntime_size;
+  const unsigned char *pBytes = lua ? LUA_RUNTIME : JS_RUNTIME;
+  size_t size = lua ? LUA_RUNTIME_SIZE : JS_RUNTIME_SIZE;
   std::string err;
-  slot = runtime_->load(std::vector<uint8_t>(bytes, bytes + size), &err);
+  slot = m_Runtime->Load(std::vector<uint8_t>(pBytes, pBytes + size), &err);
   if (!slot)
-    *error =
-        std::string("the ") + to_string(kind) + " runtime doesn't load: " + err;
+    *pError =
+        std::string("the ") + ToString(kind) + " runtime doesn't load: " + err;
   return slot.get();
 }
 
-bool ModManager::invoke(ModRecord &m, const char *name,
-                        const std::vector<Value> &args, uint64_t limit,
-                        Phase phase, CallStats *stats) {
-  if (m.state != ModState::Running || !m.instance)
+bool CModManager::Invoke(CModRecord &m, const char *pName,
+                         const std::vector<CValue> &args, uint64_t limit,
+                         ePhase phase, CCallStats *pStats) {
+  if (m.m_State != MOD_STATE_RUNNING || !m.m_Instance)
     return false;
-  ModContext &ctx = *m.context;
-  ctx.phase = phase;
-  ctx.current = name;
-  ctx.fault_in.clear();
-  ctx.fault_what.clear();
+  CModContext &ctx = *m.m_Context;
+  ctx.m_Phase = phase;
+  ctx.m_pCurrent = pName;
+  ctx.m_FaultIn.clear();
+  ctx.m_FaultWhat.clear();
 
   auto t0 = std::chrono::steady_clock::now();
-  CallResult r = m.instance->call(name, args, 0, limit);
+  CCallResult r = m.m_Instance->Call(pName, args, 0, limit);
   auto us = std::chrono::duration_cast<std::chrono::microseconds>(
                 std::chrono::steady_clock::now() - t0)
                 .count();
-  if (stats)
-    stats->add(static_cast<uint64_t>(us));
-  ctx.phase =
-      game_running_ ? PhaseGame : PhaseMenu; // between calls (the UI, a toggle)
-  ctx.current = nullptr;
+  if (pStats)
+    pStats->Add(static_cast<uint64_t>(us));
+  ctx.m_Phase = m_bGameRunning ? PHASE_GAME
+                               : PHASE_MENU; // between calls (the UI, a toggle)
+  ctx.m_pCurrent = nullptr;
 
-  if (r.status == CallResult::Ok || r.status == CallResult::NoExport)
+  if (r.m_Status == CCallResult::CALL_OK ||
+      r.m_Status == CCallResult::CALL_NO_EXPORT)
     return true;
-  std::string in = ctx.fault_in.empty() ? name : ctx.fault_in;
+  std::string in = ctx.m_FaultIn.empty() ? pName : ctx.m_FaultIn;
   std::string what;
-  if (!ctx.fault_what.empty())
-    what = ctx.fault_what;
-  else if (r.status == CallResult::LimitReached)
+  if (!ctx.m_FaultWhat.empty())
+    what = ctx.m_FaultWhat;
+  else if (r.m_Status == CCallResult::CALL_LIMIT_REACHED)
     what = "instruction limit reached (" + std::to_string(limit) + ")";
   else
-    what = r.message;
-  on_fault(m, in.c_str(), what);
+    what = r.m_Message;
+  OnFault(m, in.c_str(), what);
   return false;
 }
 
-void ModManager::fault_in_call(ModContext &ctx, const char *where,
-                               const std::string &what) {
-  if (ctx.fault_in.empty()) {
-    ctx.fault_in = where;
-    ctx.fault_what = what;
+void CModManager::FaultInCall(CModContext &ctx, const char *pWhere,
+                              const std::string &what) {
+  if (ctx.m_FaultIn.empty()) {
+    ctx.m_FaultIn = pWhere;
+    ctx.m_FaultWhat = what;
   }
-  if (ctx.instance)
-    ctx.instance->terminate(what);
+  if (ctx.m_pInstance)
+    ctx.m_pInstance->Terminate(what);
 }
 
-void ModManager::on_fault(ModRecord &m, const char *in,
+void CModManager::OnFault(CModRecord &m, const char *pIn,
                           const std::string &what) {
-  ++m.faults;
-  if (m.faults == 1)
-    log_(LogLevel::Error, "MOD_FAULT",
-         "id=" + m.id + " in=" + in + " fault=" + quote_field(what) +
-             " action=disabled");
-  unload(m, false);
-  m.state = ModState::Failed;
-  m.failure = what;
-  log_(LogLevel::Info, "MOD_DISABLED",
-       "id=" + m.id + " by=fault"); // for this session only
+  ++m.m_nFaults;
+  if (m.m_nFaults == 1)
+    m_Log(LOG_LEVEL_ERROR, "MOD_FAULT",
+          "id=" + m.m_Id + " in=" + pIn + " fault=" + QuoteField(what) +
+              " action=disabled");
+  Unload(m, false);
+  m.m_State = MOD_STATE_FAILED;
+  m.m_Failure = what;
+  m_Log(LOG_LEVEL_INFO, "MOD_DISABLED",
+        "id=" + m.m_Id + " by=fault"); // for this session only
 }
 
-void ModManager::release_handles(OwnerId owner) {
-  blips_.remove_owner(
-      owner, [&](int32_t &game_blip) { backend_.blip_remove(game_blip); });
-  textures_.remove_owner(owner);
-  pages_.remove_owner(owner);
-  debug_.remove_owner(owner);
-  notifications_.erase(
-      std::remove_if(notifications_.begin(), notifications_.end(),
-                     [&](const Notification &n) { return n.owner == owner; }),
-      notifications_.end());
+void CModManager::ReleaseHandles(OwnerId owner) {
+  m_Blips.RemoveOwner(
+      owner, [&](int32_t &gameBlip) { m_Backend.BlipRemove(gameBlip); });
+  m_Textures.RemoveOwner(owner);
+  m_Pages.RemoveOwner(owner);
+  m_Debug.RemoveOwner(owner);
+  m_Notifications.erase(std::remove_if(m_Notifications.begin(),
+                                       m_Notifications.end(),
+                                       [&](const CNotification &n) {
+                                         return n.m_Owner == owner;
+                                       }),
+                        m_Notifications.end());
   bool changed = false;
-  for (auto &sets : policy_sets_) {
+  for (auto &sets : m_aPolicySets) {
     auto before = sets.size();
     sets.erase(
         std::remove_if(sets.begin(), sets.end(),
-                       [&](const PolicySet &s) { return s.owner == owner; }),
+                       [&](const CPolicySet &s) { return s.m_Owner == owner; }),
         sets.end());
     changed |= sets.size() != before;
   }
   if (changed)
-    recompute_policy();
+    RecomputePolicy();
 }
 
-void ModManager::unload(ModRecord &m, bool call_unloading) {
-  if (!m.instance)
+void CModManager::Unload(CModRecord &m, bool callUnloading) {
+  if (!m.m_Instance)
     return;
-  if (call_unloading)
-    call(m, Event::Unloading, {}, PhaseUnloading);
-  if (m.settings.dirty())
-    m.settings.save(config_.paths.settings_file(m.id));
-  if (m.context)
-    release_handles(m.context->owner);
-  m.instance.reset();
-  m.module.reset();
-  m.context.reset();
-  m.game_started = false;
-  if (m.state == ModState::Running)
-    m.state = ModState::Checked;
-  log_(LogLevel::Info, "MOD_UNLOADED", "id=" + m.id);
+  if (callUnloading)
+    Call(m, EVENT_UNLOADING, {}, PHASE_UNLOADING);
+  if (m.m_Settings.Dirty())
+    m.m_Settings.Save(m_Config.m_Paths.SettingsFile(m.m_Id));
+  if (m.m_Context)
+    ReleaseHandles(m.m_Context->m_Owner);
+  m.m_Instance.reset();
+  m.m_Module.reset();
+  m.m_Context.reset();
+  m.m_bGameStarted = false;
+  if (m.m_State == MOD_STATE_RUNNING)
+    m.m_State = MOD_STATE_CHECKED;
+  m_Log(LOG_LEVEL_INFO, "MOD_UNLOADED", "id=" + m.m_Id);
 }
 
-void ModManager::frame(float dt) {
-  if (!runtime_)
+void CModManager::Frame(float dt) {
+  if (!m_Runtime)
     return;
-  bool running = backend_.game_running();
-  if (!running && game_running_)
-    game_end();
-  if (running && !game_running_) {
-    game_running_ = true;
-    for (auto &m : mods_)
-      if (m->state == ModState::Running) {
-        m->game_started = true;
-        m->context->phase = PhaseGame;
-        call(*m, Event::GameStart, {Value::from_i32(0)}, PhaseGame);
+  bool running = m_Backend.GameRunning();
+  if (!running && m_bGameRunning)
+    GameEnd();
+  if (running && !m_bGameRunning) {
+    m_bGameRunning = true;
+    for (auto &m : m_Mods)
+      if (m->m_State == MOD_STATE_RUNNING) {
+        m->m_bGameStarted = true;
+        m->m_Context->m_Phase = PHASE_GAME;
+        Call(*m, EVENT_GAME_START, {CValue::FromI32(0)}, PHASE_GAME);
       }
   }
   if (!running)
     return;
-  ++frames_;
-  for (auto &m : mods_)
-    if (m->state == ModState::Running && m->game_started)
-      call(*m, Event::Frame, {Value::from_f32(dt)}, PhaseGame);
+  ++m_nFrames;
+  for (auto &m : m_Mods)
+    if (m->m_State == MOD_STATE_RUNNING && m->m_bGameStarted)
+      Call(*m, EVENT_FRAME, {CValue::FromF32(dt)}, PHASE_GAME);
 }
 
-void ModManager::game_end() {
-  if (!runtime_ || !game_running_)
+void CModManager::GameEnd() {
+  if (!m_Runtime || !m_bGameRunning)
     return;
-  for (auto &m : mods_)
-    if (m->state == ModState::Running && m->game_started) {
-      call(*m, Event::GameEnd, {}, PhaseGame);
-      m->game_started = false;
+  for (auto &m : m_Mods)
+    if (m->m_State == MOD_STATE_RUNNING && m->m_bGameStarted) {
+      Call(*m, EVENT_GAME_END, {}, PHASE_GAME);
+      m->m_bGameStarted = false;
     }
-  game_running_ = false;
-  for (auto &m : mods_)
-    if (m->context)
-      m->context->phase = PhaseMenu;
+  m_bGameRunning = false;
+  for (auto &m : m_Mods)
+    if (m->m_Context)
+      m->m_Context->m_Phase = PHASE_MENU;
   // data-model.md "Handles": blips go with the game
-  for (size_t i = 0; i < mods_.size(); ++i)
-    blips_.remove_owner(static_cast<OwnerId>(i),
-                        [&](int32_t &b) { backend_.blip_remove(b); });
+  for (size_t i = 0; i < m_Mods.size(); ++i)
+    m_Blips.RemoveOwner(static_cast<OwnerId>(i),
+                        [&](int32_t &b) { m_Backend.BlipRemove(b); });
 }
 
-void ModManager::debug_action(OwnerId owner, int32_t id) {
-  ModRecord *m = record(owner);
-  if (!m || m->state != ModState::Running)
+void CModManager::DebugAction(OwnerId owner, int32_t id) {
+  CModRecord *pM = Record(owner);
+  if (!pM || pM->m_State != MOD_STATE_RUNNING)
     return;
-  call(*m, Event::DebugAction, {Value::from_i32(id)},
-       game_running_ ? PhaseGame : PhaseMenu);
+  Call(*pM, EVENT_DEBUG_ACTION, {CValue::FromI32(id)},
+       m_bGameRunning ? PHASE_GAME : PHASE_MENU);
 }
 
 namespace {
 
 // Where a debug entry's value lives in its mod's memory, or nullptr
-uint8_t *debug_bytes(ModManager &m, OwnerId owner, Handle entry,
-                     uint32_t size) {
-  const DebugEntry *e = m.debug_entries().get(owner, entry);
-  ModRecord *r = m.record(owner);
-  if (!e || e->kind == DebugKind::Action || !r ||
-      r->state != ModState::Running || !r->instance)
+uint8_t *DebugBytes(CModManager &m, OwnerId owner, Handle entry,
+                    uint32_t size) {
+  const CDebugEntry *pE = m.DebugEntries().Get(owner, entry);
+  CModRecord *pR = m.Record(owner);
+  if (!pE || pE->m_Kind == DEBUG_KIND_ACTION || !pR ||
+      pR->m_State != MOD_STATE_RUNNING || !pR->m_Instance)
     return nullptr;
-  if (size > e->capacity)
+  if (size > pE->m_nCapacity)
     return nullptr;
-  return r->instance->native(e->offset, size);
+  return pR->m_Instance->Native(pE->m_nOffset, size);
 }
 
 } // namespace
 
-bool ModManager::debug_read(OwnerId owner, Handle entry, void *out,
+bool CModManager::DebugRead(OwnerId owner, Handle entry, void *pOut,
                             uint32_t size) {
-  const uint8_t *p = debug_bytes(*this, owner, entry, size);
-  if (!p)
+  const uint8_t *p_ = DebugBytes(*this, owner, entry, size);
+  if (!p_)
     return false;
-  std::memcpy(out, p, size);
+  std::memcpy(pOut, p_, size);
   return true;
 }
 
-bool ModManager::debug_write(OwnerId owner, Handle entry, const void *in,
+bool CModManager::DebugWrite(OwnerId owner, Handle entry, const void *pIn,
                              uint32_t size) {
-  uint8_t *p = debug_bytes(*this, owner, entry, size);
-  if (!p)
+  uint8_t *p_ = DebugBytes(*this, owner, entry, size);
+  if (!p_)
     return false;
-  std::memcpy(p, in, size);
+  std::memcpy(p_, pIn, size);
   return true;
 }
 
-void ModManager::stop() {
-  if (!runtime_)
+void CModManager::Stop() {
+  if (!m_Runtime)
     return;
-  game_end();
-  for (auto &m : mods_) {
-    if (m->state == ModState::Running)
-      unload(*m, true);
-    if (!m->ran)
+  GameEnd();
+  for (auto &m : m_Mods) {
+    if (m->m_State == MOD_STATE_RUNNING)
+      Unload(*m, true);
+    if (!m->m_bRan)
       continue;
-    const CallStats &f = m->stats[static_cast<int>(Event::Frame)];
-    log_(LogLevel::Info, "MOD_STATS",
-         "id=" + m->id + " frames=" + std::to_string(f.calls) +
-             " avg_us=" + std::to_string(f.calls ? f.total_us / f.calls : 0) +
-             " max_us=" + std::to_string(f.max_us) +
-             " faults=" + std::to_string(m->faults));
+    const CCallStats &f = m->m_aStats[static_cast<int>(EVENT_FRAME)];
+    m_Log(LOG_LEVEL_INFO, "MOD_STATS",
+          "id=" + m->m_Id + " frames=" + std::to_string(f.m_nCalls) +
+              " avg_us=" +
+              std::to_string(f.m_nCalls ? f.m_nTotalUs / f.m_nCalls : 0) +
+              " max_us=" + std::to_string(f.m_nMaxUs) +
+              " faults=" + std::to_string(m->m_nFaults));
   }
-  mods_.clear();
-  lua_runtime_.reset(); // after every instance of them, before the engine
-  js_runtime_.reset();
-  if (policy_ != GangPolicy::game_default()) {
-    policy_ = GangPolicy::game_default();
-    backend_.apply_gang_policy(policy_);
+  m_Mods.clear();
+  m_LuaRuntime.reset(); // after every instance of them, before the engine
+  m_JsRuntime.reset();
+  if (m_Policy != CGangPolicy::GameDefault()) {
+    m_Policy = CGangPolicy::GameDefault();
+    m_Backend.ApplyGangPolicy(m_Policy);
   }
-  runtime_.reset();
+  m_Runtime.reset();
 }
 
 // --- enable and disable (research R12) ---
 
-void ModManager::save_enabled_states() {
-  auto states = load_enabled(
-      config_.paths.enabled_file()); // keep the entries of absent mods
-  for (auto &m : mods_)
-    if (m->state != ModState::Failed || m->faults > 0)
-      states[m->id] = m->enabled;
-  save_enabled(config_.paths.enabled_file(), states);
+void CModManager::SaveEnabledStates() {
+  auto states = LoadEnabled(
+      m_Config.m_Paths.EnabledFile()); // keep the entries of absent mods
+  for (auto &m : m_Mods)
+    if (m->m_State != MOD_STATE_FAILED || m->m_nFaults > 0)
+      states[m->m_Id] = m->m_bEnabled;
+  SaveEnabled(m_Config.m_Paths.EnabledFile(), states);
 }
 
-bool ModManager::set_enabled(std::string_view id, bool on, std::string *why) {
-  auto no = [&](const char *reason) {
-    if (why)
-      *why = reason;
+bool CModManager::SetEnabled(std::string_view id, bool on, std::string *pWhy) {
+  auto no = [&](const char *pReason) {
+    if (pWhy)
+      *pWhy = pReason;
     return false;
   };
-  if (!runtime_)
+  if (!m_Runtime)
     return no("mods are unavailable");
-  ModRecord *m = find(id);
-  if (!m)
+  CModRecord *pM = Find(id);
+  if (!pM)
     return no("no such mod");
-  const bool check_failed = m->state == ModState::Failed && m->faults == 0;
-  if (check_failed)
+  const bool checkFailed =
+      pM->m_State == MOD_STATE_FAILED && pM->m_nFaults == 0;
+  if (checkFailed)
     return no("the mod failed its checks");
   if (on) {
-    if (m->state == ModState::Running)
+    if (pM->m_State == MOD_STATE_RUNNING)
       return no("already on");
-    m->enabled = true;
-    m->state = ModState::Checked;
-    m->failure.clear();
-    save_enabled_states();
-    log_(LogLevel::Info, "MOD_ENABLED", "id=" + m->id + " by=player");
-    load(*m);
-    if (m->state == ModState::Running && game_running_) {
-      m->game_started = true;
-      call(*m, Event::GameStart, {Value::from_i32(1)}, PhaseGame);
+    pM->m_bEnabled = true;
+    pM->m_State = MOD_STATE_CHECKED;
+    pM->m_Failure.clear();
+    SaveEnabledStates();
+    m_Log(LOG_LEVEL_INFO, "MOD_ENABLED", "id=" + pM->m_Id + " by=player");
+    Load(*pM);
+    if (pM->m_State == MOD_STATE_RUNNING && m_bGameRunning) {
+      pM->m_bGameStarted = true;
+      Call(*pM, EVENT_GAME_START, {CValue::FromI32(1)}, PHASE_GAME);
     }
     return true;
   }
-  if (!m->enabled && m->state == ModState::Disabled)
+  if (!pM->m_bEnabled && pM->m_State == MOD_STATE_DISABLED)
     return no("already off");
-  if (m->state == ModState::Running)
-    unload(*m, true);
-  m->enabled = false;
-  m->state = ModState::Disabled;
-  save_enabled_states();
-  log_(LogLevel::Info, "MOD_DISABLED", "id=" + m->id + " by=player");
+  if (pM->m_State == MOD_STATE_RUNNING)
+    Unload(*pM, true);
+  pM->m_bEnabled = false;
+  pM->m_State = MOD_STATE_DISABLED;
+  SaveEnabledStates();
+  m_Log(LOG_LEVEL_INFO, "MOD_DISABLED", "id=" + pM->m_Id + " by=player");
   return true;
 }
 
 // --- the gang-war policy ---
 
-int32_t ModManager::set_policy(OwnerId owner, int field, int value) {
-  auto &sets = policy_sets_[field];
+int32_t CModManager::SetPolicy(OwnerId owner, int field, int value) {
+  auto &sets = m_aPolicySets[field];
   bool overridden =
-      std::any_of(sets.begin(), sets.end(), [&](const PolicySet &s) {
-        return s.owner != owner && s.value != value;
+      std::any_of(sets.begin(), sets.end(), [&](const CPolicySet &s) {
+        return s.m_Owner != owner && s.m_nValue != value;
       });
   sets.erase(
       std::remove_if(sets.begin(), sets.end(),
-                     [&](const PolicySet &s) { return s.owner == owner; }),
+                     [&](const CPolicySet &s) { return s.m_Owner == owner; }),
       sets.end());
-  sets.push_back({owner, value, ++policy_seq_});
-  recompute_policy();
-  return overridden ? kOverridden : kOk;
+  sets.push_back({owner, value, ++m_nPolicySeq});
+  RecomputePolicy();
+  return overridden ? HOST_OVERRIDDEN : HOST_OK;
 }
 
-void ModManager::recompute_policy() {
-  GangPolicy p = GangPolicy::game_default();
-  auto latest = [&](int field) -> const PolicySet * {
-    const PolicySet *best = nullptr;
-    for (const PolicySet &s : policy_sets_[field])
-      if (!best || s.seq > best->seq)
-        best = &s;
-    return best;
+void CModManager::RecomputePolicy() {
+  CGangPolicy p = CGangPolicy::GameDefault();
+  auto latest = [&](int field) -> const CPolicySet * {
+    const CPolicySet *pBest = nullptr;
+    for (const CPolicySet &s : m_aPolicySets[field])
+      if (!pBest || s.m_nSeq > pBest->m_nSeq)
+        pBest = &s;
+    return pBest;
   };
-  for (int g = 0; g < kGangCount; ++g)
-    if (const PolicySet *s = latest(field_of_gang(g)))
-      p.fightable[static_cast<size_t>(g)] = s->value != 0;
-  if (const PolicySet *s = latest(kFieldDefensive))
-    p.defensive_wars_anywhere = s->value != 0;
-  if (const PolicySet *s = latest(kFieldColour))
-    p.zone_colour_mode = s->value;
-  if (p != policy_) {
-    policy_ = p;
-    backend_.apply_gang_policy(policy_);
+  for (int g = 0; g < GANG_COUNT; ++g)
+    if (const CPolicySet *pS = latest(FieldOfGang(g)))
+      p.m_Fightable[static_cast<size_t>(g)] = pS->m_nValue != 0;
+  if (const CPolicySet *pS = latest(FIELD_DEFENSIVE))
+    p.m_bDefensiveWarsAnywhere = pS->m_nValue != 0;
+  if (const CPolicySet *pS = latest(FIELD_COLOUR))
+    p.m_nZoneColourMode = pS->m_nValue;
+  if (p != m_Policy) {
+    m_Policy = p;
+    m_Backend.ApplyGangPolicy(m_Policy);
   }
 }
 
-int32_t ModManager::set_policy_fightable(OwnerId owner, int gang, bool on) {
-  return set_policy(owner, field_of_gang(gang), on ? 1 : 0);
+int32_t CModManager::SetPolicyFightable(OwnerId owner, int gang, bool on) {
+  return SetPolicy(owner, FieldOfGang(gang), on ? 1 : 0);
 }
-int32_t ModManager::set_policy_defensive(OwnerId owner, bool on) {
-  return set_policy(owner, kFieldDefensive, on ? 1 : 0);
+int32_t CModManager::SetPolicyDefensive(OwnerId owner, bool on) {
+  return SetPolicy(owner, FIELD_DEFENSIVE, on ? 1 : 0);
 }
-int32_t ModManager::set_policy_colour(OwnerId owner, int mode) {
-  return set_policy(owner, kFieldColour, mode);
+int32_t CModManager::SetPolicyColour(OwnerId owner, int mode) {
+  return SetPolicy(owner, FIELD_COLOUR, mode);
 }
 
 } // namespace gtasamf::mods

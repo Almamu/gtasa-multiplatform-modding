@@ -8,12 +8,12 @@
 #include "embed_target.h"
 
 TEST_CASE("core and glue agree on the target") {
-  CHECK(std::string(gtasamf::core_target()) == GTASAMF_EMBED_TARGET);
+  CHECK(std::string(gtasamf::CoreTarget()) == GTASAMF_EMBED_TARGET);
 }
 
 TEST_CASE("host target name") {
 #if defined(__linux__) && defined(__x86_64__)
-  CHECK(std::string(gtasamf::core_target()) == "linux-x86_64");
+  CHECK(std::string(gtasamf::CoreTarget()) == "linux-x86_64");
 #elif defined(__linux__) && defined(__i386__)
   CHECK(std::string(gtasamf::core_target()) == "linux-i386");
 #else

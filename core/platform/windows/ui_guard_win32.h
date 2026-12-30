@@ -7,6 +7,6 @@ namespace gtasamf::pc {
 
 // ui::UiGuard: 0 ran, 1 threw (C++), 2 faulted (SEH; *code = the exception
 // code).
-int seh_guard(void (*fn)(void *), void *arg, unsigned long *code);
+int SehGuard(void (*pFn)(void *), void *pArg, unsigned long *pCode);
 
 } // namespace gtasamf::pc

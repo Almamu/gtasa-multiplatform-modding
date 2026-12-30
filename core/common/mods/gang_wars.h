@@ -17,7 +17,9 @@
 
 // The game's CZone and CZoneInfo, PC's layouts (the decompilation's
 // Core/zones.h), which embed.h only points to. Both builds keep them: retail is
-// PC, and sa_modern keeps PC's layouts (its saves).
+// PC, and sa_modern keeps PC's layouts (its saves). Their fields keep the
+// decompilation's names, so they read as the game's.
+// NOLINTBEGIN(readability-identifier-naming)
 struct gtasamf_czone {
   uint64_t InfoLabel; // the zone's name, 8 characters
   uint64_t TextLabel;
@@ -44,26 +46,27 @@ struct gtasamf_czone_info {
 };
 static_assert(sizeof(gtasamf_czone_info) == 0x11 &&
               offsetof(gtasamf_czone_info, RadarRed) == 11);
+// NOLINTEND(readability-identifier-naming)
 
 namespace gtasamf::mods::gang_wars {
 
 // The game's data and functions; nullptr: not available on this build.
-void set_access(const gtasamf_embed_gang_wars *access);
-const gtasamf_embed_gang_wars *access();
+void SetAccess(const gtasamf_embed_gang_wars *pAccess);
+const gtasamf_embed_gang_wars *Access();
 
 // Whether the five run instead of the game's: a policy that differs from the
 // game's rules, set by a running mod (ModManager::policy()), and the access
 // table.
-bool active();
-const GangPolicy &policy();
+bool Active();
+const CGangPolicy &Policy();
 // Tests: the policy to use instead of the running mods' (nullptr: theirs
 // again).
-void set_policy_override(const GangPolicy *policy);
+void SetPolicyOverride(const CGangPolicy *pPolicy);
 
-void add_kill_to_provocation(int32_t ped_type);
-bool pick_zone_to_attack();
-void start_offensive_gang_war();
-void update_territory_under_control_percentage();
-void fill_zones_with_gang_colours(bool switch_off);
+void AddKillToProvocation(int32_t pedType);
+bool PickZoneToAttack();
+void StartOffensiveGangWar();
+void UpdateTerritoryUnderControlPercentage();
+void FillZonesWithGangColours(bool switchOff);
 
 } // namespace gtasamf::mods::gang_wars

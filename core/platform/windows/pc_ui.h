@@ -13,41 +13,41 @@
 
 namespace gtasamf::pc {
 
-class PcUi {
+class CPcUi {
 public:
   // Looks up every address and starts the UI. `lines` gets the `UI` line
   // (state=available or unavailable reason=…), to be logged after the HOOK
   // lines. hooks_ok: both after-targets installed (else `refused` names the
   // point).
-  void init(const SymbolTable &table, bool hooks_ok, const std::string &refused,
-            const ui::UiInfo &info, ui::Ui::Log log,
-            std::vector<HookLogLine> &lines);
+  void Init(const CSymbolTable &table, bool hooksOk, const std::string &refused,
+            const ui::CUiInfo &info, ui::CUi::Log log,
+            std::vector<CHookLogLine> &lines);
   // The after-hooks' work (main thread, inside 004's guard).
-  void after_update_pads();
-  void after_draw_menu();
+  void AfterUpdatePads();
+  void AfterDrawMenu();
   void
-  after_hud_draw(); // 006: after CHud::Draw, in play: the mods' notifications
+  AfterHudDraw(); // 006: after CHud::Draw, in play: the mods' notifications
   // release_rw: at CGame::Shutdown, while RenderWare is alive; false at a later
   // stop.
-  void shutdown(bool release_rw);
+  void Shutdown(bool releaseRw);
 
-  ui::Ui &ui() { return ui_; }
+  ui::CUi &Ui() { return m_Ui; }
 
 private:
-  ui::Ui ui_;
-  ui::Ui::Log log_;
-  std::vector<HookLogLine> *collect_ = nullptr;
-  bool started_ = false;
+  ui::CUi m_Ui;
+  ui::CUi::Log m_Log;
+  std::vector<CHookLogLine> *m_Collect = nullptr;
+  bool m_bStarted = false;
   // the game's globals, from the symbols file
-  unsigned char *rs_global_ =
-      nullptr;                    // RsGlobal: screenWidth +4, screenHeight +8
-  unsigned char *menu_ = nullptr; // FrontEndMenuManager: m_bMenuActive +0x5c,
-                                  // WinMousePos +0xe0/+0xe4
-  unsigned int *game_state_ = nullptr;
-  unsigned char *new_kb_ = nullptr;
-  unsigned char *old_kb_ = nullptr;
-  unsigned char *new_mouse_ = nullptr;
-  unsigned char *old_mouse_ = nullptr;
+  unsigned char *m_pRsGlobal =
+      nullptr;                      // RsGlobal: screenWidth +4, screenHeight +8
+  unsigned char *m_pMenu = nullptr; // FrontEndMenuManager: m_bMenuActive +0x5c,
+                                    // WinMousePos +0xe0/+0xe4
+  unsigned int *m_pGameState = nullptr;
+  unsigned char *m_pNewKb = nullptr;
+  unsigned char *m_pOldKb = nullptr;
+  unsigned char *m_pNewMouse = nullptr;
+  unsigned char *m_pOldMouse = nullptr;
 };
 
 } // namespace gtasamf::pc

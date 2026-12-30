@@ -11,110 +11,110 @@
 
 namespace gtasamf::mods {
 
-class FakeGameBackend final : public GameBackend {
+class CFakeGameBackend final : public CGameBackend {
 public:
   // --- the state tests set ---
-  std::set<Capability> unavailable;
-  bool running = false;
-  int64_t time_ms = 0;
-  int32_t frames = 0;
-  std::optional<Vec3> position;
-  std::optional<PlayerStatus> status;
-  int32_t vehicle_model = -1;
-  std::map<int32_t, int32_t> globals;
-  std::map<int32_t, float> stats;
-  std::vector<ZoneInfo> zones;
-  std::vector<Collectible> collectibles[kCollectibleKinds];
+  std::set<eCapability> m_Unavailable;
+  bool m_bRunning = false;
+  int64_t m_nTimeMs = 0;
+  int32_t m_nFrames = 0;
+  std::optional<CVec3> m_Position;
+  std::optional<CPlayerStatus> m_Status;
+  int32_t m_nVehicleModel = -1;
+  std::map<int32_t, int32_t> m_Globals;
+  std::map<int32_t, float> m_Stats;
+  std::vector<CZoneSummary> m_Zones;
+  std::vector<CCollectible> m_aCollectibles[COLLECTIBLE_KINDS];
 
   // --- what the core did ---
-  struct Blip {
-    Vec3 at;
-    int32_t icon = 0;
-    uint32_t rgba = 0;
-    bool always_visible = false;
+  struct CBlip {
+    CVec3 m_At;
+    int32_t m_nIcon = 0;
+    uint32_t m_nRgba = 0;
+    bool m_bAlwaysVisible = false;
   };
-  std::map<int32_t, Blip> blips;
-  int32_t next_blip = 1;
-  std::vector<std::string> help_messages;
-  GangPolicy policy = GangPolicy::game_default();
-  int policy_applied = 0;
+  std::map<int32_t, CBlip> m_Blips;
+  int32_t m_nNextBlip = 1;
+  std::vector<std::string> m_HelpMessages;
+  CGangPolicy m_Policy = CGangPolicy::GameDefault();
+  int m_nPolicyApplied = 0;
 
-  bool available(Capability c) const override {
-    return unavailable.count(c) == 0;
+  bool Available(eCapability c) const override {
+    return m_Unavailable.count(c) == 0;
   }
-  bool game_running() const override { return running; }
-  int64_t game_time_ms() const override { return time_ms; }
-  int32_t frame_counter() const override { return frames; }
+  bool GameRunning() const override { return m_bRunning; }
+  int64_t GameTimeMs() const override { return m_nTimeMs; }
+  int32_t FrameCounter() const override { return m_nFrames; }
 
-  std::optional<Vec3> player_position() const override {
-    return running ? position : std::nullopt;
+  std::optional<CVec3> PlayerPosition() const override {
+    return m_bRunning ? m_Position : std::nullopt;
   }
-  std::optional<PlayerStatus> player_status() const override {
-    return running ? status : std::nullopt;
+  std::optional<CPlayerStatus> PlayerStatus() const override {
+    return m_bRunning ? m_Status : std::nullopt;
   }
-  std::optional<int32_t> player_vehicle_model() const override {
-    if (!running || !position)
+  std::optional<int32_t> PlayerVehicleModel() const override {
+    if (!m_bRunning || !m_Position)
       return std::nullopt;
-    return vehicle_model;
+    return m_nVehicleModel;
   }
 
-  std::optional<int32_t> script_global(int32_t index) const override {
-    auto it = globals.find(index);
-    if (it == globals.end())
-      return std::nullopt;
-    return it->second;
-  }
-  std::optional<float> stat(int32_t id) const override {
-    auto it = stats.find(id);
-    if (it == stats.end())
+  std::optional<int32_t> ScriptGlobal(int32_t index) const override {
+    auto it = m_Globals.find(index);
+    if (it == m_Globals.end())
       return std::nullopt;
     return it->second;
   }
-
-  int32_t zone_count() const override {
-    return static_cast<int32_t>(zones.size());
-  }
-  std::optional<ZoneInfo> zone(int32_t i) const override {
-    if (i < 0 || i >= zone_count())
+  std::optional<float> Stat(int32_t id) const override {
+    auto it = m_Stats.find(id);
+    if (it == m_Stats.end())
       return std::nullopt;
-    return zones[static_cast<size_t>(i)];
-  }
-  void apply_gang_policy(const GangPolicy &p) override {
-    policy = p;
-    ++policy_applied;
+    return it->second;
   }
 
-  int32_t collectible_count(CollectibleKind k) const override {
-    return static_cast<int32_t>(collectibles[static_cast<int>(k)].size());
+  int32_t ZoneCount() const override {
+    return static_cast<int32_t>(m_Zones.size());
   }
-  std::optional<Collectible> collectible(CollectibleKind k,
-                                         int32_t i) const override {
-    const auto &v = collectibles[static_cast<int>(k)];
+  std::optional<CZoneSummary> Zone(int32_t i) const override {
+    if (i < 0 || i >= ZoneCount())
+      return std::nullopt;
+    return m_Zones[static_cast<size_t>(i)];
+  }
+  void ApplyGangPolicy(const CGangPolicy &p) override {
+    m_Policy = p;
+    ++m_nPolicyApplied;
+  }
+
+  int32_t CollectibleCount(eCollectibleKind k) const override {
+    return static_cast<int32_t>(m_aCollectibles[static_cast<int>(k)].size());
+  }
+  std::optional<CCollectible> Collectible(eCollectibleKind k,
+                                          int32_t i) const override {
+    const auto &v = m_aCollectibles[static_cast<int>(k)];
     if (i < 0 || i >= static_cast<int32_t>(v.size()))
       return std::nullopt;
     return v[static_cast<size_t>(i)];
   }
 
-  std::optional<int32_t> blip_add(const Vec3 &at, int32_t icon,
-                                  uint32_t rgba) override {
-    if (!running)
+  std::optional<int32_t> BlipAdd(const CVec3 &at, int32_t icon,
+                                 uint32_t rgba) override {
+    if (!m_bRunning)
       return std::nullopt;
-    int32_t id = next_blip++;
-    blips[id] = {at, icon, rgba, false};
+    int32_t id = m_nNextBlip++;
+    m_Blips[id] = {at, icon, rgba, false};
     return id;
   }
-  void blip_move(int32_t b, const Vec3 &at) override {
-    if (auto it = blips.find(b); it != blips.end())
-      it->second.at = at;
+  void BlipMove(int32_t b, const CVec3 &at) override {
+    if (auto it = m_Blips.find(b); it != m_Blips.end())
+      it->second.m_At = at;
   }
-  void blip_always_visible(int32_t b, bool on) override {
-    if (auto it = blips.find(b); it != blips.end())
-      it->second.always_visible = on;
+  void BlipAlwaysVisible(int32_t b, bool on) override {
+    if (auto it = m_Blips.find(b); it != m_Blips.end())
+      it->second.m_bAlwaysVisible = on;
   }
-  void blip_remove(int32_t b) override { blips.erase(b); }
+  void BlipRemove(int32_t b) override { m_Blips.erase(b); }
 
-  void help_message(std::string_view utf8) override {
-    help_messages.emplace_back(utf8);
+  void HelpMessage(std::string_view utf8) override {
+    m_HelpMessages.emplace_back(utf8);
   }
 };
 

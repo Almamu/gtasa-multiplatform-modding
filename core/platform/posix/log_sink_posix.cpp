@@ -8,35 +8,35 @@
 namespace gtasamf::posix {
 namespace {
 
-class PosixLogFile final : public LogFile {
+class CPosixLogFile final : public CLogFile {
 public:
-  explicit PosixLogFile(std::FILE *file) : file_(file) {}
-  ~PosixLogFile() override { std::fclose(file_); }
-  void append(std::string_view bytes) noexcept override {
-    std::fwrite(bytes.data(), 1, bytes.size(), file_);
+  explicit CPosixLogFile(std::FILE *pFile) : m_pFile(pFile) {}
+  ~CPosixLogFile() override { std::fclose(m_pFile); }
+  void Append(std::string_view bytes) noexcept override {
+    std::fwrite(bytes.data(), 1, bytes.size(), m_pFile);
     std::fflush(
-        file_); // the glue appends to the same file through its own stream
+        m_pFile); // the glue appends to the same file through its own stream
   }
 
 private:
-  std::FILE *file_;
+  std::FILE *m_pFile;
 };
 
 } // namespace
 
-std::unique_ptr<LogFile> open_log_file(const char *path) noexcept {
-  if (!path || !*path)
+std::unique_ptr<CLogFile> OpenLogFile(const char *pPath) noexcept {
+  if (!pPath || !*pPath)
     return nullptr;
-  std::FILE *f = std::fopen(path, "ab");
-  if (!f)
+  std::FILE *pF = std::fopen(pPath, "ab");
+  if (!pF)
     return nullptr;
-  std::unique_ptr<LogFile> file(new (std::nothrow) PosixLogFile(f));
+  std::unique_ptr<CLogFile> file(new (std::nothrow) CPosixLogFile(pF));
   if (!file)
-    std::fclose(f);
+    std::fclose(pF);
   return file;
 }
 
-gtasamf_time local_time() noexcept {
+gtasamf_time LocalTime() noexcept {
   timeval tv{};
   gettimeofday(&tv, nullptr);
   std::tm lt{};

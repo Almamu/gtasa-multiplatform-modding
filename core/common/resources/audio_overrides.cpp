@@ -17,17 +17,17 @@ namespace gtasamf::resources {
 namespace fs = std::filesystem;
 namespace {
 
-uint32_t u32(const uint8_t *p) {
-  return p[0] | (p[1] << 8) | (p[2] << 16) | (uint32_t(p[3]) << 24);
+uint32_t U32(const uint8_t *p_) {
+  return p_[0] | (p_[1] << 8) | (p_[2] << 16) | (uint32_t(p_[3]) << 24);
 }
 
-std::vector<uint8_t> read_all(const fs::path &p) {
+std::vector<uint8_t> ReadAll(const fs::path &p) {
   std::ifstream f(p, std::ios::binary);
   return std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),
                               std::istreambuf_iterator<char>());
 }
 
-std::vector<std::string> names(const std::vector<uint8_t> &b, size_t stride) {
+std::vector<std::string> Names(const std::vector<uint8_t> &b, size_t stride) {
   std::vector<std::string> out;
   for (size_t at = 0; at + stride <= b.size(); at += stride) {
     std::string n;
@@ -40,132 +40,133 @@ std::vector<std::string> names(const std::vector<uint8_t> &b, size_t stride) {
 
 // Each entry's (pak, 1-based number in its pak's file order)
 template <typename Place>
-std::vector<Place> places(const std::vector<uint8_t> &lookup,
+std::vector<Place> Places(const std::vector<uint8_t> &lookup,
                           const std::vector<std::string> &paks) {
-  struct Item {
-    size_t index;
-    uint8_t pak;
-    uint32_t offset;
+  struct CItem {
+    size_t m_nIndex;
+    uint8_t m_nPak;
+    uint32_t m_nOffset;
   };
-  std::vector<Item> items;
+  std::vector<CItem> items;
   for (size_t at = 0, i = 0; at + 12 <= lookup.size(); at += 12, ++i)
-    items.push_back({i, lookup[at], u32(&lookup[at + 4])});
+    items.push_back({i, lookup[at], U32(&lookup[at + 4])});
   std::vector<Place> out(items.size());
-  std::vector<Item> sorted = items;
-  std::stable_sort(
-      sorted.begin(), sorted.end(), [](const Item &a, const Item &b) {
-        return a.pak != b.pak ? a.pak < b.pak : a.offset < b.offset;
-      });
+  std::vector<CItem> sorted = items;
+  std::stable_sort(sorted.begin(), sorted.end(),
+                   [](const CItem &a, const CItem &b) {
+                     return a.m_nPak != b.m_nPak ? a.m_nPak < b.m_nPak
+                                                 : a.m_nOffset < b.m_nOffset;
+                   });
   std::map<uint8_t, int> count;
-  for (const Item &it : sorted) {
-    out[it.index].pak = it.pak < paks.size() ? paks[it.pak] : std::string();
-    out[it.index].number = ++count[it.pak];
+  for (const CItem &it : sorted) {
+    out[it.m_nIndex].m_Pak =
+        it.m_nPak < paks.size() ? paks[it.m_nPak] : std::string();
+    out[it.m_nIndex].m_nNumber = ++count[it.m_nPak];
   }
   return out;
 }
 
 } // namespace
 
-void AudioKeys::load_bytes(const std::vector<uint8_t> &pak_files,
-                           const std::vector<uint8_t> &bank_lookup,
-                           const std::vector<uint8_t> &stream_paks,
-                           const std::vector<uint8_t> &track_lookup) {
-  banks_ = places<Place>(bank_lookup, names(pak_files, 52));
-  tracks_ = places<Place>(track_lookup, names(stream_paks, 16));
+void CAudioKeys::LoadBytes(const std::vector<uint8_t> &pakFiles,
+                           const std::vector<uint8_t> &bankLookup,
+                           const std::vector<uint8_t> &streamPaks,
+                           const std::vector<uint8_t> &trackLookup) {
+  m_Banks = Places<CPlace>(bankLookup, Names(pakFiles, 52));
+  m_Tracks = Places<CPlace>(trackLookup, Names(streamPaks, 16));
 }
 
-void AudioKeys::load(const fs::path &config) {
-  load_bytes(
-      read_all(config / "PakFiles.dat"), read_all(config / "BankLkup.dat"),
-      read_all(config / "StrmPaks.dat"), read_all(config / "TrakLkup.dat"));
+void CAudioKeys::Load(const fs::path &config) {
+  LoadBytes(ReadAll(config / "PakFiles.dat"), ReadAll(config / "BankLkup.dat"),
+            ReadAll(config / "StrmPaks.dat"), ReadAll(config / "TrakLkup.dat"));
 }
 
-std::string AudioKeys::sound_key(int bank, int sound) const {
-  if (bank < 0 || size_t(bank) >= banks_.size() || sound < 0 ||
-      banks_[size_t(bank)].pak.empty())
+std::string CAudioKeys::SoundKey(int bank, int sound) const {
+  if (bank < 0 || size_t(bank) >= m_Banks.size() || sound < 0 ||
+      m_Banks[size_t(bank)].m_Pak.empty())
     return {};
-  const Place &p = banks_[size_t(bank)];
-  return "sfx|" + p.pak + "|" + std::to_string(p.number) + "|" +
+  const CPlace &p = m_Banks[size_t(bank)];
+  return "sfx|" + p.m_Pak + "|" + std::to_string(p.m_nNumber) + "|" +
          std::to_string(sound + 1);
 }
 
-std::string AudioKeys::track_key(int track) const {
-  if (track < 0 || size_t(track) >= tracks_.size() ||
-      tracks_[size_t(track)].pak.empty())
+std::string CAudioKeys::TrackKey(int track) const {
+  if (track < 0 || size_t(track) >= m_Tracks.size() ||
+      m_Tracks[size_t(track)].m_Pak.empty())
     return {};
-  const Place &p = tracks_[size_t(track)];
-  return "stream|" + p.pak + "|" + std::to_string(p.number);
+  const CPlace &p = m_Tracks[size_t(track)];
+  return "stream|" + p.m_Pak + "|" + std::to_string(p.m_nNumber);
 }
 
 // --- the track cache
 // -------------------------------------------------------------------------------
 
-TrackCache::TrackCache(fs::path dir, uint64_t cap_bytes,
-                       std::function<void(const std::string &)> log)
-    : dir_(std::move(dir)), cap_(cap_bytes), log_(std::move(log)) {
+CTrackCache::CTrackCache(fs::path dir, uint64_t capBytes,
+                         std::function<void(const std::string &)> log)
+    : m_Dir(std::move(dir)), m_nCap(capBytes), m_Log(std::move(log)) {
   std::error_code ec;
-  fs::create_directories(dir_, ec);
-  thread_ = std::thread([this] { worker(); });
+  fs::create_directories(m_Dir, ec);
+  m_Thread = std::thread([this] { Worker(); });
 }
 
-TrackCache::~TrackCache() {
+CTrackCache::~CTrackCache() {
   {
-    std::lock_guard<std::mutex> lock(mutex_);
-    stopping_ = true;
+    std::lock_guard<std::mutex> lock(m_Mutex);
+    m_bStopping = true;
   }
-  cv_.notify_all();
-  if (thread_.joinable())
-    thread_.join();
+  m_Cv.notify_all();
+  if (m_Thread.joinable())
+    m_Thread.join();
 }
 
-fs::path TrackCache::cached_name(const fs::path &source) const {
+fs::path CTrackCache::CachedName(const fs::path &source) const {
   std::error_code ec;
   const auto size = fs::file_size(source, ec);
   const auto time = fs::last_write_time(source, ec).time_since_epoch().count();
   const size_t h = std::hash<std::string>{}(
-      utf8_generic(source) + "|" + std::to_string(size) + "|" +
+      Utf8Generic(source) + "|" + std::to_string(size) + "|" +
       std::to_string(static_cast<long long>(time)));
   char name[32];
   std::snprintf(name, sizeof name, "%016llx.wav",
                 static_cast<unsigned long long>(h));
-  return dir_ / name;
+  return m_Dir / name;
 }
 
-std::optional<fs::path> TrackCache::get(const fs::path &source) {
-  const fs::path cached = cached_name(source);
+std::optional<fs::path> CTrackCache::Get(const fs::path &source) {
+  const fs::path cached = CachedName(source);
   std::error_code ec;
   if (fs::exists(cached, ec)) {
     fs::last_write_time(cached, fs::file_time_type::clock::now(),
                         ec); // recently used
     return cached;
   }
-  prepare(source);
+  Prepare(source);
   return std::nullopt;
 }
 
-void TrackCache::prepare(const fs::path &source) {
+void CTrackCache::Prepare(const fs::path &source) {
   std::error_code ec;
-  if (fs::exists(cached_name(source), ec))
+  if (fs::exists(CachedName(source), ec))
     return;
   {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (!queued_.emplace(utf8_generic(source), true).second)
+    std::lock_guard<std::mutex> lock(m_Mutex);
+    if (!m_Queued.emplace(Utf8Generic(source), true).second)
       return;
-    queue_.push_back(source);
+    m_Queue.push_back(source);
   }
-  cv_.notify_all();
+  m_Cv.notify_all();
 }
 
-void TrackCache::wait_idle() {
-  std::unique_lock<std::mutex> lock(mutex_);
-  idle_cv_.wait(lock, [&] { return queue_.empty() && !busy_; });
+void CTrackCache::WaitIdle() {
+  std::unique_lock<std::mutex> lock(m_Mutex);
+  m_IdleCv.wait(lock, [&] { return m_Queue.empty() && !m_bBusy; });
 }
 
-void TrackCache::trim() {
+void CTrackCache::Trim() {
   std::error_code ec;
   std::vector<std::pair<fs::file_time_type, fs::path>> files;
   uint64_t total = 0;
-  for (fs::directory_iterator it(dir_, ec), end; !ec && it != end;
+  for (fs::directory_iterator it(m_Dir, ec), end; !ec && it != end;
        it.increment(ec)) {
     if (it->path().extension() != ".wav")
       continue;
@@ -174,7 +175,7 @@ void TrackCache::trim() {
   }
   std::sort(files.begin(), files.end());
   for (auto &[time, path] : files) {
-    if (total <= cap_)
+    if (total <= m_nCap)
       break;
     const auto size = fs::file_size(path, ec);
     if (fs::remove(path, ec))
@@ -182,26 +183,26 @@ void TrackCache::trim() {
   }
 }
 
-void TrackCache::worker() {
+void CTrackCache::Worker() {
   for (;;) {
     fs::path source;
     {
-      std::unique_lock<std::mutex> lock(mutex_);
-      busy_ = false;
-      idle_cv_.notify_all();
-      cv_.wait(lock, [&] { return stopping_ || !queue_.empty(); });
-      if (stopping_)
+      std::unique_lock<std::mutex> lock(m_Mutex);
+      m_bBusy = false;
+      m_IdleCv.notify_all();
+      m_Cv.wait(lock, [&] { return m_bStopping || !m_Queue.empty(); });
+      if (m_bStopping)
         return;
-      source = queue_.front();
-      queue_.pop_front();
-      busy_ = true;
+      source = m_Queue.front();
+      m_Queue.pop_front();
+      m_bBusy = true;
     }
     const auto t0 = std::chrono::steady_clock::now();
     std::string error;
-    std::optional<Pcm> pcm = decode_audio_file(source, &error);
+    std::optional<CPcm> pcm = DecodeAudioFile(source, &error);
     if (pcm) {
-      const std::vector<uint8_t> wav = encode_wav(to_stereo(*pcm));
-      const fs::path cached = cached_name(source);
+      const std::vector<uint8_t> wav = EncodeWav(ToStereo(*pcm));
+      const fs::path cached = CachedName(source);
       fs::path tmp = cached;
       tmp += ".tmp";
       {
@@ -211,119 +212,121 @@ void TrackCache::worker() {
       }
       std::error_code ec;
       fs::rename(tmp, cached, ec);
-      trim();
+      Trim();
       const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                           std::chrono::steady_clock::now() - t0)
                           .count();
-      if (log_)
-        log_("file=\"" + utf8_generic(source) + "\" ms=" + std::to_string(ms) +
-             " bytes=" + std::to_string(wav.size()));
-    } else if (log_) {
-      log_("file=\"" + utf8_generic(source) +
-           "\" problem=undecodable detail=\"" + error + "\"");
+      if (m_Log)
+        m_Log("file=\"" + Utf8Generic(source) + "\" ms=" + std::to_string(ms) +
+              " bytes=" + std::to_string(wav.size()));
+    } else if (m_Log) {
+      m_Log("file=\"" + Utf8Generic(source) +
+            "\" problem=undecodable detail=\"" + error + "\"");
     }
-    std::lock_guard<std::mutex> lock(mutex_);
-    queued_.erase(utf8_generic(source));
+    std::lock_guard<std::mutex> lock(m_Mutex);
+    m_Queued.erase(Utf8Generic(source));
   }
 }
 
 // --- the overrides
 // ---------------------------------------------------------------------------------
 
-AudioOverrides::AudioOverrides(AudioKeys keys,
-                               std::unique_ptr<TrackCache> cache,
-                               std::function<void(const std::string &)> problem)
-    : keys_(std::move(keys)), cache_(std::move(cache)),
-      problem_(std::move(problem)) {}
+CAudioOverrides::CAudioOverrides(
+    CAudioKeys keys, std::unique_ptr<CTrackCache> cache,
+    std::function<void(const std::string &)> problem)
+    : m_Keys(std::move(keys)), m_Cache(std::move(cache)),
+      m_Problem(std::move(problem)) {}
 
-const Pcm *AudioOverrides::sound(const Index *index, int bank, int sound) {
-  if (!index)
+const CPcm *CAudioOverrides::Sound(const CIndex *pIndex, int bank, int sound) {
+  if (!pIndex)
     return nullptr;
-  const std::string key = keys_.sound_key(bank, sound);
+  const std::string key = m_Keys.SoundKey(bank, sound);
   if (key.empty())
     return nullptr;
-  const IndexedFile *f = index->find(key);
-  if (!f)
+  const CIndexedFile *pF = pIndex->Find(key);
+  if (!pF)
     return nullptr;
-  std::lock_guard<std::mutex> lock(mutex_);
-  const std::string path = utf8_generic(f->file->path);
-  auto it = sounds_.find(path);
-  if (it == sounds_.end()) {
+  std::lock_guard<std::mutex> lock(m_Mutex);
+  const std::string path = Utf8Generic(pF->m_pFile->m_Path);
+  auto it = m_Sounds.find(path);
+  if (it == m_Sounds.end()) {
     std::string error;
-    std::optional<Pcm> pcm = decode_audio_file(f->file->path, &error);
-    if (pcm && pcm->rate > 65535)
+    std::optional<CPcm> pcm = DecodeAudioFile(pF->m_pFile->m_Path, &error);
+    if (pcm && pcm->m_nRate > 65535)
       error = "rate over 65535 Hz";
-    else if (pcm && pcm->samples.empty())
+    else if (pcm && pcm->m_Samples.empty())
       error = "no samples";
-    std::unique_ptr<Pcm> mono;
+    std::unique_ptr<CPcm> mono;
     if (pcm && error.empty())
-      mono = std::make_unique<Pcm>(to_mono(*pcm));
-    else if (problem_)
-      problem_("id=" + index->entries[size_t(f->entry)].id + " key=\"" +
-               f->file->key + "\" file=\"" + utf8(f->file->path.filename()) +
-               "\" problem=undecodable detail=\"" + error + "\"");
-    it = sounds_.emplace(path, std::move(mono))
+      mono = std::make_unique<CPcm>(ToMono(*pcm));
+    else if (m_Problem)
+      m_Problem("id=" + pIndex->m_Entries[size_t(pF->m_nEntry)].m_Id +
+                " key=\"" + pF->m_pFile->m_Key + "\" file=\"" +
+                Utf8(pF->m_pFile->m_Path.filename()) +
+                "\" problem=undecodable detail=\"" + error + "\"");
+    it = m_Sounds.emplace(path, std::move(mono))
              .first; // a failure is kept too: decoded once
   }
   if (it->second)
-    note_served(key, "sound");
+    NoteServed(key, "sound");
   return it->second.get();
 }
 
-std::optional<fs::path> AudioOverrides::track(const Index *index, int track) {
-  if (!index || !cache_)
+std::optional<fs::path> CAudioOverrides::Track(const CIndex *pIndex,
+                                               int track) {
+  if (!pIndex || !m_Cache)
     return std::nullopt;
-  const std::string key = keys_.track_key(track);
+  const std::string key = m_Keys.TrackKey(track);
   if (key.empty())
     return std::nullopt;
-  const IndexedFile *f = index->find(key);
-  if (!f)
+  const CIndexedFile *pF = pIndex->Find(key);
+  if (!pF)
     return std::nullopt;
-  std::optional<fs::path> wav = cache_->get(f->file->path);
+  std::optional<fs::path> wav = m_Cache->Get(pF->m_pFile->m_Path);
   if (wav)
-    note_served(key, "track");
+    NoteServed(key, "track");
   return wav;
 }
 
-std::optional<fs::path> AudioOverrides::track_source(const Index *index,
+std::optional<fs::path> CAudioOverrides::TrackSource(const CIndex *pIndex,
                                                      int track) {
-  if (!index)
+  if (!pIndex)
     return std::nullopt;
-  const std::string key = keys_.track_key(track);
+  const std::string key = m_Keys.TrackKey(track);
   if (key.empty())
     return std::nullopt;
-  const IndexedFile *f = index->find(key);
-  if (!f)
+  const CIndexedFile *pF = pIndex->Find(key);
+  if (!pF)
     return std::nullopt;
-  note_served(key, "track");
-  return f->file->path;
+  NoteServed(key, "track");
+  return pF->m_pFile->m_Path;
 }
 
-int AudioOverrides::loop_start(const Pcm &replacement, int original) {
-  if (replacement.loop_start >= 0 && replacement.loop_start <= 32767 &&
-      size_t(replacement.loop_start) < replacement.frames())
-    return int(replacement.loop_start);
+int CAudioOverrides::LoopStart(const CPcm &replacement, int original) {
+  if (replacement.m_nLoopStart >= 0 && replacement.m_nLoopStart <= 32767 &&
+      size_t(replacement.m_nLoopStart) < replacement.Frames())
+    return int(replacement.m_nLoopStart);
   return original == -1 ? -1 : 0;
 }
 
-void AudioOverrides::prepare(const Index *index) {
-  if (!index || !cache_)
+void CAudioOverrides::Prepare(const CIndex *pIndex) {
+  if (!pIndex || !m_Cache)
     return;
-  for (const auto &[key, f] : index->files)
-    if (f.file->kind == AssetKind::Track)
-      cache_->prepare(f.file->path);
+  for (const auto &[key, f] : pIndex->m_Files)
+    if (f.m_pFile->m_Kind == ASSET_TRACK)
+      m_Cache->Prepare(f.m_pFile->m_Path);
 }
 
 } // namespace gtasamf::resources
 
 namespace gtasamf::resources {
 
-void AudioOverrides::note_served(const std::string &key, const char *kind) {
-  if (!served_)
+void CAudioOverrides::NoteServed(const std::string &key, const char *pKind) {
+  if (!m_Served)
     return;
-  std::lock_guard<std::mutex> lock(served_mutex_);
-  if (served_keys_.insert(key).second)
-    served_(key, kind);
+  std::lock_guard<std::mutex> lock(m_ServedMutex);
+  if (m_ServedKeys.insert(key).second)
+    m_Served(key, pKind);
 }
 
 } // namespace gtasamf::resources

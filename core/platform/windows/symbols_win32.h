@@ -14,20 +14,20 @@ namespace gtasamf::pc {
 
 // <directory of the running exe>\<exe file name without its
 // extension>.symbols.txt
-std::wstring symbols_path_for_exe();
+std::wstring SymbolsPathForExe();
 
 // The running main module: GetModuleHandleW(NULL) and its PE header's
 // SizeOfImage.
-ImageRange main_image_range();
+CImageRange MainImageRange();
 
 // Loads `path` against `image` and the running exe's SHA-256: every outcome is
 // a SymbolsLoad (missing, unreadable, too large, damaged, mismatch, loaded),
 // with load_ms.
-SymbolsLoad load_symbols_file_win32(const std::wstring &path, ImageRange image,
-                                    const Sha256Digest &exe_sha);
+CSymbolsLoad LoadSymbolsFileWin32(const std::wstring &path, CImageRange image,
+                                  const Sha256Digest &exeSha);
 
 // The PC DLL's symbols step: the two above for the running exe.
-SymbolsLoad load_symbols_win32(const Sha256Digest &exe_sha);
+CSymbolsLoad LoadSymbolsWin32(const Sha256Digest &exeSha);
 
 #if defined(GTASAMF_TEST_SYMBOL_PROBE)
 // Test only (quickstart S2, research R9): looks up three statically initialised

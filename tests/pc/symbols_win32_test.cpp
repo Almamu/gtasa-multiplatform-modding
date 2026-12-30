@@ -23,54 +23,55 @@ volatile int g_symbols_marker = 0x5ca1ab1e;
 
 namespace {
 
-std::wstring exe_path() {
+std::wstring ExePath() {
   wchar_t buf[MAX_PATH * 4];
   DWORD n = GetModuleFileNameW(
       nullptr, buf, static_cast<DWORD>(sizeof(buf) / sizeof(buf[0])));
   return std::wstring(buf, n);
 }
 
-Sha256Digest own_sha() {
-  HANDLE h = CreateFileW(exe_path().c_str(), GENERIC_READ, FILE_SHARE_READ,
-                         nullptr, OPEN_EXISTING, 0, nullptr);
-  REQUIRE(h != INVALID_HANDLE_VALUE);
-  Sha256 sha;
+Sha256Digest OwnSha() {
+  HANDLE pH = CreateFileW(ExePath().c_str(), GENERIC_READ, FILE_SHARE_READ,
+                          nullptr, OPEN_EXISTING, 0, nullptr);
+  REQUIRE(pH != INVALID_HANDLE_VALUE);
+  CSha256 sha;
   char buf[65536];
   DWORD n = 0;
-  while (ReadFile(h, buf, sizeof(buf), &n, nullptr) && n)
-    sha.update(buf, n);
-  CloseHandle(h);
-  return sha.finish();
+  while (ReadFile(pH, buf, sizeof(buf), &n, nullptr) && n)
+    sha.Update(buf, n);
+  CloseHandle(pH);
+  return sha.Finish();
 }
 
 // The PE header's preferred base, which the build line names for a relocatable
 // image.
-uint64_t preferred_base() {
-  const auto *base =
+uint64_t PreferredBase() {
+  const auto *pBase =
       reinterpret_cast<const unsigned char *>(GetModuleHandleW(nullptr));
-  const auto *dos = reinterpret_cast<const IMAGE_DOS_HEADER *>(base);
-  const auto *nt =
-      reinterpret_cast<const IMAGE_NT_HEADERS *>(base + dos->e_lfanew);
-  return nt->OptionalHeader.ImageBase;
+  const auto *pDos = reinterpret_cast<const IMAGE_DOS_HEADER *>(pBase);
+  const auto *pNt =
+      reinterpret_cast<const IMAGE_NT_HEADERS *>(pBase + pDos->e_lfanew);
+  return pNt->OptionalHeader.ImageBase;
 }
 
-std::wstring temp_file(const wchar_t *name) {
+std::wstring TempFile(const wchar_t *pName) {
   wchar_t dir[MAX_PATH];
   GetTempPathW(MAX_PATH, dir);
-  return std::wstring(dir) + name;
+  return std::wstring(dir) + pName;
 }
 
-void write_file(const std::wstring &path, const std::string &bytes) {
-  HANDLE h = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
-                         0, nullptr);
-  REQUIRE(h != INVALID_HANDLE_VALUE);
+void WriteTestFile(const std::wstring &path, const std::string &bytes) {
+  HANDLE pH = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr,
+                          CREATE_ALWAYS, 0, nullptr);
+  REQUIRE(pH != INVALID_HANDLE_VALUE);
   DWORD n = 0;
   if (!bytes.empty())
-    WriteFile(h, bytes.data(), static_cast<DWORD>(bytes.size()), &n, nullptr);
-  CloseHandle(h);
+    ::WriteFile(pH, bytes.data(), static_cast<DWORD>(bytes.size()), &n,
+                nullptr);
+  CloseHandle(pH);
 }
 
-std::string hex(uint64_t v) {
+std::string Hex(uint64_t v) {
   char buf[24];
   std::snprintf(buf, sizeof(buf), "%08llx", static_cast<unsigned long long>(v));
   return buf;
@@ -78,128 +79,127 @@ std::string hex(uint64_t v) {
 
 // A symbols file for this exe, as the decomp's linksymbols.py writes one for a
 // relocatable link: addresses at the preferred base.
-std::string own_symbols(const Sha256Digest &sha,
-                        const std::string &extra_lines = {}) {
+std::string OwnSymbols(const Sha256Digest &sha,
+                       const std::string &extraLines = {}) {
   const uint64_t actual =
       reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
   const uint64_t marker = reinterpret_cast<uintptr_t>(&g_symbols_marker);
-  const uint64_t at_preferred = marker - actual + preferred_base();
-  return "# symbols_win32_test.exe i386 PE, base 0x" + hex(preferred_base()) +
-         ", relocatable, sha256 " + to_hex(sha) + ", revision test\n" +
-         hex(at_preferred) + " g_symbols_marker\n" + extra_lines;
+  const uint64_t atPreferred = marker - actual + PreferredBase();
+  return "# symbols_win32_test.exe i386 PE, base 0x" + Hex(PreferredBase()) +
+         ", relocatable, sha256 " + ToHex(sha) + ", revision test\n" +
+         Hex(atPreferred) + " g_symbols_marker\n" + extraLines;
 }
 
 } // namespace
 
 TEST_CASE(
     "the exe's own symbols file next to it loads, and the marker is found") {
-  const Sha256Digest sha = own_sha();
-  const std::wstring path = symbols_path_for_exe();
+  const Sha256Digest sha = OwnSha();
+  const std::wstring path = SymbolsPathForExe();
   REQUIRE(path.size() > 12);
   CHECK(path.substr(path.size() - 12) == L".symbols.txt");
-  write_file(path, own_symbols(sha));
+  WriteTestFile(path, OwnSymbols(sha));
 
-  SymbolsLoad l = load_symbols_win32(sha);
+  CSymbolsLoad l = LoadSymbolsWin32(sha);
   DeleteFileW(path.c_str());
-  CHECK(l.applicable);
-  REQUIRE_MESSAGE(l.table.loaded(), to_string(l.table.reason())
-                                        << " line " << l.table.line() << " "
-                                        << l.table.detail());
-  CHECK(l.table.symbol_count() == 1);
-  CHECK(l.table.revision() == "test");
-  LookupResult r = l.table.lookup("g_symbols_marker");
-  REQUIRE(r.status == LookupStatus::Found);
-  CHECK(r.address == reinterpret_cast<uintptr_t>(&g_symbols_marker));
-  CHECK(*reinterpret_cast<volatile int *>(static_cast<uintptr_t>(r.address)) ==
-        0x5ca1ab1e);
-  CHECK(l.load_ms < 1000);
+  CHECK(l.m_bApplicable);
+  REQUIRE_MESSAGE(l.m_Table.Loaded(), ToString(l.m_Table.Reason())
+                                          << " line " << l.m_Table.Line() << " "
+                                          << l.m_Table.Detail());
+  CHECK(l.m_Table.SymbolCount() == 1);
+  CHECK(l.m_Table.Revision() == "test");
+  CLookupResult r = l.m_Table.Lookup("g_symbols_marker");
+  REQUIRE(r.m_Status == LOOKUP_FOUND);
+  CHECK(r.m_nAddress == reinterpret_cast<uintptr_t>(&g_symbols_marker));
+  CHECK(*reinterpret_cast<volatile int *>(
+            static_cast<uintptr_t>(r.m_nAddress)) == 0x5ca1ab1e);
+  CHECK(l.m_nLoadMs < 1000);
 }
 
 TEST_CASE("the image range is the main module") {
-  ImageRange img = main_image_range();
+  CImageRange img = MainImageRange();
   const uint64_t marker = reinterpret_cast<uintptr_t>(&g_symbols_marker);
-  CHECK(img.base == reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)));
-  CHECK(marker >= img.base);
-  CHECK(marker - img.base < img.size);
+  CHECK(img.m_nBase == reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)));
+  CHECK(marker >= img.m_nBase);
+  CHECK(marker - img.m_nBase < img.m_nSize);
 }
 
 TEST_CASE("failures: missing, mismatch, damaged, empty, too large, outside the "
           "image, unreadable") {
-  const Sha256Digest sha = own_sha();
-  const ImageRange img = main_image_range();
+  const Sha256Digest sha = OwnSha();
+  const CImageRange img = MainImageRange();
 
   SUBCASE("missing") {
-    SymbolsLoad l = load_symbols_file_win32(
-        temp_file(L"gtasamf-no-such.symbols.txt"), img, sha);
-    CHECK(l.table.reason() == SymbolsReason::Missing);
-    CHECK(l.path.find("gtasamf-no-such.symbols.txt") != std::string::npos);
-    CHECK(l.table.lookup("g_symbols_marker").status ==
-          LookupStatus::Unavailable);
+    CSymbolsLoad l = LoadSymbolsFileWin32(
+        TempFile(L"gtasamf-no-such.symbols.txt"), img, sha);
+    CHECK(l.m_Table.Reason() == SYMBOLS_MISSING);
+    CHECK(l.m_Path.find("gtasamf-no-such.symbols.txt") != std::string::npos);
+    CHECK(l.m_Table.Lookup("g_symbols_marker").m_Status == LOOKUP_UNAVAILABLE);
   }
   SUBCASE("another exe's file") {
     Sha256Digest other = sha;
     other[5] ^= 1;
-    std::wstring p = temp_file(L"gtasamf-mismatch.symbols.txt");
-    write_file(p, own_symbols(other));
-    SymbolsLoad l = load_symbols_file_win32(p, img, sha);
+    std::wstring p = TempFile(L"gtasamf-mismatch.symbols.txt");
+    WriteTestFile(p, OwnSymbols(other));
+    CSymbolsLoad l = LoadSymbolsFileWin32(p, img, sha);
     DeleteFileW(p.c_str());
-    CHECK(l.table.reason() == SymbolsReason::Mismatch);
-    CHECK(l.table.file_sha256() == other);
-    CHECK(l.table.exe_sha256() == sha);
+    CHECK(l.m_Table.Reason() == SYMBOLS_MISMATCH);
+    CHECK(l.m_Table.FileSha256() == other);
+    CHECK(l.m_Table.ExeSha256() == sha);
   }
   SUBCASE("damaged line 2") {
-    std::wstring p = temp_file(L"gtasamf-damaged.symbols.txt");
-    std::string text = own_symbols(sha);
+    std::wstring p = TempFile(L"gtasamf-damaged.symbols.txt");
+    std::string text = OwnSymbols(sha);
     text.replace(text.find('\n') + 1, 0, "zz");
-    write_file(p, text);
-    SymbolsLoad l = load_symbols_file_win32(p, img, sha);
+    WriteTestFile(p, text);
+    CSymbolsLoad l = LoadSymbolsFileWin32(p, img, sha);
     DeleteFileW(p.c_str());
-    CHECK(l.table.reason() == SymbolsReason::Damaged);
-    CHECK(l.table.line() == 2);
+    CHECK(l.m_Table.Reason() == SYMBOLS_DAMAGED);
+    CHECK(l.m_Table.Line() == 2);
   }
   SUBCASE("a 0-byte file") {
-    std::wstring p = temp_file(L"gtasamf-empty.symbols.txt");
-    write_file(p, "");
-    SymbolsLoad l = load_symbols_file_win32(p, img, sha);
+    std::wstring p = TempFile(L"gtasamf-empty.symbols.txt");
+    WriteTestFile(p, "");
+    CSymbolsLoad l = LoadSymbolsFileWin32(p, img, sha);
     DeleteFileW(p.c_str());
-    CHECK(l.table.reason() == SymbolsReason::Damaged);
-    CHECK(l.table.detail() == "no build line");
+    CHECK(l.m_Table.Reason() == SYMBOLS_DAMAGED);
+    CHECK(l.m_Table.Detail() == "no build line");
   }
   SUBCASE("larger than 16 MiB, not read") {
-    std::wstring p = temp_file(L"gtasamf-big.symbols.txt");
-    HANDLE h = CreateFileW(p.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
-                           0, nullptr);
-    REQUIRE(h != INVALID_HANDLE_VALUE);
+    std::wstring p = TempFile(L"gtasamf-big.symbols.txt");
+    HANDLE pH = CreateFileW(p.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+                            0, nullptr);
+    REQUIRE(pH != INVALID_HANDLE_VALUE);
     LARGE_INTEGER at;
     at.QuadPart = 16LL * 1024 * 1024 + 1;
-    SetFilePointerEx(h, at, nullptr, FILE_BEGIN);
-    SetEndOfFile(h);
-    CloseHandle(h);
-    SymbolsLoad l = load_symbols_file_win32(p, img, sha);
+    SetFilePointerEx(pH, at, nullptr, FILE_BEGIN);
+    SetEndOfFile(pH);
+    CloseHandle(pH);
+    CSymbolsLoad l = LoadSymbolsFileWin32(p, img, sha);
     DeleteFileW(p.c_str());
-    CHECK(l.table.reason() == SymbolsReason::Damaged);
-    CHECK(l.table.detail() == "larger than 16 MiB");
+    CHECK(l.m_Table.Reason() == SYMBOLS_DAMAGED);
+    CHECK(l.m_Table.Detail() == "larger than 16 MiB");
   }
   SUBCASE("an address outside the image") {
-    std::wstring p = temp_file(L"gtasamf-outside.symbols.txt");
-    write_file(p, own_symbols(sha, hex(preferred_base() + img.size) +
-                                       " past_the_end\n"));
-    SymbolsLoad l = load_symbols_file_win32(p, img, sha);
+    std::wstring p = TempFile(L"gtasamf-outside.symbols.txt");
+    WriteTestFile(p, OwnSymbols(sha, Hex(PreferredBase() + img.m_nSize) +
+                                         " past_the_end\n"));
+    CSymbolsLoad l = LoadSymbolsFileWin32(p, img, sha);
     DeleteFileW(p.c_str());
-    CHECK(l.table.reason() == SymbolsReason::Damaged);
-    CHECK(l.table.line() == 3);
-    CHECK(l.table.detail() == "address outside the image");
+    CHECK(l.m_Table.Reason() == SYMBOLS_DAMAGED);
+    CHECK(l.m_Table.Line() == 3);
+    CHECK(l.m_Table.Detail() == "address outside the image");
   }
   SUBCASE("unreadable: opened exclusively by another handle") {
-    std::wstring p = temp_file(L"gtasamf-locked.symbols.txt");
-    write_file(p, own_symbols(sha));
-    HANDLE lock = CreateFileW(p.c_str(), GENERIC_READ | GENERIC_WRITE, 0,
-                              nullptr, OPEN_EXISTING, 0, nullptr);
-    REQUIRE(lock != INVALID_HANDLE_VALUE);
-    SymbolsLoad l = load_symbols_file_win32(p, img, sha);
-    CloseHandle(lock);
+    std::wstring p = TempFile(L"gtasamf-locked.symbols.txt");
+    WriteTestFile(p, OwnSymbols(sha));
+    HANDLE pLock = CreateFileW(p.c_str(), GENERIC_READ | GENERIC_WRITE, 0,
+                               nullptr, OPEN_EXISTING, 0, nullptr);
+    REQUIRE(pLock != INVALID_HANDLE_VALUE);
+    CSymbolsLoad l = LoadSymbolsFileWin32(p, img, sha);
+    CloseHandle(pLock);
     DeleteFileW(p.c_str());
-    CHECK(l.table.reason() == SymbolsReason::Unreadable);
-    CHECK(l.os_error == ERROR_SHARING_VIOLATION);
+    CHECK(l.m_Table.Reason() == SYMBOLS_UNREADABLE);
+    CHECK(l.m_nOsError == ERROR_SHARING_VIOLATION);
   }
 }

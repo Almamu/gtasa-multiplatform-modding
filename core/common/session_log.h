@@ -36,74 +36,74 @@ namespace gtasamf {
 
 // Where the backend writes the session log's bytes: whole lines, one call per
 // batch. Destroying it closes the file.
-class LogFile {
+class CLogFile {
 public:
-  virtual ~LogFile() = default;
-  virtual void append(std::string_view bytes) noexcept = 0;
+  virtual ~CLogFile() = default;
+  virtual void Append(std::string_view bytes) noexcept = 0;
 };
 
-struct HostLog {
-  gtasamf_host_log_fn fn = nullptr;
-  void *user = nullptr;
+struct CHostLog {
+  gtasamf_host_log_fn m_pFn = nullptr;
+  void *m_pUser = nullptr;
 };
 
 // The host's logger from the loader's info: only an ABI 1.2 (or later) info has
 // one.
-HostLog host_log_from(const gtasamf_loader_info &info) noexcept;
+CHostLog HostLogFrom(const gtasamf_loader_info &info) noexcept;
 
-class SessionLog {
+class CSessionLog {
 public:
   using Clock =
       gtasamf_time (*)() noexcept; // local time, for each line's timestamp
-  static constexpr size_t default_queue_bytes = 256 * 1024;
+  static constexpr size_t DEFAULT_QUEUE_BYTES = 256 * 1024;
 
-  explicit SessionLog(Clock clock,
-                      size_t queue_bytes = default_queue_bytes) noexcept;
-  ~SessionLog();
-  SessionLog(const SessionLog &) = delete;
-  SessionLog &operator=(const SessionLog &) = delete;
+  explicit CSessionLog(Clock pClock,
+                       size_t queueBytes = DEFAULT_QUEUE_BYTES) noexcept;
+  ~CSessionLog();
+  CSessionLog(const CSessionLog &) = delete;
+  CSessionLog &operator=(const CSessionLog &) = delete;
 
   // file may be null (no session.log: only the host's logger, if any, gets the
   // lines).
-  void open(std::unique_ptr<LogFile> file, HostLog host) noexcept;
-  void write(LogLevel level, std::string_view event,
+  void Open(std::unique_ptr<CLogFile> file, CHostLog host) noexcept;
+  void Write(eLogLevel level, std::string_view event,
              std::string_view message) noexcept;
 
-  void go_async() noexcept; // from now on the file's lines are queued for the
-                            // writer thread
-  void go_sync() noexcept;  // flush, then write at once again
-  void flush() noexcept;
+  void GoAsync() noexcept; // from now on the file's lines are queued for the
+                           // writer thread
+  void GoSync() noexcept;  // flush, then write at once again
+  void Flush() noexcept;
 
-  enum class CloseMode {
-    Join,   // wait for the writer thread to finish (up to 2 s), as at a normal
-            // exit
-    Detach, // wait for it to stop writing, but don't join it (under the Windows
-            // loader lock)
-    Abandon, // don't wait at all: the process is exiting and the thread is
-             // already gone
+  enum eCloseMode {
+    CLOSE_JOIN,    // wait for the writer thread to finish (up to 2 s), as at a
+                   // normal exit
+    CLOSE_DETACH,  // wait for it to stop writing, but don't join it (under the
+                   // Windows loader lock)
+    CLOSE_ABANDON, // don't wait at all: the process is exiting and the thread
+                   // is already gone
   };
   // Flushes, stops the writer thread and closes the file. The host's logger is
   // never called after close() returns.
-  void close(CloseMode mode = CloseMode::Join) noexcept;
+  void Close(eCloseMode mode = CLOSE_JOIN) noexcept;
 
   uint64_t
-  dropped() const noexcept; // lines dropped for a full queue since open()
-  bool writer_started() const noexcept { return thread_.joinable(); }
+  Dropped() const noexcept; // lines dropped for a full queue since open()
+  bool WriterStarted() const noexcept { return m_Thread.joinable(); }
 
-  struct State; // shared with the writer thread, which may outlive a close()
-                // that gave up
+  struct CState; // shared with the writer thread, which may outlive a close()
+                 // that gave up
 
 private:
-  void write_now(const std::string &line) noexcept;
+  void WriteNow(const std::string &line) noexcept;
 
-  Clock clock_;
-  size_t queue_bytes_;
-  std::shared_ptr<State> state_;
-  HostLog host_;
-  mutable std::mutex order_; // the host gets the lines in the file's order
-  bool async_ = false;
-  bool thread_failed_ = false;
-  std::thread thread_;
+  Clock m_pClock;
+  size_t m_nQueueBytes;
+  std::shared_ptr<CState> m_State;
+  CHostLog m_Host;
+  mutable std::mutex m_Order; // the host gets the lines in the file's order
+  bool m_bAsync = false;
+  bool m_bThreadFailed = false;
+  std::thread m_Thread;
 };
 
 } // namespace gtasamf

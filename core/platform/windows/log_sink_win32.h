@@ -10,8 +10,8 @@
 namespace gtasamf::pc {
 
 // Opens path for appending. Null for a null path or a failure: no session.log.
-std::unique_ptr<LogFile> open_log_file(const wchar_t *path) noexcept;
+std::unique_ptr<CLogFile> OpenLogFile(const wchar_t *pPath) noexcept;
 
-gtasamf_time local_time() noexcept;
+gtasamf_time LocalTime() noexcept;
 
 } // namespace gtasamf::pc

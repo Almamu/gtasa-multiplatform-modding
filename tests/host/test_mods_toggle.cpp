@@ -11,127 +11,127 @@ using namespace mods_test;
 
 namespace {
 
-void strict(ModsFixture &f, const std::string &id) {
-  fs::create_directories(f.root / "gtasamf" / "mod-data" / id);
-  std::ofstream(f.root / "gtasamf" / "mod-data" / id / "settings.ini")
+void Strict(CModsFixture &f, const std::string &id) {
+  fs::create_directories(f.m_Root / "gtasamf" / "mod-data" / id);
+  std::ofstream(f.m_Root / "gtasamf" / "mod-data" / id / "settings.ini")
       << "conformance.strict=1\n";
-  f.game.position = Vec3{1, 2, 3};
-  f.game.status = PlayerStatus{100, 0, 0, 0};
-  f.game.zones = {ZoneInfo{}, ZoneInfo{}};
+  f.m_Game.m_Position = CVec3{1, 2, 3};
+  f.m_Game.m_Status = CPlayerStatus{100, 0, 0, 0};
+  f.m_Game.m_Zones = {CZoneSummary{}, CZoneSummary{}};
 }
 
 } // namespace
 
 TEST_CASE("toggle: off during a game unloads the mod and removes all it made") {
-  ModsFixture f;
-  f.install("conformance-c");
-  strict(f, "conformance-c");
-  REQUIRE(f.start());
-  f.run_frames(3);
+  CModsFixture f;
+  f.Install("conformance-c");
+  Strict(f, "conformance-c");
+  REQUIRE(f.Start());
+  f.RunFrames(3);
   const OwnerId owner = 0;
-  REQUIRE(f.game.blips.size() == 1); // the kept blip
-  REQUIRE(f.manager.pages().count(owner) == 1);
-  REQUIRE(f.manager.textures().count(owner) == 1);
-  REQUIRE(f.manager.debug_entries().count(owner) == 5);
-  REQUIRE(f.manager.notifications().size() == 1);
-  REQUIRE(f.game.policy != GangPolicy::game_default());
+  REQUIRE(f.m_Game.m_Blips.size() == 1); // the kept blip
+  REQUIRE(f.m_Manager.Pages().Count(owner) == 1);
+  REQUIRE(f.m_Manager.Textures().Count(owner) == 1);
+  REQUIRE(f.m_Manager.DebugEntries().Count(owner) == 5);
+  REQUIRE(f.m_Manager.Notifications().size() == 1);
+  REQUIRE(f.m_Game.m_Policy != CGangPolicy::GameDefault());
 
-  REQUIRE(f.manager.set_enabled("conformance-c", false));
-  CHECK(f.has("MOD_LOG",
+  REQUIRE(f.m_Manager.SetEnabled("conformance-c", false));
+  CHECK(f.Has("MOD_LOG",
               "id=conformance-c DONE conformance-c")); // on_unloading ran
-  CHECK(f.has("MOD_UNLOADED", "id=conformance-c"));
-  CHECK(f.has("MOD_DISABLED", "id=conformance-c by=player"));
-  CHECK(f.game.blips.empty());
-  CHECK(f.manager.pages().count(owner) == 0);
-  CHECK(f.manager.textures().count(owner) == 0);
-  CHECK(f.manager.debug_entries().count(owner) == 0);
-  CHECK(f.manager.notifications().empty());
-  CHECK(f.game.policy == GangPolicy::game_default());
-  CHECK(f.manager.find("conformance-c")->state == ModState::Disabled);
-  CHECK(load_enabled(f.root / "gtasamf" / "mods.ini").at("conformance-c") ==
+  CHECK(f.Has("MOD_UNLOADED", "id=conformance-c"));
+  CHECK(f.Has("MOD_DISABLED", "id=conformance-c by=player"));
+  CHECK(f.m_Game.m_Blips.empty());
+  CHECK(f.m_Manager.Pages().Count(owner) == 0);
+  CHECK(f.m_Manager.Textures().Count(owner) == 0);
+  CHECK(f.m_Manager.DebugEntries().Count(owner) == 0);
+  CHECK(f.m_Manager.Notifications().empty());
+  CHECK(f.m_Game.m_Policy == CGangPolicy::GameDefault());
+  CHECK(f.m_Manager.Find("conformance-c")->m_State == MOD_STATE_DISABLED);
+  CHECK(LoadEnabled(f.m_Root / "gtasamf" / "mods.ini").at("conformance-c") ==
         false);
 
-  const auto frames = f.manager.find("conformance-c")
-                          ->stats[static_cast<int>(Event::Frame)]
-                          .calls;
-  f.run_frames(3);
-  CHECK(f.manager.find("conformance-c")
-            ->stats[static_cast<int>(Event::Frame)]
-            .calls == frames); // no events
+  const auto frames = f.m_Manager.Find("conformance-c")
+                          ->m_aStats[static_cast<int>(EVENT_FRAME)]
+                          .m_nCalls;
+  f.RunFrames(3);
+  CHECK(f.m_Manager.Find("conformance-c")
+            ->m_aStats[static_cast<int>(EVENT_FRAME)]
+            .m_nCalls == frames); // no events
   std::string why;
-  CHECK_FALSE(f.manager.set_enabled("conformance-c", false, &why));
+  CHECK_FALSE(f.m_Manager.SetEnabled("conformance-c", false, &why));
   CHECK(why == "already off");
 }
 
 TEST_CASE("toggle: on during a game sends on_loaded, then on_game_start(1)") {
-  ModsFixture f;
-  f.install("test-lifecycle");
-  std::ofstream(f.root / "gtasamf" / "mods.ini")
+  CModsFixture f;
+  f.Install("test-lifecycle");
+  std::ofstream(f.m_Root / "gtasamf" / "mods.ini")
       << "[mods]\ntest-lifecycle = disabled\n";
-  REQUIRE(f.start());
-  f.run_frames(5);
-  CHECK(f.mod_log("test-lifecycle").empty());
+  REQUIRE(f.Start());
+  f.RunFrames(5);
+  CHECK(f.ModLog("test-lifecycle").empty());
 
-  REQUIRE(f.manager.set_enabled("test-lifecycle", true));
-  CHECK(f.has("MOD_ENABLED", "id=test-lifecycle by=player"));
-  CHECK(f.has("MOD_LOADED", "id=test-lifecycle"));
-  auto log = f.mod_log("test-lifecycle");
+  REQUIRE(f.m_Manager.SetEnabled("test-lifecycle", true));
+  CHECK(f.Has("MOD_ENABLED", "id=test-lifecycle by=player"));
+  CHECK(f.Has("MOD_LOADED", "id=test-lifecycle"));
+  auto log = f.ModLog("test-lifecycle");
   REQUIRE(log.size() == 3);
   CHECK(log[0].rfind("on_loaded", 0) == 0);
   CHECK(log[2].rfind("on_game_start mid_game=1 running=1", 0) == 0);
-  f.run_frames(100);
-  CHECK(f.mod_log("test-lifecycle").back() == "on_frame n=100 dt_ms=33");
-  CHECK(load_enabled(f.root / "gtasamf" / "mods.ini").at("test-lifecycle") ==
+  f.RunFrames(100);
+  CHECK(f.ModLog("test-lifecycle").back() == "on_frame n=100 dt_ms=33");
+  CHECK(LoadEnabled(f.m_Root / "gtasamf" / "mods.ini").at("test-lifecycle") ==
         true);
   std::string why;
-  CHECK_FALSE(f.manager.set_enabled("test-lifecycle", true, &why));
+  CHECK_FALSE(f.m_Manager.SetEnabled("test-lifecycle", true, &why));
   CHECK(why == "already on");
 }
 
 TEST_CASE("toggle: on in the menu sends on_loaded only; the next game starts "
           "it normally") {
-  ModsFixture f;
-  f.install("test-lifecycle");
-  REQUIRE(f.start());
-  REQUIRE(f.manager.set_enabled("test-lifecycle", false));
-  REQUIRE(f.manager.set_enabled("test-lifecycle", true));
-  CHECK(f.mod_log("test-lifecycle").size() ==
+  CModsFixture f;
+  f.Install("test-lifecycle");
+  REQUIRE(f.Start());
+  REQUIRE(f.m_Manager.SetEnabled("test-lifecycle", false));
+  REQUIRE(f.m_Manager.SetEnabled("test-lifecycle", true));
+  CHECK(f.ModLog("test-lifecycle").size() ==
         5); // loaded twice (2 lines each) + on_unloading
-  f.run_frames(1);
+  f.RunFrames(1);
   CHECK(
-      f.mod_log("test-lifecycle").back().rfind("on_game_start mid_game=0", 0) ==
+      f.ModLog("test-lifecycle").back().rfind("on_game_start mid_game=0", 0) ==
       0);
 }
 
 TEST_CASE("toggle: the states survive a restart; a new mod is on by default "
           "(FR-009)") {
-  ModsFixture f;
-  f.install("test-lifecycle");
-  f.install("conformance-c");
-  REQUIRE(f.start());
-  REQUIRE(f.manager.set_enabled("conformance-c", false));
-  f.manager.stop();
+  CModsFixture f;
+  f.Install("test-lifecycle");
+  f.Install("conformance-c");
+  REQUIRE(f.Start());
+  REQUIRE(f.m_Manager.SetEnabled("conformance-c", false));
+  f.m_Manager.Stop();
 
-  f.lines.clear();
-  f.install("conformance-cpp"); // new since the last session
-  REQUIRE(f.start());
-  CHECK(f.manager.find("conformance-c")->state == ModState::Disabled);
-  CHECK(f.manager.find("conformance-cpp")->state == ModState::Running);
-  CHECK(f.manager.find("test-lifecycle")->state == ModState::Running);
-  CHECK_FALSE(f.has("MOD_LOADED", "id=conformance-c "));
+  f.m_Lines.clear();
+  f.Install("conformance-cpp"); // new since the last session
+  REQUIRE(f.Start());
+  CHECK(f.m_Manager.Find("conformance-c")->m_State == MOD_STATE_DISABLED);
+  CHECK(f.m_Manager.Find("conformance-cpp")->m_State == MOD_STATE_RUNNING);
+  CHECK(f.m_Manager.Find("test-lifecycle")->m_State == MOD_STATE_RUNNING);
+  CHECK_FALSE(f.Has("MOD_LOADED", "id=conformance-c "));
 }
 
 TEST_CASE("toggle: a mod that failed its checks can't be turned on; unknown "
           "ids are refused") {
-  ModsFixture f;
-  fs::create_directories(f.root / "mods" / "broken");
-  std::ofstream(f.root / "mods" / "broken" / "mod.ini")
+  CModsFixture f;
+  fs::create_directories(f.m_Root / "mods" / "broken");
+  std::ofstream(f.m_Root / "mods" / "broken" / "mod.ini")
       << "[mod]\nid = broken\nname = Broken\n";
-  REQUIRE(f.start());
+  REQUIRE(f.Start());
   std::string why;
-  CHECK_FALSE(f.manager.set_enabled("broken", true, &why));
+  CHECK_FALSE(f.m_Manager.SetEnabled("broken", true, &why));
   CHECK(why == "the mod failed its checks");
-  CHECK_FALSE(f.manager.set_enabled("nope", true, &why));
+  CHECK_FALSE(f.m_Manager.SetEnabled("nope", true, &why));
   CHECK(why == "no such mod");
 }
 
@@ -141,56 +141,56 @@ TEST_CASE("toggle: a mod that failed its checks can't be turned on; unknown "
 #include "common/ui/ui_mods_window.h"
 
 TEST_CASE("Mods window rows: details, kind, state, toggles") {
-  ModsFixture f;
-  f.install("test-lifecycle");
-  f.install("conformance-lua");
-  fs::create_directories(f.root / "mods" / "broken");
-  std::ofstream(f.root / "mods" / "broken" / "mod.ini")
+  CModsFixture f;
+  f.Install("test-lifecycle");
+  f.Install("conformance-lua");
+  fs::create_directories(f.m_Root / "mods" / "broken");
+  std::ofstream(f.m_Root / "mods" / "broken" / "mod.ini")
       << "[mod]\nid = broken\nname = Broken\n";
-  REQUIRE(f.start());
-  REQUIRE(f.manager.set_enabled("conformance-lua", false));
+  REQUIRE(f.Start());
+  REQUIRE(f.m_Manager.SetEnabled("conformance-lua", false));
 
-  auto rows = gtasamf::ui::mods_rows(f.manager);
+  auto rows = gtasamf::ui::ModsRows(f.m_Manager);
   REQUIRE(rows.size() == 3);
-  CHECK(rows[0].id == "broken");
-  CHECK(rows[0].state == "failed: no mod.wasm");
-  CHECK_FALSE(rows[0].can_toggle);
-  CHECK(rows[1].id == "conformance-lua");
-  CHECK(rows[1].name == "Conformance (Lua)");
-  CHECK(rows[1].kind == "Lua");
-  CHECK(rows[1].state == "off");
-  CHECK_FALSE(rows[1].on);
-  CHECK(rows[1].can_toggle);
-  CHECK(rows[2].name == "Lifecycle test");
-  CHECK(rows[2].author == "gtasamf");
-  CHECK(rows[2].version == "1.0");
-  CHECK(rows[2].kind == "compiled");
-  CHECK(rows[2].state == "running");
-  CHECK(rows[2].on);
-  CHECK_FALSE(rows[2].loose);
+  CHECK(rows[0].m_Id == "broken");
+  CHECK(rows[0].m_State == "failed: no mod.wasm");
+  CHECK_FALSE(rows[0].m_bCanToggle);
+  CHECK(rows[1].m_Id == "conformance-lua");
+  CHECK(rows[1].m_Name == "Conformance (Lua)");
+  CHECK(rows[1].m_Kind == "Lua");
+  CHECK(rows[1].m_State == "off");
+  CHECK_FALSE(rows[1].m_bOn);
+  CHECK(rows[1].m_bCanToggle);
+  CHECK(rows[2].m_Name == "Lifecycle test");
+  CHECK(rows[2].m_Author == "gtasamf");
+  CHECK(rows[2].m_Version == "1.0");
+  CHECK(rows[2].m_Kind == "compiled");
+  CHECK(rows[2].m_State == "running");
+  CHECK(rows[2].m_bOn);
+  CHECK_FALSE(rows[2].m_bLoose);
 }
 
 #include "common/ui/ui_notifications.h"
 
 TEST_CASE(
     "toasts: three at a time, each timed from when it shows; the rest wait") {
-  ModsFixture f;
-  f.install("test-hostapi", "toasty");
-  std::ofstream(f.root / "mods" / "toasty" / "mod.ini")
+  CModsFixture f;
+  f.Install("test-hostapi", "toasty");
+  std::ofstream(f.m_Root / "mods" / "toasty" / "mod.ini")
       << "[mod]\nid = toasty\nname = toasty\n";
-  fs::create_directories(f.root / "gtasamf" / "mod-data" / "toasty");
-  std::ofstream(f.root / "gtasamf" / "mod-data" / "toasty" / "settings.ini")
+  fs::create_directories(f.m_Root / "gtasamf" / "mod-data" / "toasty");
+  std::ofstream(f.m_Root / "gtasamf" / "mod-data" / "toasty" / "settings.ini")
       << "scenario=limits\n";
-  f.game.position = Vec3{};
-  REQUIRE(f.start());
-  f.run_frames(1); // queues 8 two-second toasts
-  auto &q = f.manager.notifications();
+  f.m_Game.m_Position = CVec3{};
+  REQUIRE(f.Start());
+  f.RunFrames(1); // queues 8 two-second toasts
+  auto &q = f.m_Manager.Notifications();
   REQUIRE(q.size() == 8);
-  gtasamf::ui::update_toasts(f.manager);
+  gtasamf::ui::UpdateToasts(f.m_Manager);
   int started = 0;
-  for (const Notification &n : q)
-    started += n.until_ms != 0;
-  CHECK(started == gtasamf::ui::kVisibleToasts);
-  CHECK(q[0].until_ms >= f.manager.now_ms() + 1900);
-  CHECK(q[3].until_ms == 0);
+  for (const CNotification &n : q)
+    started += n.m_nUntilMs != 0;
+  CHECK(started == gtasamf::ui::VISIBLE_TOASTS);
+  CHECK(q[0].m_nUntilMs >= f.m_Manager.NowMs() + 1900);
+  CHECK(q[3].m_nUntilMs == 0);
 }

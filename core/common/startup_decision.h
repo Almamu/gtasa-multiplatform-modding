@@ -8,27 +8,27 @@
 
 namespace gtasamf {
 
-struct BuildMatch;    // common/build_catalog.h (exe-hash identification, the PC
-                      // DLL)
-struct DeclaredMatch; // common/declared_build.h (a host's declaration, the
-                      // embedded core)
+struct CBuildMatch; // common/build_catalog.h (exe-hash identification, the PC
+                    // DLL)
+struct CDeclaredMatch; // common/declared_build.h (a host's declaration, the
+                       // embedded core)
 
-struct StartupDecision {
-  CoreOutcome outcome;
-  LogLevel level;
-  std::string reason;
+struct CStartupDecision {
+  eCoreOutcome m_Outcome;
+  eLogLevel m_Level;
+  std::string m_Reason;
 };
 
 // Supported -> Ready/Info; Unsupported -> Refused/Warn ("build '<name>' is not
 // supported"); Unknown -> Refused/Warn ("unknown build"). In
 // startup_decision_catalog.cpp.
-StartupDecision decide_startup(const BuildMatch &match);
+CStartupDecision DecideStartup(const CBuildMatch &match);
 
 // supported -> Ready/Info; refused -> Refused/Warn with the reason. In
 // declared_build.cpp.
-StartupDecision decide_startup(const DeclaredMatch &match);
+CStartupDecision DecideStartup(const CDeclaredMatch &match);
 
 // GTASAMF_START_READY / _REFUSED / _FAILED.
-int to_start_code(CoreOutcome outcome);
+int ToStartCode(eCoreOutcome outcome);
 
 } // namespace gtasamf

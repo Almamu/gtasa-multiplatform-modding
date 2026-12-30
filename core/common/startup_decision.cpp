@@ -4,13 +4,13 @@
 
 namespace gtasamf {
 
-int to_start_code(CoreOutcome outcome) {
+int ToStartCode(eCoreOutcome outcome) {
   switch (outcome) {
-  case CoreOutcome::Ready:
+  case CORE_OUTCOME_READY:
     return GTASAMF_START_READY;
-  case CoreOutcome::Refused:
+  case CORE_OUTCOME_REFUSED:
     return GTASAMF_START_REFUSED;
-  case CoreOutcome::Failed:
+  case CORE_OUTCOME_FAILED:
     return GTASAMF_START_FAILED;
   }
   return GTASAMF_START_FAILED;

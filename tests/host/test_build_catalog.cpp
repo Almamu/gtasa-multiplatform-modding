@@ -12,15 +12,15 @@ using namespace gtasamf;
 
 namespace {
 
-std::string read_file(const std::string &path) {
+std::string ReadFile(const std::string &path) {
   std::ifstream in(path, std::ios::binary);
   std::ostringstream ss;
   ss << in.rdbuf();
   return ss.str();
 }
 
-Sha256Digest digest_of(char hex_digit) {
-  int v = hex_digit - '0';
+Sha256Digest DigestOf(char hexDigit) {
+  int v = hexDigit - '0';
   Sha256Digest d;
   d.fill(static_cast<uint8_t>(v * 16 + v));
   return d;
@@ -29,60 +29,60 @@ Sha256Digest digest_of(char hex_digit) {
 } // namespace
 
 TEST_CASE("classify against the fixture catalog") {
-  ParsedCatalog cat =
-      parse_catalog_tsv(read_file(GTASAMF_TEST_DATA_DIR "/test_catalog.tsv"));
-  REQUIRE_MESSAGE(cat.ok, cat.error);
-  REQUIRE(cat.entries.size() == 2);
+  CParsedCatalog cat =
+      ParseCatalogTsv(ReadFile(GTASAMF_TEST_DATA_DIR "/test_catalog.tsv"));
+  REQUIRE_MESSAGE(cat.m_bOk, cat.m_Error);
+  REQUIRE(cat.m_Entries.size() == 2);
 
-  BuildMatch supported =
-      classify(digest_of('1'), Platform::PcWin32X86, cat.entries);
-  CHECK(supported.kind == BuildMatch::Supported);
-  REQUIRE(supported.entry);
-  CHECK(std::string(supported.entry->name) == "Test Supported");
+  CBuildMatch supported =
+      Classify(DigestOf('1'), PLATFORM_PC_WIN32_X86, cat.m_Entries);
+  CHECK(supported.m_Kind == CBuildMatch::MATCH_SUPPORTED);
+  REQUIRE(supported.m_pEntry);
+  CHECK(std::string(supported.m_pEntry->m_pName) == "Test Supported");
 
-  BuildMatch unsupported =
-      classify(digest_of('2'), Platform::PcWin32X86, cat.entries);
-  CHECK(unsupported.kind == BuildMatch::Unsupported);
-  REQUIRE(unsupported.entry);
-  CHECK(std::string(unsupported.entry->name) == "Test Unsupported");
+  CBuildMatch unsupported =
+      Classify(DigestOf('2'), PLATFORM_PC_WIN32_X86, cat.m_Entries);
+  CHECK(unsupported.m_Kind == CBuildMatch::MATCH_UNSUPPORTED);
+  REQUIRE(unsupported.m_pEntry);
+  CHECK(std::string(unsupported.m_pEntry->m_pName) == "Test Unsupported");
 
-  BuildMatch unknown =
-      classify(digest_of('3'), Platform::PcWin32X86, cat.entries);
-  CHECK(unknown.kind == BuildMatch::Unknown);
-  CHECK(unknown.entry == nullptr);
+  CBuildMatch unknown =
+      Classify(DigestOf('3'), PLATFORM_PC_WIN32_X86, cat.m_Entries);
+  CHECK(unknown.m_Kind == CBuildMatch::MATCH_UNKNOWN);
+  CHECK(unknown.m_pEntry == nullptr);
 }
 
 TEST_CASE("a matching hash on another platform is unknown") {
   // Only one platform exists today: model "another platform" with a catalog row
   // whose platform differs from the one asked for by flipping the enum value.
-  ParsedCatalog cat =
-      parse_catalog_tsv(read_file(GTASAMF_TEST_DATA_DIR "/test_catalog.tsv"));
-  REQUIRE(cat.ok);
-  cat.entries[0].platform = static_cast<Platform>(1);
-  CHECK(classify(digest_of('1'), Platform::PcWin32X86, cat.entries).kind ==
-        BuildMatch::Unknown);
+  CParsedCatalog cat =
+      ParseCatalogTsv(ReadFile(GTASAMF_TEST_DATA_DIR "/test_catalog.tsv"));
+  REQUIRE(cat.m_bOk);
+  cat.m_Entries[0].m_Platform = static_cast<ePlatform>(1);
+  CHECK(Classify(DigestOf('1'), PLATFORM_PC_WIN32_X86, cat.m_Entries).m_Kind ==
+        CBuildMatch::MATCH_UNKNOWN);
 }
 
 TEST_CASE("parser rejects the same malformed catalogs as the generator") {
-  for (const char *bad :
+  for (const char *pBad :
        {"bad_hash", "bad_dup", "bad_class", "bad_platform", "bad_columns"}) {
-    ParsedCatalog cat = parse_catalog_tsv(
-        read_file(std::string(GTASAMF_TEST_DATA_DIR "/") + bad + ".tsv"));
-    CHECK_MESSAGE(!cat.ok, bad);
+    CParsedCatalog cat = ParseCatalogTsv(
+        ReadFile(std::string(GTASAMF_TEST_DATA_DIR "/") + pBad + ".tsv"));
+    CHECK_MESSAGE(!cat.m_bOk, pBad);
   }
 }
 
 TEST_CASE("built-in PC catalog supports the gtasa-pc-matching compact exe") {
   Sha256Digest compact{};
-  const char *hex =
+  const char *pHex =
       "23343eaae1b8ec1091477333cd21c0f59ffcb25fc0e617403c89406379362419";
   for (int i = 0; i < 32; ++i)
     compact[i] = static_cast<uint8_t>(
-        std::stoi(std::string(hex + 2 * i, 2), nullptr, 16));
-  BuildMatch m = classify(compact, Platform::PcWin32X86, builtin_catalog());
-  CHECK(m.kind == BuildMatch::Supported);
-  REQUIRE(m.entry);
-  CHECK(std::string(m.entry->name) == "PC 1.0 US (compact)");
-  CHECK(std::string(to_string(m.kind)) == "supported");
-  CHECK(std::string(to_string(Platform::PcWin32X86)) == "pc-win32-x86");
+        std::stoi(std::string(pHex + 2 * i, 2), nullptr, 16));
+  CBuildMatch m = Classify(compact, PLATFORM_PC_WIN32_X86, BuiltinCatalog());
+  CHECK(m.m_Kind == CBuildMatch::MATCH_SUPPORTED);
+  REQUIRE(m.m_pEntry);
+  CHECK(std::string(m.m_pEntry->m_pName) == "PC 1.0 US (compact)");
+  CHECK(std::string(ToString(m.m_Kind)) == "supported");
+  CHECK(std::string(ToString(PLATFORM_PC_WIN32_X86)) == "pc-win32-x86");
 }

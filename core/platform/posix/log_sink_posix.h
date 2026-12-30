@@ -11,8 +11,8 @@ namespace gtasamf::posix {
 
 // Opens path for appending (shared with the embed glue). Null for a null or
 // empty path, or an open failure: no session.log.
-std::unique_ptr<LogFile> open_log_file(const char *path) noexcept;
+std::unique_ptr<CLogFile> OpenLogFile(const char *pPath) noexcept;
 
-gtasamf_time local_time() noexcept;
+gtasamf_time LocalTime() noexcept;
 
 } // namespace gtasamf::posix

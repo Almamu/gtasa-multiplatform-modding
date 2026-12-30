@@ -8,33 +8,33 @@
 
 namespace gtasamf::ui {
 
-std::string UiRwApi::missing() const {
-  if (!raster_create)
+std::string CUiRwApi::Missing() const {
+  if (!m_pRasterCreate)
     return "raster_create";
-  if (!raster_lock)
+  if (!m_pRasterLock)
     return "raster_lock";
-  if (!raster_unlock)
+  if (!m_pRasterUnlock)
     return "raster_unlock";
-  if (!raster_destroy)
+  if (!m_pRasterDestroy)
     return "raster_destroy";
-  if (!raster_stride)
+  if (!m_pRasterStride)
     return "raster_stride";
-  if (!render_state_set)
+  if (!m_pRenderStateSet)
     return "render_state_set";
-  if (!im2d_render_indexed)
+  if (!m_pIm2dRenderIndexed)
     return "im2d_render_indexed";
-  if (!near_screen_z)
+  if (!m_pNearScreenZ)
     return "near_screen_z";
-  if (!recip_near_z)
+  if (!m_pRecipNearZ)
     return "recip_near_z";
-  if (vertex_size == 0)
+  if (m_nVertexSize == 0)
     return "vertex_size";
-  if (!write_vertex)
+  if (!m_pWriteVertex)
     return "write_vertex";
   return {};
 }
 
-uint32_t imgui_to_argb(uint32_t col) {
+uint32_t ImguiToArgb(uint32_t col) {
   const uint32_t r = (col >> IM_COL32_R_SHIFT) & 0xff;
   const uint32_t g = (col >> IM_COL32_G_SHIFT) & 0xff;
   const uint32_t b = (col >> IM_COL32_B_SHIFT) & 0xff;
@@ -44,46 +44,47 @@ uint32_t imgui_to_argb(uint32_t col) {
 
 namespace {
 
-ClipVertex lerp(const ClipVertex &a, const ClipVertex &b, float t) {
-  ClipVertex r;
-  r.x = a.x + (b.x - a.x) * t;
-  r.y = a.y + (b.y - a.y) * t;
-  r.u = a.u + (b.u - a.u) * t;
-  r.v = a.v + (b.v - a.v) * t;
+CClipVertex Lerp(const CClipVertex &a, const CClipVertex &b, float t) {
+  CClipVertex r;
+  r.m_fX = a.m_fX + (b.m_fX - a.m_fX) * t;
+  r.m_fY = a.m_fY + (b.m_fY - a.m_fY) * t;
+  r.m_fU = a.m_fU + (b.m_fU - a.m_fU) * t;
+  r.m_fV = a.m_fV + (b.m_fV - a.m_fV) * t;
   uint32_t c = 0;
   for (int s = 0; s < 32; s += 8) {
-    const float ca = static_cast<float>((a.col >> s) & 0xff);
-    const float cb = static_cast<float>((b.col >> s) & 0xff);
+    const float ca = static_cast<float>((a.m_nCol >> s) & 0xff);
+    const float cb = static_cast<float>((b.m_nCol >> s) & 0xff);
     c |= static_cast<uint32_t>(ca + (cb - ca) * t + 0.5f) << s;
   }
-  r.col = c;
+  r.m_nCol = c;
   return r;
 }
 
 // One Sutherland–Hodgman pass against the half-plane where dist(v) >= 0.
 template <typename Dist>
-void clip_pass(const std::vector<ClipVertex> &in, std::vector<ClipVertex> &out,
-               Dist dist) {
+void ClipPass(const std::vector<CClipVertex> &in, std::vector<CClipVertex> &out,
+              Dist dist) {
   out.clear();
   const size_t n = in.size();
   for (size_t i = 0; i < n; ++i) {
-    const ClipVertex &cur = in[i];
-    const ClipVertex &nxt = in[(i + 1) % n];
+    const CClipVertex &cur = in[i];
+    const CClipVertex &nxt = in[(i + 1) % n];
     const float dc = dist(cur), dn = dist(nxt);
     if (dc >= 0)
       out.push_back(cur);
     if ((dc >= 0) != (dn >= 0))
-      out.push_back(lerp(cur, nxt, dc / (dc - dn)));
+      out.push_back(Lerp(cur, nxt, dc / (dc - dn)));
   }
 }
 
 } // namespace
 
-void clip_triangle(const ClipVertex &a, const ClipVertex &b,
-                   const ClipVertex &c, const ClipRect &rect,
-                   std::vector<ClipVertex> &out) {
-  auto inside = [&](const ClipVertex &v) {
-    return v.x >= rect.x1 && v.x <= rect.x2 && v.y >= rect.y1 && v.y <= rect.y2;
+void ClipTriangle(const CClipVertex &a, const CClipVertex &b,
+                  const CClipVertex &c, const CClipRect &rect,
+                  std::vector<CClipVertex> &out) {
+  auto inside = [&](const CClipVertex &v) {
+    return v.m_fX >= rect.m_fX1 && v.m_fX <= rect.m_fX2 &&
+           v.m_fY >= rect.m_fY1 && v.m_fY <= rect.m_fY2;
   };
   if (inside(a) && inside(b) && inside(c)) {
     out.push_back(a);
@@ -92,17 +93,17 @@ void clip_triangle(const ClipVertex &a, const ClipVertex &b,
     return;
   }
   // trivially outside one edge
-  if ((a.x < rect.x1 && b.x < rect.x1 && c.x < rect.x1) ||
-      (a.x > rect.x2 && b.x > rect.x2 && c.x > rect.x2) ||
-      (a.y < rect.y1 && b.y < rect.y1 && c.y < rect.y1) ||
-      (a.y > rect.y2 && b.y > rect.y2 && c.y > rect.y2))
+  if ((a.m_fX < rect.m_fX1 && b.m_fX < rect.m_fX1 && c.m_fX < rect.m_fX1) ||
+      (a.m_fX > rect.m_fX2 && b.m_fX > rect.m_fX2 && c.m_fX > rect.m_fX2) ||
+      (a.m_fY < rect.m_fY1 && b.m_fY < rect.m_fY1 && c.m_fY < rect.m_fY1) ||
+      (a.m_fY > rect.m_fY2 && b.m_fY > rect.m_fY2 && c.m_fY > rect.m_fY2))
     return;
 
-  std::vector<ClipVertex> p{a, b, c}, q;
-  clip_pass(p, q, [&](const ClipVertex &v) { return v.x - rect.x1; });
-  clip_pass(q, p, [&](const ClipVertex &v) { return rect.x2 - v.x; });
-  clip_pass(p, q, [&](const ClipVertex &v) { return v.y - rect.y1; });
-  clip_pass(q, p, [&](const ClipVertex &v) { return rect.y2 - v.y; });
+  std::vector<CClipVertex> p{a, b, c}, q;
+  ClipPass(p, q, [&](const CClipVertex &v) { return v.m_fX - rect.m_fX1; });
+  ClipPass(q, p, [&](const CClipVertex &v) { return rect.m_fX2 - v.m_fX; });
+  ClipPass(p, q, [&](const CClipVertex &v) { return v.m_fY - rect.m_fY1; });
+  ClipPass(q, p, [&](const CClipVertex &v) { return rect.m_fY2 - v.m_fY; });
   for (size_t i = 1; i + 1 < p.size(); ++i) { // a convex polygon: a fan
     out.push_back(p[0]);
     out.push_back(p[i]);
@@ -110,95 +111,96 @@ void clip_triangle(const ClipVertex &a, const ClipVertex &b,
   }
 }
 
-bool UiRenderer::init(const UiRwApi &api) {
-  const std::string m = api.missing();
+bool CUiRenderer::Init(const CUiRwApi &api) {
+  const std::string m = api.Missing();
   if (!m.empty()) {
-    fail("rw-api-incomplete " + m);
+    Fail("rw-api-incomplete " + m);
     return false;
   }
-  api_ = api;
-  available_ = true;
-  reason_.clear();
+  m_Api = api;
+  m_bAvailable = true;
+  m_Reason.clear();
   return true;
 }
 
-void UiRenderer::fail(std::string why) {
-  available_ = false;
-  reason_ = std::move(why);
+void CUiRenderer::Fail(std::string why) {
+  m_bAvailable = false;
+  m_Reason = std::move(why);
 }
 
-bool UiRenderer::upload(ImTextureData *tex, void *raster) {
-  unsigned char *dst = api_.raster_lock(
-      raster, 0, rw::kRasterLockWrite | rw::kRasterLockNoFetch);
-  if (!dst)
+bool CUiRenderer::Upload(ImTextureData *pTex, void *pRaster) {
+  unsigned char *pDst = m_Api.m_pRasterLock(
+      pRaster, 0, rw::RASTER_LOCK_WRITE | rw::RASTER_LOCK_NO_FETCH);
+  if (!pDst)
     return false;
-  const int pitch = api_.raster_stride(raster);
-  const unsigned char *src = tex->Pixels;
-  for (int y = 0; y < tex->Height; ++y) {
-    unsigned char *row = dst + static_cast<ptrdiff_t>(y) * pitch;
-    for (int x = 0; x < tex->Width; ++x) {
-      const unsigned char *s =
-          tex->BytesPerPixel == 4
-              ? src + (static_cast<size_t>(y) * tex->Width + x) * 4
+  const int pitch = m_Api.m_pRasterStride(pRaster);
+  const unsigned char *pSrc = pTex->Pixels;
+  for (int y = 0; y < pTex->Height; ++y) {
+    unsigned char *pRow = pDst + static_cast<ptrdiff_t>(y) * pitch;
+    for (int x = 0; x < pTex->Width; ++x) {
+      const unsigned char *pS =
+          pTex->BytesPerPixel == 4
+              ? pSrc + (static_cast<size_t>(y) * pTex->Width + x) * 4
               : nullptr;
       unsigned char r, g, b, a;
-      if (s) {
-        r = s[0], g = s[1], b = s[2], a = s[3];
+      if (pS) {
+        r = pS[0], g = pS[1], b = pS[2], a = pS[3];
       } else { // Alpha8: white with alpha
         r = g = b = 255;
-        a = src[static_cast<size_t>(y) * tex->Width + x];
+        a = pSrc[static_cast<size_t>(y) * pTex->Width + x];
       }
-      unsigned char *d = row + x * 4;
-      if (api_.bgra) {
-        d[0] = b, d[1] = g, d[2] = r, d[3] = a;
+      unsigned char *pD = pRow + x * 4;
+      if (m_Api.m_bBgra) {
+        pD[0] = b, pD[1] = g, pD[2] = r, pD[3] = a;
       } else {
-        d[0] = r, d[1] = g, d[2] = b, d[3] = a;
+        pD[0] = r, pD[1] = g, pD[2] = b, pD[3] = a;
       }
     }
   }
-  api_.raster_unlock(raster);
+  m_Api.m_pRasterUnlock(pRaster);
   return true;
 }
 
-void UiRenderer::update_texture(ImTextureData *tex) {
-  switch (tex->Status) {
+void CUiRenderer::UpdateTexture(ImTextureData *pTex) {
+  switch (pTex->Status) {
   case ImTextureStatus_WantCreate: {
-    void *raster =
-        api_.raster_create(tex->Width, tex->Height, 32,
-                           rw::kRasterTypeTexture | api_.raster_format);
-    if (!raster || !upload(tex, raster)) {
-      if (raster)
-        api_.raster_destroy(raster);
-      fail("atlas-failed");
+    void *pRaster =
+        m_Api.m_pRasterCreate(pTex->Width, pTex->Height, 32,
+                              rw::RASTER_TYPE_TEXTURE | m_Api.m_nRasterFormat);
+    if (!pRaster || !Upload(pTex, pRaster)) {
+      if (pRaster)
+        m_Api.m_pRasterDestroy(pRaster);
+      Fail("atlas-failed");
       return;
     }
-    rasters_.push_back(raster);
-    tex->SetTexID(
-        static_cast<ImTextureID>(reinterpret_cast<uintptr_t>(raster)));
-    tex->SetStatus(ImTextureStatus_OK);
+    m_Rasters.push_back(pRaster);
+    pTex->SetTexID(
+        static_cast<ImTextureID>(reinterpret_cast<uintptr_t>(pRaster)));
+    pTex->SetStatus(ImTextureStatus_OK);
     break;
   }
   case ImTextureStatus_WantUpdates: {
-    void *raster =
-        reinterpret_cast<void *>(static_cast<uintptr_t>(tex->GetTexID()));
-    if (!raster ||
-        !upload(tex, raster)) { // the whole texture: updates are rare and small
-      fail("atlas-failed");
+    void *pRaster =
+        reinterpret_cast<void *>(static_cast<uintptr_t>(pTex->GetTexID()));
+    if (!pRaster ||
+        !Upload(pTex,
+                pRaster)) { // the whole texture: updates are rare and small
+      Fail("atlas-failed");
       return;
     }
-    tex->SetStatus(ImTextureStatus_OK);
+    pTex->SetStatus(ImTextureStatus_OK);
     break;
   }
   case ImTextureStatus_WantDestroy: {
-    void *raster =
-        reinterpret_cast<void *>(static_cast<uintptr_t>(tex->GetTexID()));
-    if (raster) {
-      api_.raster_destroy(raster);
-      rasters_.erase(std::remove(rasters_.begin(), rasters_.end(), raster),
-                     rasters_.end());
+    void *pRaster =
+        reinterpret_cast<void *>(static_cast<uintptr_t>(pTex->GetTexID()));
+    if (pRaster) {
+      m_Api.m_pRasterDestroy(pRaster);
+      m_Rasters.erase(std::remove(m_Rasters.begin(), m_Rasters.end(), pRaster),
+                      m_Rasters.end());
     }
-    tex->SetTexID(ImTextureID_Invalid);
-    tex->SetStatus(ImTextureStatus_Destroyed);
+    pTex->SetTexID(ImTextureID_Invalid);
+    pTex->SetStatus(ImTextureStatus_Destroyed);
     break;
   }
   default:
@@ -206,112 +208,118 @@ void UiRenderer::update_texture(ImTextureData *tex) {
   }
 }
 
-void UiRenderer::flush(void *raster) {
-  if (ibuf_.empty())
+void CUiRenderer::Flush(void *pRaster) {
+  if (m_Ibuf.empty())
     return;
-  api_.render_state_set(rw::kStateTextureRaster, raster);
-  api_.im2d_render_indexed(rw::kPrimTriList, vbuf_.data(),
-                           static_cast<int>(vbuf_.size() / api_.vertex_size),
-                           ibuf_.data(), static_cast<int>(ibuf_.size()));
-  vbuf_.clear();
-  ibuf_.clear();
+  m_Api.m_pRenderStateSet(rw::STATE_TEXTURE_RASTER, pRaster);
+  m_Api.m_pIm2dRenderIndexed(
+      rw::PRIM_TRI_LIST, m_Vbuf.data(),
+      static_cast<int>(m_Vbuf.size() / m_Api.m_nVertexSize), m_Ibuf.data(),
+      static_cast<int>(m_Ibuf.size()));
+  m_Vbuf.clear();
+  m_Ibuf.clear();
 }
 
-void UiRenderer::render(ImDrawData *data) {
-  if (!available_ || !data)
+void CUiRenderer::Render(ImDrawData *pData) {
+  if (!m_bAvailable || !pData)
     return;
-  if (data->Textures)
-    for (ImTextureData *tex : *data->Textures) {
-      if (tex->Status != ImTextureStatus_OK)
-        update_texture(tex);
-      if (!available_)
+  if (pData->Textures)
+    for (ImTextureData *pTex : *pData->Textures) {
+      if (pTex->Status != ImTextureStatus_OK)
+        UpdateTexture(pTex);
+      if (!m_bAvailable)
         return;
     }
-  if (data->CmdLists.Size == 0)
+  if (pData->CmdLists.Size == 0)
     return;
 
   // the game's states, put back after (research R4)
-  static const int kStates[] = {
-      rw::kStateTextureRaster,     rw::kStateTextureAddress,
-      rw::kStateZTestEnable,       rw::kStateShadeMode,
-      rw::kStateZWriteEnable,      rw::kStateTextureFilter,
-      rw::kStateSrcBlend,          rw::kStateDestBlend,
-      rw::kStateVertexAlphaEnable, rw::kStateFogEnable,
-      rw::kStateCullMode};
+  static const int kStates[] = {rw::STATE_TEXTURE_RASTER,
+                                rw::STATE_TEXTURE_ADDRESS,
+                                rw::STATE_Z_TEST_ENABLE,
+                                rw::STATE_SHADE_MODE,
+                                rw::STATE_Z_WRITE_ENABLE,
+                                rw::STATE_TEXTURE_FILTER,
+                                rw::STATE_SRC_BLEND,
+                                rw::STATE_DEST_BLEND,
+                                rw::STATE_VERTEX_ALPHA_ENABLE,
+                                rw::STATE_FOG_ENABLE,
+                                rw::STATE_CULL_MODE};
   intptr_t saved[sizeof(kStates) / sizeof(kStates[0])] = {};
-  if (api_.render_state_get)
+  if (m_Api.m_pRenderStateGet)
     for (size_t i = 0; i < sizeof(kStates) / sizeof(kStates[0]); ++i)
-      api_.render_state_get(kStates[i], &saved[i]);
+      m_Api.m_pRenderStateGet(kStates[i], &saved[i]);
 
   auto set = [&](int s, intptr_t v) {
-    api_.render_state_set(s, reinterpret_cast<void *>(v));
+    m_Api.m_pRenderStateSet(s, reinterpret_cast<void *>(v));
   };
-  set(rw::kStateZTestEnable, 0);
-  set(rw::kStateZWriteEnable, 0);
-  set(rw::kStateShadeMode, rw::kShadeGouraud);
-  set(rw::kStateVertexAlphaEnable, 1);
-  set(rw::kStateSrcBlend, rw::kBlendSrcAlpha);
-  set(rw::kStateDestBlend, rw::kBlendInvSrcAlpha);
-  set(rw::kStateFogEnable, 0);
-  set(rw::kStateCullMode, rw::kCullNone);
-  set(rw::kStateTextureAddress, rw::kAddressClamp);
-  set(rw::kStateTextureFilter, rw::kFilterLinear);
+  set(rw::STATE_Z_TEST_ENABLE, 0);
+  set(rw::STATE_Z_WRITE_ENABLE, 0);
+  set(rw::STATE_SHADE_MODE, rw::SHADE_GOURAUD);
+  set(rw::STATE_VERTEX_ALPHA_ENABLE, 1);
+  set(rw::STATE_SRC_BLEND, rw::BLEND_SRC_ALPHA);
+  set(rw::STATE_DEST_BLEND, rw::BLEND_INV_SRC_ALPHA);
+  set(rw::STATE_FOG_ENABLE, 0);
+  set(rw::STATE_CULL_MODE, rw::CULL_NONE);
+  set(rw::STATE_TEXTURE_ADDRESS, rw::ADDRESS_CLAMP);
+  set(rw::STATE_TEXTURE_FILTER, rw::FILTER_LINEAR);
 
-  const float z = api_.near_screen_z();
-  const float rhw = api_.recip_near_z();
-  const ImVec2 off = data->DisplayPos;
-  const ImVec2 scale = data->FramebufferScale;
+  const float z = m_Api.m_pNearScreenZ();
+  const float rhw = m_Api.m_pRecipNearZ();
+  const ImVec2 off = pData->DisplayPos;
+  const ImVec2 scale = pData->FramebufferScale;
 
-  for (int n = 0; n < data->CmdLists.Size; ++n) {
-    const ImDrawList *list = data->CmdLists[n];
-    for (const ImDrawCmd &cmd : list->CmdBuffer) {
+  for (int n = 0; n < pData->CmdLists.Size; ++n) {
+    const ImDrawList *pList = pData->CmdLists[n];
+    for (const ImDrawCmd &cmd : pList->CmdBuffer) {
       if (cmd.UserCallback)
         continue;
-      void *raster =
+      void *pRaster =
           reinterpret_cast<void *>(static_cast<uintptr_t>(cmd.GetTexID()));
-      const ClipRect rect{(cmd.ClipRect.x - off.x) * scale.x,
-                          (cmd.ClipRect.y - off.y) * scale.y,
-                          (cmd.ClipRect.z - off.x) * scale.x,
-                          (cmd.ClipRect.w - off.y) * scale.y};
-      if (rect.x2 <= rect.x1 || rect.y2 <= rect.y1)
+      const CClipRect rect{(cmd.ClipRect.x - off.x) * scale.x,
+                           (cmd.ClipRect.y - off.y) * scale.y,
+                           (cmd.ClipRect.z - off.x) * scale.x,
+                           (cmd.ClipRect.w - off.y) * scale.y};
+      if (rect.m_fX2 <= rect.m_fX1 || rect.m_fY2 <= rect.m_fY1)
         continue;
       for (unsigned int e = 0; e + 2 < cmd.ElemCount; e += 3) {
-        ClipVertex tri[3];
+        CClipVertex tri[3];
         for (int k = 0; k < 3; ++k) {
           const ImDrawVert &v =
-              list->VtxBuffer[cmd.VtxOffset +
-                              list->IdxBuffer[cmd.IdxOffset + e + k]];
+              pList->VtxBuffer[cmd.VtxOffset +
+                               pList->IdxBuffer[cmd.IdxOffset + e + k]];
           tri[k] = {(v.pos.x - off.x) * scale.x, (v.pos.y - off.y) * scale.y,
                     v.uv.x, v.uv.y, v.col};
         }
-        scratch_.clear();
-        clip_triangle(tri[0], tri[1], tri[2], rect, scratch_);
-        if (ibuf_.size() + scratch_.size() > 0xFFF0)
-          flush(raster); // 16-bit indices
-        for (const ClipVertex &cv : scratch_) {
-          const size_t at = vbuf_.size();
-          vbuf_.resize(at + api_.vertex_size);
-          api_.write_vertex(vbuf_.data() + at, cv.x, cv.y, z, rhw,
-                            imgui_to_argb(cv.col), cv.u, cv.v);
-          ibuf_.push_back(static_cast<unsigned short>(at / api_.vertex_size));
+        m_Scratch.clear();
+        ClipTriangle(tri[0], tri[1], tri[2], rect, m_Scratch);
+        if (m_Ibuf.size() + m_Scratch.size() > 0xFFF0)
+          Flush(pRaster); // 16-bit indices
+        for (const CClipVertex &cv : m_Scratch) {
+          const size_t at = m_Vbuf.size();
+          m_Vbuf.resize(at + m_Api.m_nVertexSize);
+          m_Api.m_pWriteVertex(m_Vbuf.data() + at, cv.m_fX, cv.m_fY, z, rhw,
+                               ImguiToArgb(cv.m_nCol), cv.m_fU, cv.m_fV);
+          m_Ibuf.push_back(
+              static_cast<unsigned short>(at / m_Api.m_nVertexSize));
         }
       }
-      flush(raster);
+      Flush(pRaster);
     }
   }
 
-  if (api_.render_state_get)
+  if (m_Api.m_pRenderStateGet)
     for (size_t i = 0; i < sizeof(kStates) / sizeof(kStates[0]); ++i)
       set(kStates[i], saved[i]);
 }
 
-void UiRenderer::shutdown(bool release_rw) {
-  if (release_rw)
-    for (void *r : rasters_)
-      api_.raster_destroy(r);
-  rasters_.clear();
-  available_ = false;
-  reason_ = "shut down";
+void CUiRenderer::Shutdown(bool releaseRw) {
+  if (releaseRw)
+    for (void *pR : m_Rasters)
+      m_Api.m_pRasterDestroy(pR);
+  m_Rasters.clear();
+  m_bAvailable = false;
+  m_Reason = "shut down";
 }
 
 } // namespace gtasamf::ui

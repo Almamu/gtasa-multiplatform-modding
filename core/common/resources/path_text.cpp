@@ -9,7 +9,7 @@
 
 namespace gtasamf::resources {
 
-std::optional<std::string> ansi(const std::filesystem::path &p) {
+std::optional<std::string> Ansi(const std::filesystem::path &p) {
 #if defined(_WIN32)
   const std::wstring &w = p.native();
   if (w.empty())
@@ -26,7 +26,7 @@ std::optional<std::string> ansi(const std::filesystem::path &p) {
     return std::nullopt;
   return out;
 #else
-  return utf8(p);
+  return Utf8(p);
 #endif
 }
 

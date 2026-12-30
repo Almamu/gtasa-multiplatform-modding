@@ -10,48 +10,48 @@
 namespace gtasamf::resources {
 namespace {
 
-uint32_t u32(const uint8_t *p) {
-  return p[0] | (p[1] << 8) | (p[2] << 16) | (uint32_t(p[3]) << 24);
+uint32_t U32(const uint8_t *p_) {
+  return p_[0] | (p_[1] << 8) | (p_[2] << 16) | (uint32_t(p_[3]) << 24);
 }
-uint16_t u16(const uint8_t *p) {
-  return static_cast<uint16_t>(p[0] | (p[1] << 8));
+uint16_t U16(const uint8_t *p_) {
+  return static_cast<uint16_t>(p_[0] | (p_[1] << 8));
 }
 
-constexpr uint32_t kMaxEntries = 65536;
+constexpr uint32_t MAX_ENTRIES = 65536;
 
 } // namespace
 
-std::optional<ImgDirectory> parse_img_directory(const uint8_t *bytes,
-                                                size_t size) {
-  if (size < 8 || std::memcmp(bytes, "VER2", 4) != 0)
+std::optional<CImgDirectory> ParseImgDirectory(const uint8_t *pBytes,
+                                               size_t size) {
+  if (size < 8 || std::memcmp(pBytes, "VER2", 4) != 0)
     return std::nullopt;
-  const uint32_t count = u32(bytes + 4);
-  if (count > kMaxEntries || size < 8 + size_t(count) * 32)
+  const uint32_t count = U32(pBytes + 4);
+  if (count > MAX_ENTRIES || size < 8 + size_t(count) * 32)
     return std::nullopt;
-  ImgDirectory d;
-  d.entries.reserve(count);
+  CImgDirectory d;
+  d.m_Entries.reserve(count);
   for (uint32_t i = 0; i < count; ++i) {
-    const uint8_t *e = bytes + 8 + size_t(i) * 32;
-    ImgEntry entry;
-    entry.posn = u32(e);
-    const uint16_t stream_size = u16(e + 4), real_size = u16(e + 6);
-    entry.size = real_size ? real_size : stream_size;
-    const char *name = reinterpret_cast<const char *>(e + 8);
+    const uint8_t *pE = pBytes + 8 + size_t(i) * 32;
+    CImgEntry entry;
+    entry.m_nPosn = U32(pE);
+    const uint16_t streamSize = U16(pE + 4), realSize = U16(pE + 6);
+    entry.m_nSize = realSize ? realSize : streamSize;
+    const char *pName = reinterpret_cast<const char *>(pE + 8);
     size_t len = 0;
-    while (len < 24 && name[len] != '\0')
+    while (len < 24 && pName[len] != '\0')
       ++len;
-    entry.name.assign(name, len);
-    for (char &c : entry.name)
+    entry.m_Name.assign(pName, len);
+    for (char &c : entry.m_Name)
       c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    if (entry.posn + entry.size > d.end_sector)
-      d.end_sector = entry.posn + entry.size;
-    d.entries.push_back(std::move(entry));
+    if (entry.m_nPosn + entry.m_nSize > d.m_nEndSector)
+      d.m_nEndSector = entry.m_nPosn + entry.m_nSize;
+    d.m_Entries.push_back(std::move(entry));
   }
   return d;
 }
 
-std::optional<ImgDirectory>
-read_img_directory(const std::filesystem::path &archive) {
+std::optional<CImgDirectory>
+ReadImgDirectory(const std::filesystem::path &archive) {
   std::ifstream f(archive, std::ios::binary);
   if (!f)
     return std::nullopt;
@@ -60,15 +60,15 @@ read_img_directory(const std::filesystem::path &archive) {
     return std::nullopt;
   if (std::memcmp(head, "VER2", 4) != 0)
     return std::nullopt;
-  const uint32_t count = u32(head + 4);
-  if (count > kMaxEntries)
+  const uint32_t count = U32(head + 4);
+  if (count > MAX_ENTRIES)
     return std::nullopt;
   std::vector<uint8_t> bytes(8 + size_t(count) * 32);
   std::memcpy(bytes.data(), head, 8);
   if (!f.read(reinterpret_cast<char *>(bytes.data() + 8),
               std::streamsize(count) * 32))
     return std::nullopt;
-  return parse_img_directory(bytes.data(), bytes.size());
+  return ParseImgDirectory(bytes.data(), bytes.size());
 }
 
 } // namespace gtasamf::resources
