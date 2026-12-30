@@ -35,6 +35,8 @@ struct StreamingProblem {
 class StreamingOverrides {
 public:
     explicit StreamingOverrides(StreamingAccess& access);
+    // A read the core couldn't make (the reader thread calls it): "key=... file=... offset=... sectors=... got=..."
+    void on_read_failed(std::function<void(const std::string&)> report) { read_failed_ = std::move(report); }
     ~StreamingOverrides();
 
     // After the game loaded archive `image`'s directory (CStreaming::LoadCdDirectory(char const*,int),
@@ -84,6 +86,7 @@ private:
         std::filesystem::path file;
         std::uint32_t sectors;
         std::uint64_t offset;
+        std::string key;
     };
     enum class Channel { Idle, Busy, Done, Failed };
 
@@ -106,6 +109,7 @@ private:
     std::vector<int> pred_;                         // per slot: the slot whose next on CD it is, or -1
     std::vector<StreamingProblem> problems_;
     std::set<std::string> matched_; // named keys applied to an archive's slot
+    std::function<void(const std::string&)> read_failed_;
     const Index* kept_index_ = nullptr; // the latest index (snapshots live until the session stops)
     std::set<int> kept_checked_;         // archives kept_apart has looked at
 

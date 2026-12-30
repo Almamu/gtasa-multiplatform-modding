@@ -182,6 +182,7 @@ void set_streaming(StreamingAccess* access)
     if (!g || !g->kinds.archives || !access) return;
     g->access = access;
     g->streaming = std::make_unique<StreamingOverrides>(*access);
+    g->streaming->on_read_failed([](const std::string& m) { write(LogLevel::Warn, "PACK_PROBLEM", m + " problem=read-failed"); });
 }
 
 StreamingOverrides* streaming() { return g ? g->streaming.get() : nullptr; }

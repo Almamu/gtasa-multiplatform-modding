@@ -1,5 +1,6 @@
 // Spec 008: archive entries from packs (research R2, R6).
 #include "common/resources/streaming_overrides.h"
+#include "common/resources/path_text.h"
 
 #include <algorithm>
 #include <cstring>
@@ -264,7 +265,7 @@ bool StreamingOverrides::read(int channel, void* buffer, std::uint32_t posn, std
     {
         std::lock_guard<std::mutex> lock(mutex_);
         channels_[channel] = Channel::Busy;
-        jobs_.push_back({channel, buffer, it->second.file, sectors, it->second.offset});
+        jobs_.push_back({channel, buffer, it->second.file, sectors, it->second.offset, it->second.key});
     }
     cv_.notify_all();
     return true;
@@ -371,6 +372,10 @@ void StreamingOverrides::reader_main()
         }
         done_cv_.notify_all();
         access_.read_completed(job.channel, ok);
+        if (!ok && read_failed_)
+            read_failed_("key=\"" + job.key + "\" file=\"" + utf8(job.file.filename()) + "\" offset=" +
+                         std::to_string(job.offset) + " sectors=" + std::to_string(job.sectors) +
+                         " opened=" + (f.is_open() ? "1" : "0"));
     }
 }
 
