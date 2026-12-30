@@ -75,7 +75,7 @@ std::vector<ListItem> merge_list(const std::vector<ListItem>& saved, const std::
         if (present.count(i.id) && listed.insert(i.id).second) out.push_back(i);
     for (const Entry& e : found)
         if (!listed.count(e.id)) {
-            out.push_back({e.id, true});
+            out.push_back({e.id, !e.modloader_ignored}); // new: on, unless modloader.ini ignores it
             listed.insert(e.id);
         }
     return out;

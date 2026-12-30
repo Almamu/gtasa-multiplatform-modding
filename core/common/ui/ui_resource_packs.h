@@ -14,7 +14,8 @@ namespace gtasamf::ui {
 
 struct PackRow {
     std::string id, name, folder, author, version, description;
-    bool is_mod = false;
+    bool is_mod = false, is_modloader = false;
+    std::size_t not_served = 0; // modloader mods: files gtasamf doesn't serve (scripts, data...)
     bool on = false;
     std::size_t files = 0, in_use = 0;
     std::vector<std::string> overridden; // keys a higher entry supplies

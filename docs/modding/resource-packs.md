@@ -17,43 +17,55 @@ same file, the higher one's is used.
 A mod can carry assets as well, in `mods/<id>/resources/`, with the same layout as a pack. They
 count only while the mod is enabled and running, and the mod shows in the same list as the packs.
 
-## The layout: mirror the game's folders
+Mods made for **modloader** work too, as they are: each folder in `modloader/` (next to `mods/`) is
+an entry in the same list (see [modloader mods](#modloader-mods)).
 
-Copy a file's path from the game folder. **An archive (`.img`) becomes a folder with the same name**,
-and the files you put in it replace or add that archive's entries.
+## The layout: files go by name
+
+Put your files in whatever folders you like. gtasamf matches a model or texture **by its file name**,
+the same way the game finds them: `infernus.txd` anywhere in your pack replaces the Infernus's
+textures, and `hud.txd` anywhere replaces the HUD texture.
 
 ```text
 My Pack/
 ├── pack.ini                                  optional: name, author, version, description
-├── models/gta3.img/infernus.txd              inside models\gta3.img
-├── models/hud.txd                            the loose models\hud.txd
+├── cars/infernus.txd                         the Infernus's textures
+├── cars/infernus.dff                         its model
+├── hud.txd                                   the HUD texture
+├── player.img/coach.dff                      clothes go in a player.img folder
 ├── audio/sfx/GENRL/Bank_003/sound_012.wav    one sound
-└── audio/streams/CH/Track_004.ogg            one radio track
+└── radio/CH/Track_004.ogg                    one radio track
 ```
 
-Folder and file names can be in any case.
+Folder and file names can be in any case. Don't put two files with the same name in one pack: only
+the first (in path order) is used, and the log lists the other as a `duplicate`.
 
 ### A car's texture
 
 The Infernus's textures are `infernus.txd` inside `models\gta3.img`. Edit them with your usual TXD
-tool, then save the result as:
+tool, then put the result anywhere in your pack:
 
 ```text
-resourcepacks/Shiny Infernus/models/gta3.img/infernus.txd
+resourcepacks/Shiny Infernus/infernus.txd
 ```
 
-A model works the same way (`models/gta3.img/infernus.dff`). A `.txd` or `.dff` with a name the
-archive doesn't have is **added** to it, and the game finds it when something asks for that name.
-Entry names are at most 23 characters, with at most 20 before the dot. Other archives work too,
-`models/gta_int.img/...` and `models/player.img/...` (clothes) included. `anim/cuts.img` (cutscenes)
-isn't supported yet, and its files are listed in the log as `unknown-archive`.
+A model works the same way (`infernus.dff`), as do collisions (`.col`) and animations (`.ifp`). If
+the game has two files with that name in different archives, it uses the first one, and so does your
+pack. A `.txd` or `.dff` with a name no archive has is **added**, and the game finds it when its data
+asks for that name. A folder named like an archive (`models/gta3.img/`) is fine but makes no
+difference.
+
+**Clothes** are the exception: the game keeps `player.img` apart from its other archives, so clothes
+go in a folder named `player.img` (`player.img/coach.dff`). They can only replace clothes the game
+has. **Cutscenes** (`cuts.img/`) aren't supported yet, and the log lists their files as
+`unknown-archive`.
 
 ### A HUD texture
 
-Loose files keep their own path:
+Loose game files go by name too:
 
 ```text
-resourcepacks/Clean HUD/models/hud.txd
+resourcepacks/Clean HUD/hud.txd
 ```
 
 The HUD, the fonts and the particle textures load once, when the game starts. If you change the
@@ -62,12 +74,17 @@ order while a game is running, the window says that these changes apply at the n
 ### A sound
 
 Sounds live in the game's `audio\SFX` paks (`GENRL`, `SCRIPT`, `SPC_EA`, ...). Each pak holds
-numbered banks, and each bank holds numbered sounds. Your file names one sound, counting from 1 with
-three digits:
+numbered banks, and each bank holds numbered sounds. Your file names one sound with its last three
+folders, counting from 1:
 
 ```text
 resourcepacks/Loud Horns/audio/sfx/GENRL/Bank_003/sound_012.wav
+resourcepacks/Loud Horns/SCRIPT/Bank_7/sound_1.ogg
 ```
+
+The folders above the pak's don't matter, and the numbers can have leading zeros or not. A sound
+whose folder above `Bank_N` isn't a pak's name is taken as GENRL's, and the log warns about it
+(`pak-assumed-genrl`). That's modloader's rule too, so its sound mods work.
 
 The file can be a WAV (8- or 16-bit, mono or stereo) or an Ogg Vorbis file, at any rate up to
 65,535 Hz. Stereo is mixed down to mono, as the game's own sounds are. If your WAV has a loop point
@@ -76,10 +93,11 @@ Tools that unpack the game's audio use the same `Bank_NNN/sound_NNN` numbering.
 
 ### A radio track
 
-Tracks live in the game's `audio\streams` paks (`CH`, `CR`, `AA`, ...), numbered from 1:
+Tracks live in the game's `audio\streams` paks (`CH`, `CR`, `AA`, ...), numbered from 1. Put the
+track in a folder named like its pak:
 
 ```text
-resourcepacks/My Radio/audio/streams/CH/Track_004.ogg
+resourcepacks/My Radio/CH/Track_004.ogg
 ```
 
 On retail PC, a track must be **Ogg Vorbis**. A WAV track is reported in the log and the game's own
@@ -89,7 +107,18 @@ and lowrider minigames score by.
 ### What isn't read
 
 Data files (`.dat`, `.ide`, `.ipl`, `.cfg`, `.scm`, ...) aren't supported yet. The log lists them,
-and the game uses its own. Files that don't match a game path are listed as unknown.
+and the game uses its own. Other files are listed as unknown.
+
+## modloader mods
+
+Each folder in `modloader/` is listed as a modloader mod and read with the rules above. The first
+time gtasamf sees it, it takes the order from `modloader.ini` (higher priority first). It starts off
+if `modloader.ini` ignores it, or if its folder is named `_ignore`. After that, the order you set in
+the window is kept. gtasamf only serves models, textures, collisions, animations and sounds. The
+window shows how many of a mod's other files (scripts, data files...) aren't used.
+
+If modloader itself is installed (`modloader.asi`), gtasamf leaves the `modloader/` folder to it, so
+nothing is loaded twice. The log says so on its `PACKS` line.
 
 ## `pack.ini`
 

@@ -28,6 +28,9 @@ struct Paths {
     std::filesystem::path packs_dir; // <game dir>/resourcepacks (retail), <user dir>/resourcepacks
     std::filesystem::path state_dir; // gtasamf/: resourcepacks.ini, cache/audio/
     std::filesystem::path game_root; // the folder the game's relative paths start from
+    // modloader's mods folder (<game dir>/modloader): its mod folders are entries too, unless modloader
+    // itself is installed (modloader.asi), which loads them already. Empty: not looked at.
+    std::filesystem::path modloader_dir;
 };
 
 // What this build can serve (research R9); a kind left out is logged unavailable with its reason.

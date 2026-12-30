@@ -23,6 +23,8 @@ struct State {
     StreamingAccess* access = nullptr;
     std::unique_ptr<StreamingOverrides> streaming;
     std::unique_ptr<AudioOverrides> audio;
+    fs::path modloader; // the modloader folder in use, or empty
+    std::string modloader_state = "absent"; // used | absent | skipped-modloader-installed
     bool remap_pending = false;
     std::string note;
 };
@@ -45,7 +47,7 @@ std::string qstr(const std::string& s)
 // Rebuilds the index from disk for the current order; logs as contracts/log-format-delta.md says.
 void rebuild(const char* changed)
 {
-    std::vector<Entry> found = discover(g->paths.packs_dir, g->mods);
+    std::vector<Entry> found = discover(g->paths.packs_dir, g->mods, g->modloader);
     g->order = merge_list(g->order, found);
     std::vector<ListItem> effective = g->order;
     for (ListItem& i : effective)
@@ -58,9 +60,10 @@ void rebuild(const char* changed)
         for (std::size_t e = 0; e < idx->entries.size(); ++e) {
             const Entry& en = idx->entries[e];
             write(LogLevel::Info, "PACK_FOUND",
-                  "id=" + en.id + " kind=" + (en.is_mod ? "mod" : "pack") + " name=" + qstr(en.name) +
+                  "id=" + en.id + " kind=" + (en.is_mod ? "mod" : en.is_modloader ? "modloader" : "pack") + " name=" + qstr(en.name) +
                       " files=" + std::to_string(en.files.size()) + " enabled=" + (idx->state[e].enabled ? "1" : "0") +
-                      " position=" + std::to_string(e + 1));
+                      " position=" + std::to_string(e + 1) +
+                      (en.is_modloader ? " not_served=" + std::to_string(en.not_served) : std::string()));
             for (const Problem& p : en.problems)
                 write(LogLevel::Warn, "PACK_PROBLEM", "id=" + en.id + " file=" + qstr(p.file) + " problem=" + p.problem);
             if (g->kinds.tracks && g->kinds.tracks_ogg_only)
@@ -118,10 +121,20 @@ void start(const Paths& paths, const Kinds& kinds, std::vector<ModResources> mod
     g->order = load_list(paths.state_dir / "resourcepacks.ini");
     std::error_code ec;
     fs::create_directories(paths.packs_dir, ec);
-    std::vector<Entry> found = discover(paths.packs_dir, g->mods);
+    if (!paths.modloader_dir.empty() && fs::is_directory(paths.modloader_dir, ec)) {
+        const fs::path root = paths.modloader_dir.parent_path();
+        if (fs::exists(root / "modloader.asi", ec) || fs::exists(root / "scripts" / "modloader.asi", ec)) {
+            g->modloader_state = "skipped-modloader-installed";
+        } else {
+            g->modloader = paths.modloader_dir;
+            g->modloader_state = "used";
+        }
+    }
+    std::vector<Entry> found = discover(paths.packs_dir, g->mods, g->modloader);
     write(LogLevel::Info, "PACKS",
           "state=available folder=" + qstr(paths.packs_dir.string()) + " found=" + std::to_string(found.size()) +
-              " kinds=" + kinds_list(kinds) + (kinds.unavailable.empty() ? "" : " unavailable=" + qstr(kinds.unavailable)));
+              " kinds=" + kinds_list(kinds) + (kinds.unavailable.empty() ? "" : " unavailable=" + qstr(kinds.unavailable)) +
+              " modloader=" + g->modloader_state);
     if (kinds.sounds || kinds.tracks) {
         AudioKeys keys;
         keys.load(paths.game_root / "audio" / "CONFIG");

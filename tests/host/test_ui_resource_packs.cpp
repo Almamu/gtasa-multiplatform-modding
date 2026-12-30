@@ -29,7 +29,7 @@ TEST_CASE("resource packs page: rows in order with counts, the mod tag, problems
     CHECK(rows[1].files == 2);
     CHECK(rows[1].in_use == 1);
     REQUIRE(rows[1].overridden.size() == 1);
-    CHECK(rows[1].overridden[0] == "models/hud.txd");
+    CHECK(rows[1].overridden[0] == "name|hud.txd");
     REQUIRE(rows[1].problems.size() == 1);
     CHECK(rows[1].problems[0] == "data/x.dat: data-file-not-supported");
     CHECK(rows[2].is_mod);

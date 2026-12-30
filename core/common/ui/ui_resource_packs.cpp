@@ -20,6 +20,9 @@ std::vector<PackRow> pack_rows(const resources::Index* index)
         r.name = en.name;
         r.folder = en.folder.filename().string();
         if (en.is_mod) r.folder = "mods/" + en.folder.parent_path().filename().string() + "/resources";
+        if (en.is_modloader) r.folder = "modloader/" + en.folder.filename().string();
+        r.is_modloader = en.is_modloader;
+        r.not_served = en.not_served;
         r.author = en.author;
         r.version = en.version;
         r.description = en.description;
@@ -106,6 +109,10 @@ void draw_resource_packs_page(bool in_game)
                 ImGui::SameLine();
                 ImGui::TextDisabled("(mod)");
             }
+            if (r.is_modloader) {
+                ImGui::SameLine();
+                ImGui::TextDisabled("(modloader)");
+            }
             if (!r.problems.empty()) {
                 ImGui::SameLine();
                 ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.2f, 1.0f), "(!)");
@@ -118,6 +125,8 @@ void draw_resource_packs_page(bool in_game)
             ImGui::TextDisabled("%s", r.folder.c_str());
             ImGui::TableNextColumn();
             ImGui::Text("%zu files, %zu overridden by packs above", r.files, r.overridden.size());
+            if (r.not_served)
+                ImGui::TextDisabled("%zu other files (scripts, data files...) aren't served: gtasamf serves models, textures and audio", r.not_served);
             if (!r.overridden.empty() && ImGui::TreeNode("overridden")) {
                 for (const std::string& key : r.overridden) ImGui::BulletText("%s", key.c_str());
                 ImGui::TreePop();

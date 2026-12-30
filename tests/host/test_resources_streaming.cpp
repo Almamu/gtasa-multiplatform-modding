@@ -47,7 +47,7 @@ struct World {
 TEST_CASE("streaming: an overridden entry keeps its place, grows, leaves its chain, reads from the pack")
 {
     World w;
-    auto idx = w.index({"models/gta3.img/b.dff", "models/gta3.img/zzz.txd"});
+    auto idx = w.index({"cars/b.dff", "zzz.txd"}); // by name: any folder
     StreamingOverrides o(w.game);
     o.directory_loaded(idx.get(), 0);
     o.directories_done(idx.get());
@@ -60,9 +60,9 @@ TEST_CASE("streaming: an overridden entry keeps its place, grows, leaves its cha
     CHECK(w.game.slots[1].next_on_cd == -1);
     CHECK(w.game.slots[0].size == 2); // a untouched
     CHECK(w.game.buffer == 16);
-    // zzz.txd: no archive has it and the game doesn't know it
-    REQUIRE(o.problems().size() == 1);
-    CHECK(o.problems()[0].problem == "added-unused");
+    // zzz.txd: no archive has it and nothing streams that name (a loose file's, or unused): no problem
+    CHECK(o.problems().empty());
+    CHECK(w.game.slots[3].size == 0);
 
     // a read at b's position is the pack's file, zero-padded to whole sectors
     std::vector<char> buf(3 * 2048, 'x');
@@ -100,7 +100,7 @@ TEST_CASE("streaming: status while reading, a missing file fails once, the buffe
 TEST_CASE("streaming: player.img by position; added entries past the archive's end")
 {
     World w;
-    auto idx = w.index({"models/player.img/torso.dff", "models/gta3.img/new.dff"});
+    auto idx = w.index({"models/player.img/torso.dff", "new.dff"});
     StreamingOverrides o(w.game);
     o.directory_loaded(idx.get(), 0); // the game loads gta3.img's directory only
     o.directories_done(idx.get());
@@ -153,8 +153,7 @@ TEST_CASE("streaming: live remap only touches slots not being loaded; the game's
 TEST_CASE("loose files: a visual path under the game folder, read only")
 {
     Scratch s;
-    s.write("packs/p/models/hud.txd", "hud");
-    s.write("packs/p/models/gta3.img/hud.txd", "not loose");
+    s.write("packs/p/textures/HUD.txd", "hud"); // by name: serves models/hud.txd
     auto found = discover(s.root / "packs", {});
     auto idx = build_index(found, {{"p", true}});
     const auto root = s.root / "game";
@@ -164,5 +163,39 @@ TEST_CASE("loose files: a visual path under the game folder, read only")
     CHECK_FALSE(loose_substitute(idx.get(), "MODELS\\HUD.TXD", "wb", root, root));
     CHECK_FALSE(loose_substitute(idx.get(), "MODELS\\GTA3.IMG", "rb", root, root));
     CHECK_FALSE(loose_substitute(idx.get(), "..\\elsewhere\\hud.txd", "rb", root, root));
+    CHECK_FALSE(loose_substitute(idx.get(), "MODELS\\FONTS.TXD", "rb", root, root)); // a name the pack hasn't got
     CHECK(loose_key("MODELS\\COLL\\PEDS.COL", root, root) == "models/coll/peds.col");
+}
+
+TEST_CASE("streaming: a name goes to the first archive that has it, as the game resolves it")
+{
+    Scratch s;
+    FakeStreaming game;
+    auto gta3 = s.write("game/models/gta3.img", resources_test::make_img({{"a.txd", 1, 1}}));
+    auto inter = s.write("game/models/gta_int.img", resources_test::make_img({{"a.txd", 1, 1}, {"d.txd", 2, 1}}));
+    game.archives = {{"MODELS\\GTA3.IMG", gta3, 1}, {"MODELS\\GTA_INT.IMG", inter, 2}};
+    game.slots.resize(2);
+    game.slots[0] = {0, 1, 1, 0, -1}; // a.txd: gta3.img registered it first
+    game.slots[1] = {1, 2, 1, 0, -1}; // d.txd: only gta_int.img has it
+    s.write("packs/p/a.txd", std::string(5000, 'A'));
+    s.write("packs/p/deep/folder/D.TXD", std::string(5000, 'D'));
+    auto idx = build_index(discover(s.root / "packs", {}), {{"p", true}});
+    StreamingOverrides o(game);
+    o.directory_loaded(idx.get(), 0);
+    o.directory_loaded(idx.get(), 1);
+    o.directories_done(idx.get());
+    CHECK(game.slots[0].image == 0);
+    CHECK(game.slots[0].size == 3);
+    CHECK(game.slots[1].image == 1);
+    CHECK(game.slots[1].size == 3);
+    std::vector<char> buf(3 * 2048);
+    CHECK(o.read(0, buf.data(), (1u << 24) | 1u, 3));   // gta3.img's a.txd: the pack's
+    CHECK(o.sync(0) == 0);
+    CHECK(buf[0] == 'A');
+    CHECK_FALSE(o.read(0, buf.data(), (2u << 24) | 1u, 1)); // gta_int.img's a.txd: never read, the game's
+    CHECK(o.read(0, buf.data(), (2u << 24) | 2u, 3));
+    CHECK(o.sync(0) == 0);
+    CHECK(buf[0] == 'D');
+    CHECK(o.overridden_count() == 2);
+    CHECK(o.problems().empty());
 }

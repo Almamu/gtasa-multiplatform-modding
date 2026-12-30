@@ -13,6 +13,7 @@
 #include <deque>
 #include <functional>
 #include <map>
+#include <set>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -96,6 +97,7 @@ private:
     std::map<int, std::uint32_t> next_added_;       // per image: the next free sector past its end
     std::vector<int> pred_;                         // per slot: the slot whose next on CD it is, or -1
     std::vector<StreamingProblem> problems_;
+    std::set<std::string> matched_; // named keys applied to an archive's slot
 
     std::mutex mutex_;
     std::condition_variable cv_, done_cv_;

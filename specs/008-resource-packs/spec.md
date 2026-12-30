@@ -15,31 +15,47 @@ spec covers part of what #14 asks; the issue stays open for the rest.
 
 ### Session 2026-12-29
 
-- Q: Which game files can a pack replace or add? → A: **The game's assets**: the entries inside the
+- Q: Which game files can a pack replace or add? â A: **The game's assets**: the entries inside the
   game's archives (models, textures, collisions, animations) and its loose asset files (textures
   outside the archives such as the HUD, fonts and menus), and audio. (Narrowed later this session:
   data files are out for now.)
-- Q: When does a change to the packs (enabling, disabling, reordering) take effect? → A: **Live
+- Q: When does a change to the packs (enabling, disabling, reordering) take effect? â A: **Live
   where possible**: files the game reads again while it runs (textures and models as they stream
   back in) change without a restart; files the game reads only once at start (the HUD and font textures, for example) use
   the new order at the next start, and the player is told which changes wait for a restart.
-- Q: Can a mod ship files too? → A: **Yes, in the same list**: a mod folder may carry game files;
+- Q: Can a mod ship files too? â A: **Yes, in the same list**: a mod folder may carry game files;
   it appears in the priority list as a pack, is ordered with the packs, and is active only while
   its mod is enabled.
-- Q: Are data files in scope? → A: **Not for now; assets only.** Data files (`.dat`, `.ide`,
+- Q: Are data files in scope? â A: **Not for now; assets only.** Data files (`.dat`, `.ide`,
   `.ipl`, handling and the like) stay the game's own; a later spec can add them.
-- Q: Do sounds and music count as assets here? → A: **Yes**: sound effects, radio and mission audio
+- Q: Do sounds and music count as assets here? â A: **Yes**: sound effects, radio and mission audio
   are in scope with models, textures, collisions and animations.
-- Q: Does a pack replace whole audio files or single sounds and tracks inside them? → A: **Single
+- Q: Does a pack replace whole audio files or single sounds and tracks inside them? â A: **Single
   sounds and tracks**: a pack can replace one sound inside a sound-effects bank or one track inside a
   radio stream, and packs that touch different sounds of the same bank combine.
-- Q: Is a newly found pack on or off, and where in the list does it go? → A: **On, at the bottom**:
+- Q: Is a newly found pack on or off, and where in the list does it go? â A: **On, at the bottom**:
   it works at once but never overrides packs the player has already ordered.
-- Q: How does a pack say which archive an entry belongs to, and where do a mod's assets go? → A: **A
+- Q: How does a pack say which archive an entry belongs to, and where do a mod's assets go? â A: **A
   pack mirrors the game's folders, and an archive is a folder named like it**:
   `models/gta3.img/infernus.txd` replaces (or adds) `infernus.txd` in `models/gta3.img`, `models/hud.txd`
   replaces the loose `models/hud.txd`. A mod's assets are in `mods/<id>/resources/`, laid out the same
   way. Archive entries must not need a stand-in archive.
+  *(Superseded on 2026-12-30, below: files are matched by name.)*
+
+### Session 2026-12-30
+
+- Q: Should a pack name the archive an entry belongs to? → A: **No: files are matched by name, wherever
+  they sit in the pack**, as modloader does. The game itself keeps one name lookup across its registered
+  archives (the first archive to register a name keeps it), so a name already says which slot it
+  replaces: `cars/infernus.txd` replaces the Infernus's textures, `hud.txd` anywhere replaces
+  `models/hud.txd`. Only the archives the game keeps apart need their folder: clothes in `player.img/`
+  (and cutscenes in `cuts.img/`, recognised but not served yet). Sounds and tracks are found by their
+  last folders' names anywhere in the pack (`<PAK>/Bank_N/sound_N`, `<PAK>/Track_N`); a sound without
+  a known pak folder is GENRL, with a warning, as modloader does.
+- Q: Should gtasamf also read modloader's folder? → A: **Yes**: each mod folder in `modloader/` (next
+  to `mods/`) is an entry in the same list, first listed in modloader.ini's priority order and off if
+  modloader.ini ignores it; its files gtasamf doesn't serve (scripts, data) are counted, not reported
+  one by one. When modloader itself is installed (`modloader.asi`), gtasamf leaves the folder to it.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -144,16 +160,21 @@ effect.
    at their place in the priority list.
 2. **Given** that mod, **When** it's disabled (or faults and is stopped), **Then** its files stop
    being used, as a disabled pack's do.
-3. **Given** a mod's files and a pack with the same file, **When** the game reads it, **Then** the
-   one higher in the list wins, whichever is a mod.
+. **Given** a modloader mod folder in `modloader/` (and modloader itself not installed), **When** the
+   game starts, **Then** its models, textures and sounds are used, it's in the list in modloader.ini's
+   priority order (off if modloader.ini ignores it), and its other files are counted as not served.
+5. **Given** modloader itself installed (`modloader.asi`), **When** the game starts, **Then** gtasamf
+   leaves `modloader/` to it and the log says so.
 
 ---
 
 ### Edge Cases
 
-- **The same entry name in two archives** (`models/gta3.img/x.txd` and `models/gta_int.img/x.txd`):
-  each replaces its own archive's entry. A pack file whose folder isn't one of the game's archives
-  or folders is reported and ignored.
+- **The same name in two archives** (`x.txd` in both `gta3.img` and `gta_int.img`): the game
+  streams the first registered archive's, and the pack's `x.txd` replaces that one, the one the game
+  uses. **The same name twice in one pack** (`a/x.txd` and `b/x.txd`): the first in path order is used
+  and the other reported (`duplicate`). A file of a kind gtasamf doesn't serve is reported and ignored
+  (counted, for a modloader mod).
 - **A file name with a different case** than the game's (`Infernus.TXD` for `infernus.txd`): names
   match without regard to case, as the game's own lookups do.
 - **A file that's broken or the wrong kind** (a corrupt texture, a model in place of a texture): the
@@ -215,9 +236,12 @@ effect.
 - **FR-010**: A mod MAY carry game files in its folder's `resources/` subfolder (laid out as a pack); they MUST appear in the priority list as an
   entry for that mod, ordered like any pack, and MUST be used only while the mod is enabled and
   running.
-- **FR-011**: File names and folders MUST match without regard to case. A pack with two files that
-  map to the same game file (differing only in case) MUST be reported, and one documented rule MUST
-  decide which is used.
+- **FR-011**: File names and folders MUST match without regard to case. A visual file MUST be matched
+  by its file name wherever it sits in the pack (the slot the game streams that name from, or a loose
+  file of that name); only the archives the game keeps out of its name lookup (`player.img`,
+  `cuts.img`) need a folder of their name. A pack with two files that map to the same game file (in
+  different folders, or differing only in case) MUST be reported, and one documented rule MUST decide
+  which is used.
 - **FR-012**: The session log MUST record, at start and on each change, the active packs in order,
   how many files each supplies, and conflicts (a file several packs have, and which won). Each file
   served from a pack MUST be traceable to its pack in the log, at least in a debug level.
@@ -229,6 +253,11 @@ effect.
 - **FR-015**: On retail builds the resource layer MUST only use hooks at the start of functions and
   data named in the symbols file (constitution VIII); on sa_modern every game-source change MUST
   name that hook equivalent.
+- **FR-016**: Each mod folder in modloader's folder (`modloader/`, next to `mods/`) MUST be an entry in
+  the same list, served by the same rules; the first time it's listed it MUST take modloader.ini's
+  priority order and be off if modloader.ini ignores it. Files in it gtasamf doesn't serve MUST be
+  counted (shown and logged), not reported one by one. When modloader itself is installed, gtasamf
+  MUST leave that folder to it, and say so in the log.
 
 ### Key Entities
 
@@ -264,9 +293,9 @@ effect.
 - **The resource packs folder** sits next to the mods folder (in the game folder on retail, in the
   user folder on sa_modern), so the same pack folder works on both; its exact name is a plan
   decision.
-- **Layout inside a pack**: the game's folders mirrored, an archive as a folder of its name
-  (`models/gta3.img/`); audio as `audio/sfx/<PAK>/Bank_NNN/sound_NNN.wav` and
-  `audio/streams/<PAK>/Track_NNN.ogg` (contracts/pack-format.md).
+- **Layout inside a pack**: any folders; visual files by name, clothes in `player.img/`; audio as
+  `<PAK>/Bank_N/sound_N.(wav|ogg)` and `<PAK>/Track_N.(ogg|wav)` anywhere (contracts/pack-format.md).
+  modloader's mod folders work as they are.
 - **Data files are out of scope** for now (a later spec): so adding new game content (a new vehicle
   model with its own ID, which needs the data files that declare it) isn't possible through a pack
   yet; a pack replaces and adds assets the game's own data already names.

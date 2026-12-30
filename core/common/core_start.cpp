@@ -141,6 +141,7 @@ gtasamf_i32 CoreSession::start(const gtasamf_loader_info* info)
             const std::filesystem::path game_root = std::filesystem::current_path(ec);
 #endif
             resources::session::Paths rp{paths->mods_dir.parent_path() / "resourcepacks", paths->state_dir, game_root};
+            rp.modloader_dir = paths->mods_dir.parent_path() / "modloader"; // next to mods/, as modloader keeps it
             resources::session::start(rp, kinds, mods::session::mod_resources(),
                                       mods::session::active_mod_ids(),
                                       [this](LogLevel l, const char* e, const std::string& m) { services_.write(l, e, m); });

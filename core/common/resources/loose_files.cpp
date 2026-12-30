@@ -29,8 +29,9 @@ std::optional<fs::path> loose_substitute(const Index* index, std::string_view pa
         return std::nullopt;
     const std::string key = loose_key(path, game_root, cwd);
     if (key.empty()) return std::nullopt;
-    const IndexedFile* f = index->find(key);
-    if (!f || f->file->kind != AssetKind::Loose) return std::nullopt;
+    // by its name (contracts/pack-format.md): a pack's hud.txd anywhere serves models/hud.txd
+    const IndexedFile* f = index->find(named_key(key));
+    if (!f || f->file->kind != AssetKind::Named) return std::nullopt;
     return f->file->path;
 }
 

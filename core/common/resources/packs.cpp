@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <fstream>
 #include <map>
 #include <sstream>
@@ -65,9 +66,24 @@ std::string stem_of(std::string_view name)
     return std::string(dot == std::string_view::npos ? name : name.substr(0, dot));
 }
 
-// Classifies one file of a pack by its path relative to the pack ('/'-separated, original case).
-// Returns the asset, or nothing with the problem to report (empty problem: silently ignored).
-std::optional<AssetFile> classify(const std::string& rel, std::string& problem)
+// The game's sound paks (audio/SFX) and stream paks (audio/streams), as modloader recognises them.
+constexpr std::string_view kSfxPaks[] = {"feet", "genrl", "pain_a", "script", "spc_ea",
+                                         "spc_fa", "spc_ga", "spc_na", "spc_pa"};
+constexpr std::string_view kStreamPaks[] = {"aa", "adverts", "ambience", "beats", "ch", "co", "cr", "cutscene",
+                                            "ds", "hc", "mh", "mr", "nj", "re", "rg", "tk"};
+
+template <std::size_t N>
+bool one_of(std::string_view s, const std::string_view (&list)[N])
+{
+    for (std::string_view x : list)
+        if (s == x) return true;
+    return false;
+}
+
+// Classifies one file of an entry by its path relative to the entry ('/'-separated, original case).
+// Returns the asset (with `warning` set for a problem that doesn't stop it), or nothing with the
+// problem to report (empty problem: silently ignored).
+std::optional<AssetFile> classify(const std::string& rel, std::string& problem, std::string& warning)
 {
     const std::string low = lower(rel);
     if (low == "pack.ini") return std::nullopt;
@@ -79,29 +95,30 @@ std::optional<AssetFile> classify(const std::string& rel, std::string& problem)
             start = i + 1;
         }
     const std::string& name = parts.back();
+    const std::string parent = parts.size() >= 2 ? parts[parts.size() - 2] : std::string();
     AssetFile a;
 
-    // audio: audio/sfx/<pak>/bank_nnn/sound_nnn.(wav|ogg), audio/streams/<pak>/track_nnn.(ogg|wav)
-    if (parts.size() >= 2 && parts[0] == "audio") {
-        const bool audio_ext = ends_with(name, ".wav") || ends_with(name, ".ogg");
-        if (parts.size() == 5 && parts[1] == "sfx" && audio_ext) {
+    // audio, by the last folders' names wherever they are (audio/sfx/GENRL/Bank_003/sound_012.wav or
+    // My Sounds/GENRL/Bank_3/sound_12.wav): <pak>/bank_n/sound_n.(wav|ogg), <pak>/track_n.(ogg|wav)
+    if (ends_with(name, ".wav") || ends_with(name, ".ogg")) {
+        a.bank = numbered(parent, "bank_");
+        a.sound = numbered(stem_of(name), "sound_");
+        if (a.bank > 0 && a.sound > 0) {
             a.kind = AssetKind::Sound;
-            a.pak = parts[2];
-            a.bank = numbered(parts[3], "bank_");
-            a.sound = numbered(stem_of(name), "sound_");
-            if (a.bank > 0 && a.sound > 0) {
-                a.key = "sfx|" + a.pak + "|" + std::to_string(a.bank) + "|" + std::to_string(a.sound);
-                return a;
+            a.pak = parts.size() >= 3 ? parts[parts.size() - 3] : std::string();
+            if (!one_of(a.pak, kSfxPaks)) { // modloader's rule: GENRL, with a warning
+                a.pak = "genrl";
+                warning = "pak-assumed-genrl";
             }
+            a.key = "sfx|" + a.pak + "|" + std::to_string(a.bank) + "|" + std::to_string(a.sound);
+            return a;
         }
-        if (parts.size() == 4 && parts[1] == "streams" && audio_ext) {
+        a.track = numbered(stem_of(name), "track_");
+        if (a.track > 0 && one_of(parent, kStreamPaks)) {
             a.kind = AssetKind::Track;
-            a.pak = parts[2];
-            a.track = numbered(stem_of(name), "track_");
-            if (a.track > 0) {
-                a.key = "stream|" + a.pak + "|" + std::to_string(a.track);
-                return a;
-            }
+            a.pak = parent;
+            a.key = "stream|" + a.pak + "|" + std::to_string(a.track);
+            return a;
         }
         problem = "unknown-file";
         return std::nullopt;
@@ -114,8 +131,10 @@ std::optional<AssetFile> classify(const std::string& rel, std::string& problem)
         problem = "unknown-file";
         return std::nullopt;
     }
-    // an archive entry: the parent folder is named like an archive (…/x.img/name)
-    if (parts.size() >= 2 && ends_with(parts[parts.size() - 2], ".img")) {
+    // the archives the game keeps apart from its name lookup: their entries go in a folder named
+    // like them (player.img/coach.dff: clothes; cuts.img: cutscenes)
+    const bool player = parent == "player.img" || parent == "player_img";
+    if (player || parent == "cuts.img") {
         std::size_t dot = name.rfind('.');
         if (name.size() > 23 || dot > 20) {
             problem = "name-too-long";
@@ -123,13 +142,38 @@ std::optional<AssetFile> classify(const std::string& rel, std::string& problem)
         }
         a.kind = AssetKind::Archive;
         a.entry = name;
-        a.archive = low.substr(0, low.size() - name.size() - 1);
+        a.archive = player ? "player.img" : "cuts.img";
         a.key = a.archive + "|" + a.entry;
         return a;
     }
-    a.kind = AssetKind::Loose;
-    a.key = low;
+    // anything else by its name (any folder, an x.img folder included): the slot the game gives that
+    // name, or a loose file of that name
+    a.kind = AssetKind::Named;
+    a.entry = name;
+    a.key = "name|" + name;
     return a;
+}
+
+// '*' and '?' wildcards, both sides lower case
+bool wildcard(std::string_view pattern, std::string_view s)
+{
+    std::size_t p = 0, i = 0, star = std::string_view::npos, mark = 0;
+    while (i < s.size()) {
+        if (p < pattern.size() && (pattern[p] == '?' || pattern[p] == s[i])) {
+            ++p;
+            ++i;
+        } else if (p < pattern.size() && pattern[p] == '*') {
+            star = p++;
+            mark = i;
+        } else if (star != std::string_view::npos) {
+            p = star + 1;
+            i = ++mark;
+        } else {
+            return false;
+        }
+    }
+    while (p < pattern.size() && pattern[p] == '*') ++p;
+    return p == pattern.size();
 }
 
 } // namespace
@@ -200,12 +244,17 @@ void scan(Entry& entry)
             if (s.str().size() <= 16 * 1024) parse_pack_ini(s.str(), entry);
             continue;
         }
-        std::string problem;
-        std::optional<AssetFile> a = classify(rel, problem);
+        std::string problem, warning;
+        std::optional<AssetFile> a = classify(rel, problem, warning);
         if (!a) {
-            if (!problem.empty()) entry.problems.push_back({rel, problem});
+            // a modloader mod holds much gtasamf doesn't serve (scripts, data, readmes): counted
+            if (entry.is_modloader && (problem == "unknown-file" || problem == "data-file-not-supported"))
+                ++entry.not_served;
+            else if (!problem.empty())
+                entry.problems.push_back({rel, problem});
             continue;
         }
+        if (!warning.empty()) entry.problems.push_back({rel, warning});
         if (seen.count(a->key)) {
             entry.problems.push_back({rel, "duplicate"});
             continue;
@@ -217,7 +266,7 @@ void scan(Entry& entry)
     }
 }
 
-std::vector<Entry> discover(const fs::path& packs_dir, const std::vector<ModResources>& mods)
+std::vector<Entry> discover(const fs::path& packs_dir, const std::vector<ModResources>& mods, const fs::path& modloader_dir)
 {
     std::vector<Entry> out;
     std::error_code ec;
@@ -246,7 +295,118 @@ std::vector<Entry> discover(const fs::path& packs_dir, const std::vector<ModReso
         scan(e);
         out.push_back(std::move(e));
     }
+    if (!modloader_dir.empty() && fs::is_directory(modloader_dir, ec)) {
+        ModloaderConfig cfg;
+        {
+            std::ifstream f(modloader_dir / "modloader.ini", std::ios::binary);
+            if (f) {
+                std::ostringstream s;
+                s << f.rdbuf();
+                cfg = parse_modloader_ini(s.str());
+            } else {
+                cfg.ignore.push_back("_ignore"); // modloader's own default
+            }
+        }
+        std::vector<Entry> ml;
+        for (fs::directory_iterator it(modloader_dir, ec), end; !ec && it != end; it.increment(ec)) {
+            if (!it->is_directory(ec)) continue; // files right in modloader/ aren't a mod's (modloader too)
+            const std::string folder = it->path().filename().string();
+            if (folder.empty() || folder.front() == '.') continue; // .data, .profiles: modloader's own
+            Entry e;
+            e.id = "modloader:" + folder;
+            e.is_modloader = true;
+            e.folder = it->path();
+            e.name = folder;
+            e.modloader_priority = cfg.priority_of(lower(folder));
+            e.modloader_ignored = e.modloader_priority == 0;
+            scan(e);
+            ml.push_back(std::move(e));
+        }
+        std::sort(ml.begin(), ml.end(), [](const Entry& a, const Entry& b) {
+            return a.modloader_priority != b.modloader_priority ? a.modloader_priority > b.modloader_priority
+                                                                : a.id < b.id;
+        });
+        for (Entry& e : ml) out.push_back(std::move(e));
+    }
     return out;
+}
+
+int ModloaderConfig::priority_of(const std::string& mod) const
+{
+    if (ignore_all) return 0;
+    bool included = false;
+    for (const std::string& w : include)
+        if (wildcard(w, mod)) included = true;
+    if (exclude_all && !included) return 0;
+    for (const std::string& w : ignore)
+        if (wildcard(w, mod)) return 0;
+    for (const auto& [name, p] : priority)
+        if (name == mod) return p;
+    return 50;
+}
+
+ModloaderConfig parse_modloader_ini(std::string_view text)
+{
+    // [Folder.Config] Profile = X; [Profiles.X.Config], [Profiles.X.Priority] name = n,
+    // [Profiles.X.IgnoreMods] and [Profiles.X.IncludeMods] one wildcard per line
+    std::vector<std::pair<std::string, std::vector<std::string>>> sections;
+    std::istringstream in{std::string(text)};
+    std::string line;
+    bool first = true;
+    while (std::getline(in, line)) {
+        if (first && line.rfind("\xEF\xBB\xBF", 0) == 0) line.erase(0, 3);
+        first = false;
+        std::string_view l = trim(line);
+        if (std::size_t c = l.find(';'); c != std::string_view::npos) l = trim(l.substr(0, c));
+        if (l.empty() || l.front() == '#') continue;
+        if (l.front() == '[' && l.back() == ']') {
+            sections.push_back({lower(trim(l.substr(1, l.size() - 2))), {}});
+            continue;
+        }
+        if (!sections.empty()) sections.back().second.emplace_back(l);
+    }
+    auto kv = [](const std::string& l, std::string& k, std::string& v) {
+        std::size_t eq = l.find('=');
+        if (eq == std::string::npos) return false;
+        k = lower(trim(std::string_view(l).substr(0, eq)));
+        v = lower(trim(std::string_view(l).substr(eq + 1)));
+        return true;
+    };
+    std::string profile = "default";
+    for (auto& [name, lines] : sections)
+        if (name == "folder.config")
+            for (const std::string& l : lines) {
+                std::string k, v;
+                if (kv(l, k, v) && k == "profile" && !v.empty()) profile = v;
+            }
+    ModloaderConfig cfg;
+    const std::string base = "profiles." + profile + ".";
+    for (auto& [name, lines] : sections) {
+        if (name.rfind(base, 0) != 0) continue;
+        const std::string part = name.substr(base.size());
+        for (const std::string& l : lines) {
+            std::string k, v;
+            if (part == "config" && kv(l, k, v)) {
+                if (k == "ignoreallmods") cfg.ignore_all = v == "true" || v == "1";
+                if (k == "excludeallmods") cfg.exclude_all = v == "true" || v == "1";
+            } else if (part == "priority" && kv(l, k, v)) {
+                int p = std::atoi(v.c_str());
+                cfg.priority.emplace_back(k, std::clamp(p, 0, 100));
+            } else if (part == "ignoremods") {
+                cfg.ignore.push_back(lower(l));
+            } else if (part == "includemods") {
+                cfg.include.push_back(lower(l));
+            }
+        }
+    }
+    return cfg;
+}
+
+std::string named_key(std::string_view path)
+{
+    const std::string n = normalise_path(path);
+    const std::size_t slash = n.rfind('/');
+    return "name|" + (slash == std::string::npos ? n : n.substr(slash + 1));
 }
 
 } // namespace gtasamf::resources

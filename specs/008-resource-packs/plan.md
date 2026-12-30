@@ -16,11 +16,13 @@ outside the archives) and audio (single sounds, single tracks) are covered; data
   sound/track key → the winning entry's file) published as an immutable snapshot for every thread
   (research R1, R6, R7).
 - **Archive entries** need no stand-in archive: when the game reads an archive's directory, the core
-  records each entry the packs override in that archive (by the pack path `models/gta3.img/x.txd`),
-  updates its size and unchains it, and serves reads at its (archive, position) from the pack file on
+  records each name the packs have that this archive registered first (by file name, anywhere in the
+  pack, as the game's own lookup resolves it; revised 2026-12-30), updates its size and unchains it, and serves reads at its (archive, position) from the pack file on
   a reader thread of its own; added entries get positions past their archive's end (R2).
 - **Loose visual files** (HUD, fonts, menus, generic textures, loose collisions and animations) are
   redirected where they're opened by name (R3).
+- **modloader's folder**: its mod folders are a third source of entries, read by the same rules, first
+  ordered by `modloader.ini`; skipped when modloader itself is installed (R12, FR-016).
 - **Sounds** are served as the core's own decoded PCM where the game asks for a sound's buffer;
   **tracks** are decoded once into a WAV cache and streamed with the game's WAV decoder (R4, R5,
   R11).

@@ -101,7 +101,6 @@ void StreamingOverrides::directory_loaded(const Index* index, int image)
     const ImgDirectory* dir = directory(image);
     if (!index || !dir) return;
     build_predecessors();
-    const std::string archive = normalise_path(access_.archive_name(image));
     std::unordered_map<std::string, const ImgEntry*> by_name;
     for (const ImgEntry& e : dir->entries) by_name.emplace(e.name, &e);
     // the slots this archive's entries went to (the first archive to register a name keeps it)
@@ -112,18 +111,17 @@ void StreamingOverrides::directory_loaded(const Index* index, int image)
         if (s.image == image && s.size != 0) slot_at.emplace(s.posn, i);
     }
     for (const auto& [key, f] : index->files) {
-        if (f.file->kind != AssetKind::Archive || f.file->archive != archive) continue;
+        // a name goes where the game put it: the slot of the first archive that has it (research R2)
+        if (f.file->kind != AssetKind::Named || matched_.count(key)) continue;
         auto e = by_name.find(f.file->entry);
-        if (e == by_name.end()) continue; // added: directories_done
+        if (e == by_name.end()) continue; // another archive's, added (directories_done), or a loose file
         auto s = slot_at.find(e->second->posn);
-        if (s == slot_at.end()) {
-            problems_.push_back({key, "shadowed"});
-            continue;
-        }
+        if (s == slot_at.end()) continue; // an earlier archive's name, or not a streaming slot's
         Record r{s->second, image, e->second->posn, sectors_of(f.file->size), f.file->path, key};
         if (r.sectors > access_.buffer_sectors()) access_.grow_buffer(r.sectors);
         apply(r.slot, r);
         records_[read_position(image, r.posn)] = r;
+        matched_.insert(key);
     }
 }
 
@@ -132,42 +130,50 @@ void StreamingOverrides::directories_done(const Index* index)
     if (!index) return;
     build_predecessors();
     const int archives = access_.archive_count();
-    std::unordered_map<std::string, int> image_of;
-    for (int i = 0; i < archives; ++i) image_of[normalise_path(access_.archive_name(i))] = i;
+    std::unordered_map<std::string, int> image_of; // by file name: "player.img"
+    for (int i = 0; i < archives; ++i) {
+        const std::string n = normalise_path(access_.archive_name(i));
+        image_of.emplace(n.substr(n.rfind('/') == std::string::npos ? 0 : n.rfind('/') + 1), i);
+    }
     for (const auto& [key, f] : index->files) {
-        if (f.file->kind != AssetKind::Archive) continue;
-        auto img = image_of.find(f.file->archive);
-        if (img == image_of.end()) {
-            problems_.push_back({key, "unknown-archive"});
-            continue;
-        }
-        const ImgDirectory* dir = directory(img->second);
-        if (!dir) continue;
-        const ImgEntry* entry = nullptr;
-        for (const ImgEntry& e : dir->entries)
-            if (e.name == f.file->entry) {
-                entry = &e;
-                break;
-            }
         const std::uint32_t sectors = sectors_of(f.file->size);
-        if (entry) {
-            // an archive the game doesn't register its directory for (player.img): served by position
+        if (f.file->kind == AssetKind::Archive) {
+            // an archive the game keeps apart (player.img: the clothes code reads it by position)
+            auto img = image_of.find(f.file->archive);
+            if (img == image_of.end()) {
+                problems_.push_back({key, "unknown-archive"}); // cuts.img: not a streaming archive
+                continue;
+            }
+            const ImgDirectory* dir = directory(img->second);
+            if (!dir) continue;
+            const ImgEntry* entry = nullptr;
+            for (const ImgEntry& e : dir->entries)
+                if (e.name == f.file->entry) {
+                    entry = &e;
+                    break;
+                }
+            if (!entry) {
+                problems_.push_back({key, "added-unused"}); // new clothes need the clothes' own data
+                continue;
+            }
             const std::uint32_t at = read_position(img->second, entry->posn);
             if (!records_.count(at)) records_[at] = Record{-1, img->second, entry->posn, sectors, f.file->path, key};
             continue;
         }
-        // added: a name the game knows (its data names it) but no archive has
+        if (f.file->kind != AssetKind::Named || matched_.count(key)) continue;
+        // added: a model or texture dictionary the game knows by name (its data names it) that no
+        // archive has. A name nothing streams is a loose file's (hud.txd) or unused: nothing to say.
         const int slot = access_.slot_for_name(f.file->entry);
-        if (slot < 0 || access_.slot(slot).size != 0) {
-            problems_.push_back({key, slot < 0 ? "added-unused" : "shadowed"});
-            continue;
-        }
-        std::uint32_t& next = next_added_.try_emplace(img->second, dir->end_sector).first->second;
-        Record r{slot, img->second, next, sectors, f.file->path, key};
+        if (slot < 0 || access_.slot(slot).size != 0) continue;
+        const ImgDirectory* dir = archives > 0 ? directory(0) : nullptr; // added to the first archive
+        if (!dir) continue;
+        std::uint32_t& next = next_added_.try_emplace(0, dir->end_sector).first->second;
+        Record r{slot, 0, next, sectors, f.file->path, key};
         next += sectors;
         if (r.sectors > access_.buffer_sectors()) access_.grow_buffer(r.sectors);
         apply(slot, r);
         records_[read_position(r.image, r.posn)] = r;
+        matched_.insert(key);
     }
 }
 
@@ -177,8 +183,10 @@ int StreamingOverrides::remap(const Index* index)
     std::unordered_map<int, Wanted> want;
     std::unordered_map<std::uint32_t, Record> positional; // player.img-style entries
     if (index) {
+        std::set<std::string> chosen; // named keys given a slot: the first archive (by index) wins
         for (auto& [image, dir] : directories_) {
-            const std::string archive = normalise_path(access_.archive_name(image));
+            std::string archive = normalise_path(access_.archive_name(image));
+            if (std::size_t slash = archive.rfind('/'); slash != std::string::npos) archive.erase(0, slash + 1);
             std::unordered_map<std::string, const ImgEntry*> by_name;
             for (const ImgEntry& e : dir.entries) by_name.emplace(e.name, &e);
             std::unordered_map<std::uint32_t, int> slot_at;
@@ -190,17 +198,30 @@ int StreamingOverrides::remap(const Index* index)
                 if (s.image == image && s.size != 0) slot_at.emplace(s.posn, i);
             }
             for (const auto& [key, f] : index->files) {
-                if (f.file->kind != AssetKind::Archive || f.file->archive != archive) continue;
+                const bool named = f.file->kind == AssetKind::Named;
+                if (named ? chosen.count(key) != 0 : (f.file->kind != AssetKind::Archive || f.file->archive != archive))
+                    continue;
                 auto e = by_name.find(f.file->entry);
                 if (e == by_name.end()) continue;
                 auto s = slot_at.find(e->second->posn);
                 const std::uint32_t sectors = sectors_of(f.file->size);
-                if (s == slot_at.end())
+                if (named) {
+                    if (s == slot_at.end()) continue; // not where the game streams this name from
+                    chosen.insert(key);
+                    want[s->second] = Wanted{s->second, image, e->second->posn, sectors, f.file->path, key};
+                } else if (s == slot_at.end()) {
                     positional[read_position(image, e->second->posn)] =
                         Record{-1, image, e->second->posn, sectors, f.file->path, key};
-                else
-                    want[s->second] = Wanted{s->second, image, e->second->posn, sectors, f.file->path, key};
+                }
             }
+        }
+        // added entries (no archive has the name) stay while the index still has the same file; new
+        // ones wait for the next start
+        for (const auto& [at, r] : records_) {
+            if (r.slot < 0 || chosen.count(r.key) || want.count(r.slot)) continue;
+            const IndexedFile* f = index->find(r.key);
+            if (f && f->file->path == r.file && sectors_of(f->file->size) == r.sectors)
+                want[r.slot] = Wanted{r.slot, r.image, r.posn, r.sectors, r.file, r.key};
         }
     }
     build_predecessors();
@@ -244,6 +265,8 @@ int StreamingOverrides::remap(const Index* index)
         records_[read_position(w.image, w.posn)] = r;
     }
     for (auto& [at, r] : positional) records_[at] = r;
+    matched_.clear();
+    for (const auto& [at, r] : records_) matched_.insert(r.key);
     return waiting;
 }
 

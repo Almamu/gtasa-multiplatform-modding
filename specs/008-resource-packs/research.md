@@ -35,6 +35,23 @@ guessing between archive entries and loose files.
 **Alternatives considered**: matching by file name anywhere in the pack (shorter paths, but ambiguous
 across archives and between an archive entry and a loose file); per-pack manifests (a burden).
 
+**Revised 2026-12-30 (the user's): files are matched by name, as modloader does.** The game's own
+`CStreaming::LoadCdDirectory(const char*, int)` (W `Core/FileLoader_overlay.cpp`:2284) puts every
+registered archive's entries into one name lookup: a `.dff` goes to the model the IDE files named, a
+`.txd`/`.col`/`.ipl` to the slot of that name (created if new), `.ifp`/`.rrr`/`.scm` registered by name, and a
+slot that already has a position is skipped, so the first archive to register a name keeps it
+(`gta3.img`, then `gta_int.img`, then gta.dat's IMG lines). After that an archive is only where a slot
+is read from. So the ambiguity R1 feared doesn't exist in the game: a name maps to one slot, and the
+pack's file replaces the one the game streams; naming `models/gta_int.img/x.txd` for a name `gta3.img`
+also has could only target a copy the game never reads. Loose files are opened by path, but a pack's
+file of that name serves them (a name the game streams and opens loose is rare, and either use wants
+the pack's file). Two archives are kept apart from the lookup and keep their folder: `player.img`
+(`AddImageToList("MODELS\\PLAYER.IMG", false)`, W `Clothes/clothes.cpp`:340; the clothes code reads
+it by position) and `anim/cuts.img` (`CCutsceneMgr` reads its directory itself, W
+`Animation/CutsceneMgr.cpp`:71; not in `ms_files`). Audio is found by its last folders' names anywhere
+(modloader's `std.bank` pattern, `src/plugins/gta3/std.bank/main.cpp`), a missing pak meaning GENRL.
+This also makes modloader's mod folders usable as they are (R12).
+
 ## R2. Archive entries (models, textures, collisions, animations in the IMGs)
 
 How the game does it (W `Renderer/streaming.cpp`, `Core/FileLoader_overlay.cpp`):
@@ -76,7 +93,14 @@ seeks, W `Animation/CutsceneMgr_overlay.cpp`:392).
 one of the 8 image slots; rejected by the user); rewriting `ms_aInfoForModel` after the directory load
 (COL slots can't be matched by name then); an extra IMG file built at start (rebuilding archives).
 
+*Revised 2026-12-30 (R1)*: a pack's name goes to the slot of the first registered archive that has it
+(the game's own choice); `player.img/` entries stay by position; a name no archive has is added to the
+first archive; a name nothing streams is assumed loose and isn't a problem.
+
 ## R3. Loose visual files (HUD, fonts, menus, generic textures, loose collisions, animations)
+
+*Revised 2026-12-30 (R1)*: the opened path's file name is looked up (`name|hud.txd`), so a pack's `hud.txd`
+in any folder serves `models/hud.txd`.
 
 They're opened by name through two functions: `RwStreamOpen` (`007ecef0`; `CTxdStore::LoadTxd`,
 `CFileLoader`'s atomic/clump/txd loads, `CAnimManager::LoadAnimFile`) and `CFileMgr::OpenFile`
@@ -216,3 +240,27 @@ reads, so pack files are served zero-padded to whole sectors (R2).
 bit, mono/stereo, any rate; the `smpl` chunk for loops) in the core. Sounds are downmixed to mono
 16-bit; tracks stay stereo (the game's streaming channel is stereo; mono tracks are duplicated to two
 channels).
+
+## R12. modloader's folder
+
+How modloader does it (read from its source, `thelink2012/modloader`): each folder in `modloader/` is a
+mod (files right in `modloader/` and `.data/` are not); `std.stream` takes `.dff .txd .col .ifp .ipl .rrr
+.scm` by file name anywhere in the mod (a folder with an `.img` extension skips its checks but names no
+archive; new clothes must be in `player.img/`), `std.fx` a fixed list of loose texture names (`hud.txd`,
+`fonts.txd`, `particle.txd`...), `std.bank` `<PAK>/Bank_N/sound_N.wav` (mono 16-bit PCM only; GENRL
+without a pak), and `std.tracks` only whole stream paks. Priorities come from `modloader.ini`
+(`[Profiles.<profile>.Priority]`, 1–100, 50 by default, higher wins, 0 ignores; `IgnoreMods`,
+`IncludeMods` wildcards; `IgnoreAllMods`, `ExcludeAllMods`).
+
+**Decision** (the user's, 2026-12-30): gtasamf reads `modloader/` (next to `mods/`) as a third source of
+entries, `modloader:<folder>`, with the pack rules (R1 revised), which cover what modloader's asset
+plugins take. The first time a modloader mod is listed it takes modloader.ini's priority order and its
+ignores (off); then the player's order rules, as for any entry. What gtasamf doesn't serve (CLEO scripts,
+ASI plugins, data files, readmes) is counted per mod (`not_served`), not reported per file, since a
+modloader mod routinely holds such files. If `modloader.asi` is installed (the game folder or
+`scripts/`), gtasamf doesn't read `modloader/` at all: both loading the same files would be two layers
+replacing one slot.
+
+**Not taken from modloader**: data-file merging and readme reading (data files stay out of scope,
+FR-002a); whole sound or stream paks (packs replace single sounds and tracks); its hot reload by watching
+the folder (the window's change applies live, R6).

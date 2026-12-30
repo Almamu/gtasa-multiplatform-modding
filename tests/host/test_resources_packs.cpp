@@ -31,21 +31,26 @@ bool has_problem(const Entry& e, const std::string& file, const std::string& pro
 
 } // namespace
 
-TEST_CASE("packs: discovery, pack.ini, classification and problems")
+TEST_CASE("packs: discovery, pack.ini, classification by name, kept-apart archives, audio, problems")
 {
     Scratch s;
     s.write("resourcepacks/b-cars/pack.ini", "[pack]\nname = Car Pack\nauthor = someone\nversion = 1.2\n");
-    s.write("resourcepacks/b-cars/models/gta3.img/Infernus.TXD", "car");
-    s.write("resourcepacks/b-cars/models/gta_int.img/kitchen.dff", "dff");
-    s.write("resourcepacks/b-cars/Models/HUD.txd", "hud");
+    s.write("resourcepacks/b-cars/models/gta3.img/Infernus.TXD", "car");    // an .img folder: still by name
+    s.write("resourcepacks/b-cars/anything/kitchen.dff", "dff");            // any folder
+    s.write("resourcepacks/b-cars/Models/HUD.txd", "hud");                  // a loose file's name
+    s.write("resourcepacks/b-cars/player.img/coach.dff", "coach");          // clothes: kept apart
+    s.write("resourcepacks/b-cars/anim/cuts.img/intro1a.ifp", "cut");       // cutscenes: kept apart
+    s.write("resourcepacks/b-cars/player.img/averyveryverylongname1.dff", "x");
     s.write("resourcepacks/b-cars/audio/sfx/GENRL/Bank_003/sound_012.wav", "wav");
-    s.write("resourcepacks/b-cars/audio/streams/CH/Track_004.ogg", "ogg");
+    s.write("resourcepacks/b-cars/My Sounds/SCRIPT/Bank_7/sound_1.ogg", "ogg"); // anywhere, plain numbers
+    s.write("resourcepacks/b-cars/loose/Bank_2/sound_5.wav", "wav");        // no pak: GENRL, warned
+    s.write("resourcepacks/b-cars/radio/CH/Track_004.ogg", "ogg");
+    s.write("resourcepacks/b-cars/music/Track_001.ogg", "ogg");             // not a stream pak
     s.write("resourcepacks/b-cars/data/handling.cfg", "data");
     s.write("resourcepacks/b-cars/readme.txt", "hi");
-    s.write("resourcepacks/b-cars/models/gta3.img/averyveryverylongname1.txd", "x");
-    s.write("resourcepacks/b-cars/models/gta3.img/INFERNUS.txd", "dup");
+    s.write("resourcepacks/b-cars/other/INFERNUS.txd", "dup");              // the same name twice
     s.write("resourcepacks/a-plain/models/fonts.txd", "fonts");
-    s.write("mods/achievements/resources/models/gta3.img/bmx.txd", "bmx");
+    s.write("mods/achievements/resources/bmx.txd", "bmx");
     std::vector<Entry> found = discover(s.root / "resourcepacks",
                                         {{"achievements", "Achievements", "", "", "", s.root / "mods/achievements/resources"},
                                          {"nores", "No resources", "", "", "", s.root / "mods/nores/resources"}});
@@ -60,35 +65,80 @@ TEST_CASE("packs: discovery, pack.ini, classification and problems")
     CHECK(found[2].name == "Achievements");
 
     const Entry& cars = found[1];
-    const AssetFile* inf = file_with(cars, "models/gta3.img|infernus.txd");
+    const AssetFile* inf = file_with(cars, "name|infernus.txd");
     REQUIRE(inf);
-    CHECK(inf->kind == AssetKind::Archive);
-    CHECK(inf->archive == "models/gta3.img");
+    CHECK(inf->kind == AssetKind::Named);
     CHECK(inf->entry == "infernus.txd");
-    CHECK(inf->size == 3);
-    CHECK(file_with(cars, "models/gta_int.img|kitchen.dff"));
-    const AssetFile* hud = file_with(cars, "models/hud.txd");
-    REQUIRE(hud);
-    CHECK(hud->kind == AssetKind::Loose);
+    CHECK(file_with(cars, "name|kitchen.dff"));
+    REQUIRE(file_with(cars, "name|hud.txd"));
+    const AssetFile* coach = file_with(cars, "player.img|coach.dff");
+    REQUIRE(coach);
+    CHECK(coach->kind == AssetKind::Archive);
+    CHECK(coach->archive == "player.img");
+    CHECK(file_with(cars, "cuts.img|intro1a.ifp"));
+    CHECK(has_problem(cars, "player.img/averyveryverylongname1.dff", "name-too-long"));
     const AssetFile* snd = file_with(cars, "sfx|genrl|3|12");
     REQUIRE(snd);
     CHECK(snd->kind == AssetKind::Sound);
     CHECK(snd->bank == 3);
     CHECK(snd->sound == 12);
+    CHECK(file_with(cars, "sfx|script|7|1"));
+    CHECK(file_with(cars, "sfx|genrl|2|5"));
+    CHECK(has_problem(cars, "loose/Bank_2/sound_5.wav", "pak-assumed-genrl"));
     const AssetFile* trk = file_with(cars, "stream|ch|4");
     REQUIRE(trk);
     CHECK(trk->track == 4);
+    CHECK(has_problem(cars, "music/Track_001.ogg", "unknown-file"));
     CHECK(has_problem(cars, "data/handling.cfg", "data-file-not-supported"));
     CHECK(has_problem(cars, "readme.txt", "unknown-file"));
-    CHECK(has_problem(cars, "models/gta3.img/averyveryverylongname1.txd", "name-too-long"));
-    // INFERNUS.txd and Infernus.TXD are one key: the first in byte-wise path order is used. A
-    // case-insensitive filesystem (macOS's default) holds them as one file: no duplicate there.
-    std::size_t spellings = 0;
-    for (const auto& e : std::filesystem::directory_iterator(s.root / "resourcepacks/b-cars/models/gta3.img"))
-        spellings += e.path().stem().string().size() == 8 && e.path().extension().string().size() == 4;
-    if (spellings == 2) CHECK(has_problem(cars, "models/gta3.img/Infernus.TXD", "duplicate"));
-    else CHECK_FALSE(has_problem(cars, "models/gta3.img/Infernus.TXD", "duplicate"));
-    CHECK(cars.files.size() == 5);
+    // the same name twice: the first in byte-wise path order is used (models/... before other/)
+    CHECK(has_problem(cars, "other/INFERNUS.txd", "duplicate"));
+    CHECK(inf->size == 3);
+    CHECK(cars.files.size() == 9); // 4 named, coach, the cutscene entry, 3 sounds, 1 track
+    CHECK(named_key("MODELS\\HUD.TXD") == "name|hud.txd");
+    CHECK(named_key("fonts.txd") == "name|fonts.txd");
+}
+
+TEST_CASE("packs: modloader's folder, modloader.ini's priority and ignores")
+{
+    Scratch s;
+    s.write("modloader/modloader.ini",
+            "[Folder.Config]\nProfile = Mine\n[Profiles.Mine.Priority]\nHD Cars=80\nOld=0\n"
+            "[Profiles.Mine.IgnoreMods]\nskip*\n[Profiles.Default.Priority]\nnsx=99 ; another profile's\n");
+    s.write("modloader/nsx/infernus.dff", "dff");
+    s.write("modloader/nsx/another folder/infernus.txd", "txd");
+    s.write("modloader/nsx/nsx.cs", "cleo");                  // not served: counted
+    s.write("modloader/nsx/data/handling.cfg", "data");      // not served: counted
+    s.write("modloader/HD Cars/cars.img/bmx.txd", "bmx");
+    s.write("modloader/Old/a.txd", "a");
+    s.write("modloader/skipme/b.txd", "b");
+    s.write("modloader/.data/plugins/x.dll", "x");           // modloader's own
+    s.write("modloader/loose.dff", "x");                     // not in a mod folder
+    std::vector<Entry> found = discover(s.root / "none", {}, s.root / "modloader");
+    REQUIRE(found.size() == 4);
+    CHECK(found[0].id == "modloader:HD Cars"); // priority 80 first
+    CHECK(found[0].modloader_priority == 80);
+    CHECK(found[1].id == "modloader:nsx");     // 50 (the other profile's 99 doesn't apply)
+    CHECK(found[1].is_modloader);
+    CHECK(found[1].files.size() == 2);
+    CHECK(found[1].not_served == 2);
+    CHECK(found[1].problems.empty());
+    CHECK(found[2].modloader_ignored);         // Old=0 and skip* are off
+    CHECK(found[3].modloader_ignored);
+    std::vector<ListItem> order = merge_list({}, found);
+    CHECK(order[0].enabled);
+    CHECK_FALSE(order[2].enabled);
+    CHECK_FALSE(order[3].enabled);
+
+    // no modloader.ini: modloader's default ignores _ignore
+    Scratch t;
+    t.write("modloader/_ignore/a.txd", "a");
+    t.write("modloader/m/a.txd", "a");
+    auto f2 = discover(t.root / "none", {}, t.root / "modloader");
+    REQUIRE(f2.size() == 2);
+    CHECK(f2[0].id == "modloader:m");
+    CHECK(f2[1].id == "modloader:_ignore"); // priority 0: last, and off
+    CHECK(f2[1].modloader_ignored);
 }
 
 TEST_CASE("packs: normalised paths")
@@ -134,20 +184,20 @@ TEST_CASE("index: the highest enabled entry wins; conflicts; counts")
     Scratch s;
     s.write("p/high/models/gta3.img/infernus.txd", "high");
     s.write("p/high/models/hud.txd", "h");
-    s.write("p/low/models/gta3.img/infernus.txd", "low!");
-    s.write("p/low/models/gta3.img/bmx.txd", "bmx");
-    s.write("p/low/models/gta_int.img/infernus.txd", "int"); // the same name in another archive
-    s.write("p/off/models/gta3.img/bmx.txd", "off");
+    s.write("p/low/cars/infernus.txd", "low!"); // another folder, the same name: one key
+    s.write("p/low/bmx.txd", "bmx");
+    s.write("p/low/vehicle.txd", "veh");
+    s.write("p/off/bmx.txd", "off");
     std::vector<Entry> found = discover(s.root / "p", {});
     auto idx = build_index(found, {{"high", true}, {"off", false}, {"low", true}});
     REQUIRE(idx->entries.size() == 3);
-    const IndexedFile* inf = idx->find("models/gta3.img|infernus.txd");
+    const IndexedFile* inf = idx->find("name|infernus.txd");
     REQUIRE(inf);
     CHECK(idx->entries[std::size_t(inf->entry)].id == "high");
-    CHECK(idx->find("models/gta_int.img|infernus.txd")->file->size == 3);
-    CHECK(idx->entries[std::size_t(idx->find("models/gta3.img|bmx.txd")->entry)].id == "low"); // "off" is off
+    CHECK(idx->find("name|vehicle.txd")->file->size == 3);
+    CHECK(idx->entries[std::size_t(idx->find("name|bmx.txd")->entry)].id == "low"); // "off" is off
     REQUIRE(idx->conflicts.size() == 1);
-    CHECK(idx->conflicts[0].key == "models/gta3.img|infernus.txd");
+    CHECK(idx->conflicts[0].key == "name|infernus.txd");
     CHECK(idx->entries[std::size_t(idx->conflicts[0].winner)].id == "high");
     CHECK(idx->state[2].files == 3);
     CHECK(idx->state[2].in_use == 2);
@@ -163,10 +213,8 @@ TEST_CASE("index: 10,000 files build fast; readers never see a torn index")
         entries[std::size_t(e)].id = "p" + std::to_string(e);
         for (int i = 0; i < 1000; ++i) {
             AssetFile f;
-            f.kind = AssetKind::Archive;
-            f.archive = "models/gta3.img";
             f.entry = "e" + std::to_string(e * 1000 + i) + ".txd";
-            f.key = f.archive + "|" + f.entry;
+            f.key = "name|" + f.entry;
             entries[std::size_t(e)].files.push_back(f);
         }
     }
@@ -188,7 +236,7 @@ TEST_CASE("index: 10,000 files build fast; readers never see a torn index")
         readers.emplace_back([&] {
             while (!stop) {
                 const Index* cur = holder.current();
-                if (!cur || cur->files.size() != 10000 || !cur->find("models/gta3.img|e42.txd")) ++bad;
+                if (!cur || cur->files.size() != 10000 || !cur->find("name|e42.txd")) ++bad;
                 ++reads;
             }
         });

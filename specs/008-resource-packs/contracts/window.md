@@ -13,4 +13,6 @@ A page in gtasamf's window, next to Mods.
   they reload, sounds at their next play, tracks at their next start) and what waits for the next
   start (once-loaded files, a file bigger than the streaming buffer), until the next start.
 - A mod's row is greyed out while its mod is disabled (its files aren't used, FR-010).
+- A modloader mod's row (FR-016) has a "modloader" tag, its folder as `modloader/<folder>`, and under
+  its counts "N other files (scripts, data files...) aren't served" when it has such files.
 - **Empty**: "No resource packs. Put pack folders in <folder>."

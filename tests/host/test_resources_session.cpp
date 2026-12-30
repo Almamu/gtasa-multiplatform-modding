@@ -50,7 +50,7 @@ TEST_CASE("resource session: PACKS, PACK_FOUND, PACK_ORDER, PACK_CONFLICT; order
     CHECK(log.has("PACK_FOUND", "id=mod:m1 kind=mod name=\"Mod One\""));
     CHECK(log.has("PACK_PROBLEM", "id=low file=\"data/gta.dat\" problem=data-file-not-supported"));
     CHECK(log.has("PACK_ORDER", "order=\"high,low,mod:m1\" changed=start"));
-    CHECK(log.has("PACK_CONFLICT", "key=\"models/hud.txd\" winner=high others=\"low\""));
+    CHECK(log.has("PACK_CONFLICT", "key=\"name|hud.txd\" winner=high others=\"low\""));
     CHECK(std::filesystem::exists(s.root / "game/gtasamf/resourcepacks.ini"));
 
     auto p = session::open_path("models\\hud.txd", "rb");
@@ -67,12 +67,12 @@ TEST_CASE("resource session: PACKS, PACK_FOUND, PACK_ORDER, PACK_CONFLICT; order
     CHECK(load_list(s.root / "game/gtasamf/resourcepacks.ini")[0].id == "low");
 
     // the mod disabled: its entry stops counting
-    REQUIRE(session::index()->find("models/gta3.img|bmx.txd"));
+    REQUIRE(session::index()->find("name|bmx.txd"));
     session::mods_changed({{"m1", "Mod One", "", "", "", s.root / "game/mods/m1/resources"}}, {});
-    CHECK_FALSE(session::index()->find("models/gta3.img|bmx.txd"));
+    CHECK_FALSE(session::index()->find("name|bmx.txd"));
     CHECK(log.has("PACK_ORDER", "order=\"low,high\" changed=mods"));
     session::mods_changed({{"m1", "Mod One", "", "", "", s.root / "game/mods/m1/resources"}}, {"m1"});
-    CHECK(session::index()->find("models/gta3.img|bmx.txd"));
+    CHECK(session::index()->find("name|bmx.txd"));
     session::stop();
     CHECK_FALSE(session::started());
     CHECK(session::index() == nullptr);
@@ -105,4 +105,31 @@ TEST_CASE("resource session: a WAV track on an Ogg-only build is a problem")
     CHECK(log.has("PACK_PROBLEM", "file=\"Track_001.wav\" problem=track-format-not-supported"));
     CHECK_FALSE(log.has("PACK_PROBLEM", "Track_002.ogg"));
     session::stop();
+}
+
+TEST_CASE("resource session: modloader's mods are entries, unless modloader itself is installed")
+{
+    Scratch s;
+    s.write("game/modloader/nsx/infernus.dff", "dff");
+    s.write("game/modloader/nsx/nsx.cs", "cleo");
+    session::Kinds kinds;
+    kinds.archives = kinds.loose = true;
+    session::Paths p{s.root / "game/resourcepacks", s.root / "game/gtasamf", s.root / "game"};
+    p.modloader_dir = s.root / "game/modloader";
+    {
+        Logged log;
+        session::start(p, kinds, {}, {}, log.sink());
+        CHECK(log.has("PACKS", "modloader=used"));
+        CHECK(log.has("PACK_FOUND", "id=modloader:nsx kind=modloader name=\"nsx\" files=1 enabled=1 position=1 not_served=1"));
+        CHECK(session::index()->find("name|infernus.dff"));
+        session::stop();
+    }
+    s.write("game/modloader.asi", "asi");
+    {
+        Logged log;
+        session::start(p, kinds, {}, {}, log.sink());
+        CHECK(log.has("PACKS", "found=0"));
+        CHECK(log.has("PACKS", "modloader=skipped-modloader-installed"));
+        session::stop();
+    }
 }

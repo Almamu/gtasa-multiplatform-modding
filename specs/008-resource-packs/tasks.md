@@ -281,6 +281,40 @@ sounds of a bank combine.
 
 ---
 
+## Phase 8b: Files by name, and modloader's folder (clarified 2026-12-30)
+
+**Goal**: packs match visual files by name, as the game resolves names across its archives and as
+modloader does; modloader's mod folders are entries too (spec Clarifications 2026-12-30, FR-011, FR-016,
+research R1 revised and R12). Earlier tasks' example paths (`models/gta3.img/infernus.txd`) still work:
+an `.img` folder is just a folder now.
+
+**Independent Test**: quickstart R1 with `cars/infernus.txd`, and R8.
+
+- [X] T045 [US1] `core/common/resources/packs.cpp/.h`: the `Named` kind (`name|<file>`) for visual files
+  in any folder; `player.img/` and `cuts.img/` kept apart (`Archive`, `player.img|<file>`); sounds
+  `<PAK>/Bank_N/sound_N` and tracks `<PAK>/Track_N` anywhere, the paks from the game's lists, a sound
+  without one GENRL's (`pak-assumed-genrl`); `named_key()`. Tests in `test_resources_packs.cpp`.
+- [X] T046 [US1] `streaming_overrides.cpp`: a name goes to the slot of the first registered archive that
+  has it (`directory_loaded` per archive, `matched_`); added names to the first archive; a name nothing
+  streams isn't a problem (a loose file's); `player.img` entries by position; the live remap the same,
+  keeping added entries. Test: "a name goes to the first archive that has it".
+- [X] T047 [US1] `loose_files.cpp`: a loose open looks up its file name (`name|hud.txd`).
+- [X] T048 [US4] modloader's folder: `discover(..., modloader_dir)`, `parse_modloader_ini` (profile,
+  priority, IgnoreMods, IncludeMods, IgnoreAllMods, ExcludeAllMods; `_ignore` by default), entries
+  `modloader:<folder>` with `not_served`; new ones off when ignored (`merge_list`); the session reads
+  `<mods dir>/../modloader` unless `modloader.asi` is installed (`PACKS ... modloader=`); the window's
+  "modloader" tag and not-served line. Tests in `test_resources_packs.cpp` and `test_resources_session.cpp`.
+- [X] T049 The documents: spec (Clarifications 2026-12-30, FR-011, FR-016, US4 scenarios, edge cases,
+  assumptions), contracts/pack-format.md, log-format-delta.md, window.md, data-model.md, research R1, R2,
+  R3, R12, plan.md, quickstart R1–R5 and R8, `docs/modding/resource-packs.md`.
+- [ ] T050 [US4] Run quickstart R8 on retail (a real modloader mod; then with `modloader.asi`); record it.
+- [ ] T051 [US1] Cutscenes: serve `cuts.img/` entries. Needs its own research: `CCutsceneMgr` reads
+  `ANIM\\CUTS.IMG`'s directory itself (`ms_pCutsceneDir->ReadDirFile`, W `Animation/CutsceneMgr.cpp`:71)
+  and opens the archive with `RwStreamOpen` and `CFileMgr::OpenFile` at an entry's offset
+  (`CutsceneMgr_overlay.cpp`:392, 753, 782); until then `unknown-archive`.
+
+---
+
 ## Phase 9: Polish & Cross-Cutting
 
 - [ ] T040 [P] Quickstart R6 (SC-003): 10 packs, 10,000 generated files: start time and average
