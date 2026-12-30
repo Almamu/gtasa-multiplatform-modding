@@ -161,8 +161,8 @@ public:
     return LoadSymbolsWin32(*m_ExeSha);
   }
 #if defined(GTASAMF_TEST_SYMBOL_PROBE)
-  void after_symbols(const SymbolTable &table) override {
-    run_symbols_probe(table, *this);
+  void AfterSymbols(const CSymbolTable &table) override {
+    RunSymbolsProbe(table, *this);
   }
 #endif
   // 004: the lifecycle hooks, installed on the thread that owns the game's

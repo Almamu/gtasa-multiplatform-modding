@@ -15,8 +15,8 @@ TEST_CASE("host target name") {
 #if defined(__linux__) && defined(__x86_64__)
   CHECK(std::string(gtasamf::CoreTarget()) == "linux-x86_64");
 #elif defined(__linux__) && defined(__i386__)
-  CHECK(std::string(gtasamf::core_target()) == "linux-i386");
+  CHECK(std::string(gtasamf::CoreTarget()) == "linux-i386");
 #else
-  CHECK(std::string(gtasamf::core_target()).size() > 0);
+  CHECK(std::string(gtasamf::CoreTarget()).size() > 0);
 #endif
 }

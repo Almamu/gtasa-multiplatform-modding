@@ -197,13 +197,13 @@ void CPcUi::Init(const CSymbolTable &table, bool hooksOk,
       &SehGuard);
   m_Collect = nullptr;
 #if defined(GTASAMF_TEST_UI_FAULT_PANELS)
-  if (started_) { // quickstart P6: both must be contained, logged once, and
-                  // disabled
-    ui_.register_panel("core/test", "Test: throws", [] {
+  if (m_bStarted) { // quickstart P6: both must be contained, logged once, and
+                    // disabled
+    m_Ui.RegisterPanel("core/test", "Test: throws", [] {
       ImGui::Begin("Test: throws");
       throw 1;
     });
-    ui_.register_panel("core/test", "Test: faults", [] {
+    m_Ui.RegisterPanel("core/test", "Test: faults", [] {
       ImGui::Begin("Test: faults");
       *static_cast<volatile int *>(nullptr) = 1;
     });

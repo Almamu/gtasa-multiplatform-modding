@@ -32,7 +32,7 @@ CSymbolsLoad LoadSymbolsWin32(const Sha256Digest &exeSha);
 #if defined(GTASAMF_TEST_SYMBOL_PROBE)
 // Test only (quickstart S2, research R9): looks up three statically initialised
 // game data, reads them (read only) and logs one SYMBOLS_PROBE line each.
-void run_symbols_probe(const SymbolTable &table, PlatformServices &log);
+void RunSymbolsProbe(const CSymbolTable &table, CPlatformServices &log);
 #endif
 
 } // namespace gtasamf::pc
