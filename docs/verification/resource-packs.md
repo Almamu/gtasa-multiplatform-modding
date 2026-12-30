@@ -38,6 +38,43 @@ covered: modloader's folder, `modloader.ini` (profile, priority, ignores, `_igno
 The core builds with MSVC x86 on the Windows 11 laptop (`C:\gtasa-test\amf12`), including
 `pc_resources.cpp`, and its host tests pass (19 of 19).
 
+## R8 with RoSA Evolved (2026-12-30)
+
+RoSA Evolved "October" (MixMods), its `modloader/` folder as shipped (about 14 GB; two mods), with
+modloader itself not installed.
+
+**sa_modern, Windows x64** (branch `gtasamf-008` at `8f2246a2f`, gtasamf `93154dc`; built with
+`tools/windows.py` on the Windows 11 laptop). The game folder holds the 1.0 data and the `modloader/`
+folder (`C:\gtasa-test\res1-game`). OpenAL Soft's null backend was used because the laptop had no audio
+device. Each run starts a new game and skips the intro.
+- Log: `PACKS ... found=2 kinds=archives,loose,ide unavailable="sounds:not-called,tracks:not-called"
+  modloader=used`. `PACK_FOUND` has 543 files for Proper Player Retex and 19,210 for RoSA Project Evolved
+  (`archives=9 archive_shadowed=113 not_served=18`). `PACK_IDE ... file="txdp.ide" loaded=1` and
+  `PACK_ARCHIVES: overridden=18817 added=33`. No read failures.
+- In game: the Grove Street alley in RoSA's textures (the walls' wooden fences, the stone, the ground and
+  the trees), against the same spot without it: BEFORE / AFTER in the PR.
+- The game's files were unchanged: the SHA-256 of `models\gta3.img`, `gta_int.img`, `player.img`,
+  `data\gta.dat` and `models\generic\vehicle.txd` matched the copy's before the runs.
+
+**sa_modern, Linux x86-64** (Xvfb, llvmpipe): the same logs (`overridden=18500 added=33`, from this
+machine's game data), and the game reaches play. The first runs found two problems, both fixed:
+- **CdStream calls missing on Linux.** The Linux and macOS port has a CdStream of its own
+  (`cdstream_linux.cpp`), which had no gtasamf calls yet. The game read an added entry from past
+  `gta3.img`'s end and gave up after 8 tries.
+- **`player.img` registered late.** The archive is registered in `CClothes::Init`, after the
+  directories are read.
+
+One run crashed at shutdown, in RenderWare freeing a clump's animation hierarchy after the close; the
+next exited cleanly. Not yet investigated.
+
+**Retail PC 1.0** (`C:\gtasa-test\rosa1-game`): the core starts and serves the packs (`overridden=18817`,
+`PACK_IDE loaded=1`). The game stays on a black screen after loading, also with 1 GB of streaming memory
+in `stream.ini`. RoSA needs limit adjusters on retail (its readme). sa_modern lifts those limits, so
+RoSA is verified there. The retail runs also found three problems, fixed in this branch:
+- a file name outside the ANSI code page stopped the core;
+- `CFileMgr::OpenFile` is a tail jump, so the loose kind hooks `fopen`;
+- `player.img` was registered too late to be matched.
+
 ## Pending
 
 R1–R5 and R8 in game on retail (T022, T025, T028, T033, T036, T050). These wait for the laptop, which another
