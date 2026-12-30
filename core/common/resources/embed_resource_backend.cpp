@@ -37,7 +37,7 @@ public:
     return resolve_no_case(game_dir().value_or(fs::current_path()),
                            archive_name(image));
   }
-  std::uint32_t archive_handle(int image) const override {
+  uint32_t archive_handle(int image) const override {
     return g_table.archive_handle(image);
   }
   int slot_count() const override { return g_table.slot_count(); }
@@ -53,17 +53,14 @@ public:
     s.next_on_cd = next;
     return s;
   }
-  void set_slot(int index, int image, std::uint32_t posn,
-                std::uint32_t size) override {
+  void set_slot(int index, int image, uint32_t posn, uint32_t size) override {
     g_table.slot_set(index, image, posn, size);
   }
   void set_next_on_cd(int index, int next) override {
     g_table.slot_set_next_on_cd(index, next);
   }
-  std::uint32_t buffer_sectors() const override {
-    return g_table.buffer_sectors();
-  }
-  bool grow_buffer(std::uint32_t sectors) override {
+  uint32_t buffer_sectors() const override { return g_table.buffer_sectors(); }
+  bool grow_buffer(uint32_t sectors) override {
     return g_table.buffer_grow(sectors) != 0;
   }
   int slot_for_name(std::string_view entry) const override {
@@ -163,9 +160,9 @@ fs::path resolve_no_case(const fs::path &root, const std::string &relative) {
     if (c == '\\')
       c = '/';
   fs::path at = root;
-  std::size_t start = 0;
+  size_t start = 0;
   while (start <= rel.size()) {
-    std::size_t slash = rel.find('/', start);
+    size_t slash = rel.find('/', start);
     if (slash == std::string::npos)
       slash = rel.size();
     const std::string part = rel.substr(start, slash - start);
@@ -257,7 +254,7 @@ extern "C" gtasamf_i32 GTASAMF_CDECL gtasamf_embed_request_file_size(
   gtasamf::resources::StreamingOverrides *o = rs::streaming();
   if (!o || !size)
     return 0;
-  std::optional<std::uint32_t> s = o->request_file_size(posn, image);
+  std::optional<uint32_t> s = o->request_file_size(posn, image);
   if (!s)
     return 0;
   *size = static_cast<gtasamf_i32>(*s);

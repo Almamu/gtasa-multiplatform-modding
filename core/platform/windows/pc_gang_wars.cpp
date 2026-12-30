@@ -24,7 +24,7 @@ void *g_tramp[5]; // MinHook's way back, unused by a replace hook
 // the registry and each detour's target in it, so HOOK_REMOVED counts the calls
 // like other hooks
 HookRegistry *g_registry = nullptr;
-std::size_t g_target[5] = {SIZE_MAX, SIZE_MAX, SIZE_MAX, SIZE_MAX, SIZE_MAX};
+size_t g_target[5] = {SIZE_MAX, SIZE_MAX, SIZE_MAX, SIZE_MAX, SIZE_MAX};
 
 template <int Slot, class F> auto timed(F f) {
   struct Record {
@@ -35,7 +35,7 @@ template <int Slot, class F> auto timed(F f) {
         return;
       const auto us = std::chrono::duration_cast<std::chrono::microseconds>(
           std::chrono::steady_clock::now() - start);
-      g_registry->fired(g_target[Slot], static_cast<std::uint64_t>(us.count()));
+      g_registry->fired(g_target[Slot], static_cast<uint64_t>(us.count()));
     }
   } record;
   return f();
@@ -83,7 +83,7 @@ bool PcGangWars::init(const SymbolTable &t) {
     LookupResult r = t.lookup(name);
     if (r.status == LookupStatus::Found)
       member = reinterpret_cast<std::remove_reference_t<decltype(member)>>(
-          static_cast<std::uintptr_t>(r.address));
+          static_cast<uintptr_t>(r.address));
     else if (required)
       ok = false;
   };
@@ -258,7 +258,7 @@ void PcGangWars::apply(const mods::GangPolicy &policy) {
     registry_->install_all(specs, lookup);
     const char *slots[5] = {kAddKill, kPickZone, kStartWar, kTerritory,
                             kFillZones};
-    for (std::size_t i = 0; i < registry_->targets().size(); ++i)
+    for (size_t i = 0; i < registry_->targets().size(); ++i)
       for (int s = 0; s < 5; ++s)
         if (registry_->targets()[i].name == slots[s])
           g_target[s] = i;
@@ -275,7 +275,7 @@ void PcGangWars::remove() {
   if (!registry_)
     return;
   g_registry = nullptr;
-  for (std::size_t &t : g_target)
+  for (size_t &t : g_target)
     t = SIZE_MAX;
   registry_->remove_all();
   for (const HookTarget &target : registry_->targets())

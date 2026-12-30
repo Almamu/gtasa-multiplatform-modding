@@ -66,7 +66,7 @@ std::vector<DebugSection> debug_sections(mods::ModManager &manager) {
 std::vector<FrameworkRow> framework_rows(const mods::ModManager &manager) {
   const std::vector<ModRow> states = mods_rows(manager);
   std::vector<FrameworkRow> rows;
-  for (std::size_t i = 0; i < manager.mods().size(); ++i) {
+  for (size_t i = 0; i < manager.mods().size(); ++i) {
     const mods::ModRecord &m = *manager.mods()[i];
     const mods::CallStats &f = m.stats[static_cast<int>(mods::Event::Frame)];
     FrameworkRow r;
@@ -92,7 +92,7 @@ const mods::DebugEntry *entry(mods::ModManager &manager, mods::OwnerId owner,
 } // namespace
 
 bool debug_set_i32(mods::ModManager &manager, mods::OwnerId owner,
-                   mods::Handle h, std::int32_t value) {
+                   mods::Handle h, int32_t value) {
   const mods::DebugEntry *e = entry(manager, owner, h);
   if (!e || e->kind != mods::DebugKind::I32)
     return false;
@@ -114,7 +114,7 @@ bool debug_set_bool(mods::ModManager &manager, mods::OwnerId owner,
   const mods::DebugEntry *e = entry(manager, owner, h);
   if (!e || e->kind != mods::DebugKind::Bool)
     return false;
-  const std::int32_t v = value ? 1 : 0;
+  const int32_t v = value ? 1 : 0;
   return manager.debug_write(owner, h, &v, 4);
 }
 
@@ -125,7 +125,7 @@ bool debug_set_text(mods::ModManager &manager, mods::OwnerId owner,
     return false;
   std::string buf(e->capacity, '\0');
   std::memcpy(buf.data(), value.data(),
-              std::min<std::size_t>(value.size(), e->capacity - 1));
+              std::min<size_t>(value.size(), e->capacity - 1));
   return manager.debug_write(owner, h, buf.data(), e->capacity);
 }
 
@@ -178,7 +178,7 @@ void draw_debug_window(mods::ModManager *manager, const UiInfo &info,
         }
         case mods::DebugKind::Text: {
           std::string buf = r.text;
-          buf.resize(std::max<std::size_t>(r.capacity, 1), '\0');
+          buf.resize(std::max<size_t>(r.capacity, 1), '\0');
           if (ImGui::InputText(r.name.c_str(), buf.data(), buf.size()))
             debug_set_text(*manager, s.owner, r.handle,
                            std::string(buf.c_str()));

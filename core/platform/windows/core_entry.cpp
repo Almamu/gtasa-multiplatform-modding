@@ -47,7 +47,7 @@
 namespace gtasamf::pc {
 namespace {
 
-std::string hex32(std::uint32_t v) {
+std::string hex32(uint32_t v) {
   char buf[11];
   std::snprintf(buf, sizeof(buf), "0x%08x", v);
   return buf;
@@ -60,7 +60,7 @@ std::string utf8(const wchar_t *w) {
   int n = WideCharToMultiByte(CP_UTF8, 0, w, -1, nullptr, 0, nullptr, nullptr);
   if (n <= 1)
     return {};
-  std::string s(static_cast<std::size_t>(n - 1), '\0');
+  std::string s(static_cast<size_t>(n - 1), '\0');
   WideCharToMultiByte(CP_UTF8, 0, w, -1, s.data(), n, nullptr, nullptr);
   return s;
 }
@@ -180,11 +180,10 @@ public:
     dispatch_.fault = &phase_fault;
     dispatch_.user = this;
     LookupResult frames = table.lookup(kFrameCounterSymbol);
-    dispatch_.frame_counter =
-        frames.status == LookupStatus::Found
-            ? reinterpret_cast<const volatile std::uint32_t *>(
-                  static_cast<std::uintptr_t>(frames.address))
-            : nullptr;
+    dispatch_.frame_counter = frames.status == LookupStatus::Found
+                                  ? reinterpret_cast<const volatile uint32_t *>(
+                                        static_cast<uintptr_t>(frames.address))
+                                  : nullptr;
     set_dispatch(&dispatch_);
     registry_->install_all(pc_hook_specs(), [&table](std::string_view n) {
       return table.lookup(n);
@@ -248,7 +247,7 @@ private:
 #if !defined(GTASAMF_EMBEDDED)
   // research R6: what each phase does in this feature (logged off the game's
   // thread, async)
-  static void phase_work(HookPointId point, std::size_t target, void *user) {
+  static void phase_work(HookPointId point, size_t target, void *user) {
     auto *self = static_cast<Win32Services *>(user);
     if (point == HookPointId::Input)
       return self->ui_.after_update_pads();

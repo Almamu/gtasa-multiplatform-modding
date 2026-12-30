@@ -31,7 +31,7 @@ struct Conflict {
 
 struct EntryState {
   bool enabled = false;
-  std::size_t files = 0, in_use = 0;
+  size_t files = 0, in_use = 0;
   std::vector<std::string> overridden; // keys a higher entry supplies
 };
 

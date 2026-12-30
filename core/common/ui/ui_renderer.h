@@ -61,10 +61,10 @@ struct UiRwApi {
                              unsigned short *indices, int nindices) = nullptr;
   float (*near_screen_z)() = nullptr;
   float (*recip_near_z)() = nullptr;
-  std::uint32_t vertex_size = 0;
+  uint32_t vertex_size = 0;
   // argb: 0xAARRGGBB (RW's RwIm2DVertex colour)
   void (*write_vertex)(void *dst, float x, float y, float z, float rhw,
-                       std::uint32_t argb, float u, float v) = nullptr;
+                       uint32_t argb, float u, float v) = nullptr;
   int raster_format = rw::kRasterFormat8888;
   bool bgra = true; // the locked 8888 raster's byte order is B, G, R, A (D3D9's
                     // A8R8G8B8)
@@ -77,7 +77,7 @@ struct UiRwApi {
 // A vertex in screen space, as clipping sees it.
 struct ClipVertex {
   float x, y, u, v;
-  std::uint32_t col; // ImGui's packed colour (R in the low byte)
+  uint32_t col; // ImGui's packed colour (R in the low byte)
 };
 struct ClipRect {
   float x1, y1, x2, y2;
@@ -90,7 +90,7 @@ void clip_triangle(const ClipVertex &a, const ClipVertex &b,
                    std::vector<ClipVertex> &out);
 
 // ImGui's colour (ABGR in memory order R,G,B,A) to RW's 0xAARRGGBB.
-std::uint32_t imgui_to_argb(std::uint32_t col);
+uint32_t imgui_to_argb(uint32_t col);
 
 class UiRenderer {
 public:

@@ -55,10 +55,10 @@ class SessionLog {
 public:
   using Clock =
       gtasamf_time (*)() noexcept; // local time, for each line's timestamp
-  static constexpr std::size_t default_queue_bytes = 256 * 1024;
+  static constexpr size_t default_queue_bytes = 256 * 1024;
 
   explicit SessionLog(Clock clock,
-                      std::size_t queue_bytes = default_queue_bytes) noexcept;
+                      size_t queue_bytes = default_queue_bytes) noexcept;
   ~SessionLog();
   SessionLog(const SessionLog &) = delete;
   SessionLog &operator=(const SessionLog &) = delete;
@@ -86,7 +86,7 @@ public:
   // never called after close() returns.
   void close(CloseMode mode = CloseMode::Join) noexcept;
 
-  std::uint64_t
+  uint64_t
   dropped() const noexcept; // lines dropped for a full queue since open()
   bool writer_started() const noexcept { return thread_.joinable(); }
 
@@ -97,7 +97,7 @@ private:
   void write_now(const std::string &line) noexcept;
 
   Clock clock_;
-  std::size_t queue_bytes_;
+  size_t queue_bytes_;
   std::shared_ptr<State> state_;
   HostLog host_;
   mutable std::mutex order_; // the host gets the lines in the file's order

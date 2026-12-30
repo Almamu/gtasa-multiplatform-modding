@@ -11,50 +11,49 @@ namespace {
 // --- CPlaceable (Core/Placeable.h): CSimpleTransform m_transform @0x04 (its
 // translate first), CMatrix* m_pMat @0x14; CMatrix's translate is its 4th row,
 // @0x30.
-constexpr std::size_t kPlaceableTransform = 0x04, kPlaceableMatrix = 0x14,
-                      kMatrixTranslate = 0x30;
+constexpr size_t kPlaceableTransform = 0x04, kPlaceableMatrix = 0x14,
+                 kMatrixTranslate = 0x30;
 // CEntity (Core/Entity.h): int16 m_nModelIndex @0x22.
-constexpr std::size_t kEntityModelIndex = 0x22;
+constexpr size_t kEntityModelIndex = 0x22;
 // CPed (Peds/Ped.h): CPedFlags @0x46c (bInVehicle: bit 8 of its first dword),
 // CPlayerPedData* m_pPlayerData @0x480, float m_nHealth @0x540, float m_nArmour
 // @0x548, CVehicle* m_pMyVehicle @0x58c.
-constexpr std::size_t kPedFlags = 0x46c, kPedPlayerData = 0x480,
-                      kPedHealth = 0x540, kPedArmour = 0x548,
-                      kPedVehicle = 0x58c;
-constexpr std::uint32_t kPedInVehicleBit = 1u << 8;
+constexpr size_t kPedFlags = 0x46c, kPedPlayerData = 0x480, kPedHealth = 0x540,
+                 kPedArmour = 0x548, kPedVehicle = 0x58c;
+constexpr uint32_t kPedInVehicleBit = 1u << 8;
 // CPlayerPedData (Core/player.h): CWanted* m_Wanted @0x00. CWanted
 // (Core/Wanted.h): the star level (eWantedLevel m_WantedLevel) @0x2C.
-constexpr std::size_t kWantedStars = 0x2c;
+constexpr size_t kWantedStars = 0x2c;
 // CPlayerInfo (Core/player.h): Int32 Score (the money) @0xb8;
 // CWorld::Players[0] is the player.
-constexpr std::size_t kPlayerInfoMoney = 0xb8;
+constexpr size_t kPlayerInfoMoney = 0xb8;
 // CTheScripts::ScriptSpace: 200000 bytes of main script, globals as 4-byte
 // slots (Control/script.h).
-constexpr std::int32_t kScriptGlobals = 200000 / 4;
+constexpr int32_t kScriptGlobals = 200000 / 4;
 // CStats (Core/Stats.h): float stats 0-81, integer stats 120-342.
-constexpr std::int32_t kFloatStats = 82, kFirstIntStat = 120, kIntStats = 223;
+constexpr int32_t kFloatStats = 82, kFirstIntStat = 120, kIntStats = 223;
 // CZone (Core/zones.h, 0x20 bytes): Int16 x1,y1,z1,x2,y2,z2 @0x10, UInt16
 // ZoneInfoIndex @0x1C. CZoneInfo (0x11 bytes): UInt8 aGangStrengths[10] @0x00.
-constexpr std::size_t kZoneSize = 0x20, kZoneBox = 0x10, kZoneInfoIndex = 0x1c,
-                      kZoneInfoSize = 0x11;
-constexpr std::int32_t kMaxZones = 380;
+constexpr size_t kZoneSize = 0x20, kZoneBox = 0x10, kZoneInfoIndex = 0x1c,
+                 kZoneInfoSize = 0x11;
+constexpr int32_t kMaxZones = 380;
 // CTagManager (Control/tag.h): TagDesc { CEntity* m_pEntity; uint8 m_alpha; }
 // (8 bytes), 150 of them; sprayed when m_alpha > 228.
-constexpr std::size_t kTagSize = 8;
-constexpr std::uint32_t kMaxTags = 150;
-constexpr std::uint8_t kTagSprayedAlpha = 228;
+constexpr size_t kTagSize = 8;
+constexpr uint32_t kMaxTags = 150;
+constexpr uint8_t kTagSprayedAlpha = 228;
 // CPickup (Control/pickups.h, 0x20 bytes, 620 of them): Int16 CoorsX/Y/Z @0x10
 // in eighths, UInt16 MI @0x18, UInt8 Type @0x1C (PICKUP_NONE 0 once collected
 // and removed).
-constexpr std::size_t kPickupSize = 0x20, kPickupCoors = 0x10,
-                      kPickupModel = 0x18, kPickupType = 0x1c;
-constexpr std::int32_t kNumPickups = 620;
+constexpr size_t kPickupSize = 0x20, kPickupCoors = 0x10, kPickupModel = 0x18,
+                 kPickupType = 0x1c;
+constexpr int32_t kNumPickups = 620;
 // CRadar (FrontEnd/Radar.h): BLIPTYPE_COORDS 4, BLIPDISPLAY_BLIPONLY 2,
 // RADAR_SPRITE_SPRAY 63. Colours 0-8 are the radar's palette; any other value
 // is RGBA (0xRRGGBBAA).
 constexpr int kBlipTypeCoords = 4, kBlipDisplayBlipOnly = 2, kSpriteSpray = 63;
 
-template <typename T> T rd(std::uintptr_t a) {
+template <typename T> T rd(uintptr_t a) {
   T v;
   std::memcpy(&v, reinterpret_cast<const void *>(a), sizeof v);
   return v;
@@ -64,22 +63,21 @@ struct CVectorPod {
   float x, y, z;
 };
 using FindPlayerPedFn = void *(__cdecl *)(int);
-using GetStatFn = float(__cdecl *)(std::uint16_t);
-using SetCoordBlipFn = int(__cdecl *)(int, CVectorPod, std::uint32_t, int,
-                                      char *);
+using GetStatFn = float(__cdecl *)(uint16_t);
+using SetCoordBlipFn = int(__cdecl *)(int, CVectorPod, uint32_t, int, char *);
 using SetBlipSpriteFn = void(__cdecl *)(int, int);
-using ChangeBlipColourFn = void(__cdecl *)(int, std::uint32_t);
+using ChangeBlipColourFn = void(__cdecl *)(int, uint32_t);
 using ClearBlipFn = void(__cdecl *)(int);
 using SetHelpFn = void(__cdecl *)(const char *, bool, bool, bool);
 
-mods::Vec3 entity_position(std::uintptr_t e) {
-  std::uintptr_t m = rd<std::uintptr_t>(e + kPlaceableMatrix);
-  std::uintptr_t p = m ? m + kMatrixTranslate : e + kPlaceableTransform;
+mods::Vec3 entity_position(uintptr_t e) {
+  uintptr_t m = rd<uintptr_t>(e + kPlaceableMatrix);
+  uintptr_t p = m ? m + kMatrixTranslate : e + kPlaceableTransform;
   return {rd<float>(p), rd<float>(p + 4), rd<float>(p + 8)};
 }
 
 // The icons that have no radar sprite in SA: coloured blips (0xRRGGBBAA).
-std::uint32_t icon_colour(std::int32_t icon, std::uint32_t rgba) {
+uint32_t icon_colour(int32_t icon, uint32_t rgba) {
   switch (icon) {
   case 2:
     return 0x4fa3ffffu; // camera: light blue
@@ -96,10 +94,10 @@ std::uint32_t icon_colour(std::int32_t icon, std::uint32_t rgba) {
 
 } // namespace
 
-std::uintptr_t PcGameBackend::addr(const SymbolTable &t, const char *name) {
+uintptr_t PcGameBackend::addr(const SymbolTable &t, const char *name) {
   LookupResult r = t.lookup(name);
   if (r.status == LookupStatus::Found)
-    return static_cast<std::uintptr_t>(r.address);
+    return static_cast<uintptr_t>(r.address);
   if (!missing_.empty())
     missing_ += ',';
   missing_ += symbol_display(name);
@@ -189,20 +187,20 @@ bool PcGameBackend::available(mods::Capability c) const {
   return false;
 }
 
-std::int64_t PcGameBackend::game_time_ms() const {
-  return time_ms_ ? static_cast<std::int64_t>(rd<std::uint32_t>(time_ms_))
+int64_t PcGameBackend::game_time_ms() const {
+  return time_ms_ ? static_cast<int64_t>(rd<uint32_t>(time_ms_))
                   : LifecycleBackend::game_time_ms();
 }
 
-std::int32_t PcGameBackend::frame_counter() const {
-  return frames_ ? static_cast<std::int32_t>(rd<std::uint32_t>(frames_))
+int32_t PcGameBackend::frame_counter() const {
+  return frames_ ? static_cast<int32_t>(rd<uint32_t>(frames_))
                  : LifecycleBackend::frame_counter();
 }
 
 std::optional<mods::Vec3> PcGameBackend::player_position() const {
   if (!running || !find_player_ped_)
     return std::nullopt;
-  auto ped = reinterpret_cast<std::uintptr_t>(
+  auto ped = reinterpret_cast<uintptr_t>(
       reinterpret_cast<FindPlayerPedFn>(find_player_ped_)(-1));
   if (!ped)
     return std::nullopt;
@@ -212,67 +210,63 @@ std::optional<mods::Vec3> PcGameBackend::player_position() const {
 std::optional<mods::PlayerStatus> PcGameBackend::player_status() const {
   if (!running || !find_player_ped_ || !players_)
     return std::nullopt;
-  auto ped = reinterpret_cast<std::uintptr_t>(
+  auto ped = reinterpret_cast<uintptr_t>(
       reinterpret_cast<FindPlayerPedFn>(find_player_ped_)(-1));
   if (!ped)
     return std::nullopt;
   mods::PlayerStatus s;
   s.health = rd<float>(ped + kPedHealth);
   s.armour = rd<float>(ped + kPedArmour);
-  s.money = rd<std::int32_t>(players_ + kPlayerInfoMoney);
-  std::uintptr_t data = rd<std::uintptr_t>(ped + kPedPlayerData);
-  std::uintptr_t wanted = data ? rd<std::uintptr_t>(data) : 0;
-  s.wanted = wanted ? rd<std::int32_t>(wanted + kWantedStars) : 0;
+  s.money = rd<int32_t>(players_ + kPlayerInfoMoney);
+  uintptr_t data = rd<uintptr_t>(ped + kPedPlayerData);
+  uintptr_t wanted = data ? rd<uintptr_t>(data) : 0;
+  s.wanted = wanted ? rd<int32_t>(wanted + kWantedStars) : 0;
   return s;
 }
 
-std::optional<std::int32_t> PcGameBackend::player_vehicle_model() const {
+std::optional<int32_t> PcGameBackend::player_vehicle_model() const {
   if (!running || !find_player_ped_)
     return std::nullopt;
-  auto ped = reinterpret_cast<std::uintptr_t>(
+  auto ped = reinterpret_cast<uintptr_t>(
       reinterpret_cast<FindPlayerPedFn>(find_player_ped_)(-1));
   if (!ped)
     return std::nullopt;
-  std::uintptr_t veh = rd<std::uintptr_t>(ped + kPedVehicle);
-  if (!(rd<std::uint32_t>(ped + kPedFlags) & kPedInVehicleBit) || !veh)
+  uintptr_t veh = rd<uintptr_t>(ped + kPedVehicle);
+  if (!(rd<uint32_t>(ped + kPedFlags) & kPedInVehicleBit) || !veh)
     return -1;
-  return static_cast<std::int32_t>(rd<std::int16_t>(veh + kEntityModelIndex));
+  return static_cast<int32_t>(rd<int16_t>(veh + kEntityModelIndex));
 }
 
-std::optional<std::int32_t>
-PcGameBackend::script_global(std::int32_t index) const {
+std::optional<int32_t> PcGameBackend::script_global(int32_t index) const {
   if (!script_space_ || index < 0 || index >= kScriptGlobals)
     return std::nullopt;
-  return rd<std::int32_t>(script_space_ +
-                          static_cast<std::uintptr_t>(index) * 4);
+  return rd<int32_t>(script_space_ + static_cast<uintptr_t>(index) * 4);
 }
 
-std::optional<float> PcGameBackend::stat(std::int32_t id) const {
+std::optional<float> PcGameBackend::stat(int32_t id) const {
   const bool valid = (id >= 0 && id < kFloatStats) ||
                      (id >= kFirstIntStat && id < kFirstIntStat + kIntStats);
   if (!get_stat_ || !valid)
     return std::nullopt;
-  return reinterpret_cast<GetStatFn>(get_stat_)(static_cast<std::uint16_t>(id));
+  return reinterpret_cast<GetStatFn>(get_stat_)(static_cast<uint16_t>(id));
 }
 
-std::int32_t PcGameBackend::zone_count() const {
+int32_t PcGameBackend::zone_count() const {
   if (!nav_zone_count_)
     return 0;
-  return std::min<std::int32_t>(rd<std::uint16_t>(nav_zone_count_), kMaxZones);
+  return std::min<int32_t>(rd<uint16_t>(nav_zone_count_), kMaxZones);
 }
 
-std::optional<mods::ZoneInfo> PcGameBackend::zone(std::int32_t i) const {
+std::optional<mods::ZoneInfo> PcGameBackend::zone(int32_t i) const {
   if (!nav_zones_ || !zone_infos_ || i < 0 || i >= zone_count())
     return std::nullopt;
-  std::uintptr_t z = nav_zones_ + static_cast<std::uintptr_t>(i) * kZoneSize;
+  uintptr_t z = nav_zones_ + static_cast<uintptr_t>(i) * kZoneSize;
   mods::ZoneInfo out;
-  out.centre_x = (rd<std::int16_t>(z + kZoneBox + 0) +
-                  rd<std::int16_t>(z + kZoneBox + 6)) /
-                 2.0f;
-  out.centre_y = (rd<std::int16_t>(z + kZoneBox + 2) +
-                  rd<std::int16_t>(z + kZoneBox + 8)) /
-                 2.0f;
-  std::uint16_t info = rd<std::uint16_t>(z + kZoneInfoIndex);
+  out.centre_x =
+      (rd<int16_t>(z + kZoneBox + 0) + rd<int16_t>(z + kZoneBox + 6)) / 2.0f;
+  out.centre_y =
+      (rd<int16_t>(z + kZoneBox + 2) + rd<int16_t>(z + kZoneBox + 8)) / 2.0f;
+  uint16_t info = rd<uint16_t>(z + kZoneInfoIndex);
   if (info >= kMaxZones)
     return out;
   std::memcpy(
@@ -280,8 +274,8 @@ std::optional<mods::ZoneInfo> PcGameBackend::zone(std::int32_t i) const {
       reinterpret_cast<const void *>(zone_infos_ + info * kZoneInfoSize), 10);
   int best = 0;
   for (int g = 0; g < mods::kGangCount; ++g)
-    if (out.densities[static_cast<std::size_t>(g)] > best) {
-      best = out.densities[static_cast<std::size_t>(g)];
+    if (out.densities[static_cast<size_t>(g)] > best) {
+      best = out.densities[static_cast<size_t>(g)];
       out.owner = g;
     }
   return out;
@@ -293,65 +287,62 @@ void PcGameBackend::apply_gang_policy(const mods::GangPolicy &policy) {
   gang_wars_.apply(policy);
 }
 
-std::int32_t
-PcGameBackend::collectible_count(mods::CollectibleKind kind) const {
+int32_t PcGameBackend::collectible_count(mods::CollectibleKind kind) const {
   using mods::CollectibleKind;
   if (kind == CollectibleKind::Tag)
-    return num_tags_ ? static_cast<std::int32_t>(
-                           std::min(rd<std::uint32_t>(num_tags_), kMaxTags))
+    return num_tags_ ? static_cast<int32_t>(
+                           std::min(rd<uint32_t>(num_tags_), kMaxTags))
                      : 0;
   if (kind == CollectibleKind::UniqueJump)
     return 0; // the stunt-jump pool isn't in PC 1.0's symbols file
-  std::int32_t n = 0;
+  int32_t n = 0;
   // pickups of the kind's model, in pool order
-  std::uintptr_t mi_addr = kind == CollectibleKind::Snapshot    ? mi_camera_
-                           : kind == CollectibleKind::Horseshoe ? mi_horseshoe_
-                                                                : mi_oyster_;
+  uintptr_t mi_addr = kind == CollectibleKind::Snapshot    ? mi_camera_
+                      : kind == CollectibleKind::Horseshoe ? mi_horseshoe_
+                                                           : mi_oyster_;
   if (!pickups_ || !mi_addr)
     return 0;
-  const std::uint16_t mi = rd<std::uint16_t>(mi_addr);
-  for (std::int32_t i = 0; i < kNumPickups; ++i)
-    n += rd<std::uint16_t>(pickups_ +
-                           static_cast<std::uintptr_t>(i) * kPickupSize +
-                           kPickupModel) == mi;
+  const uint16_t mi = rd<uint16_t>(mi_addr);
+  for (int32_t i = 0; i < kNumPickups; ++i)
+    n += rd<uint16_t>(pickups_ + static_cast<uintptr_t>(i) * kPickupSize +
+                      kPickupModel) == mi;
   return n;
 }
 
 std::optional<mods::Collectible>
-PcGameBackend::collectible(mods::CollectibleKind kind,
-                           std::int32_t index) const {
+PcGameBackend::collectible(mods::CollectibleKind kind, int32_t index) const {
   using mods::CollectibleKind;
   if (index < 0)
     return std::nullopt;
   if (kind == CollectibleKind::Tag) {
     if (!tags_ || index >= collectible_count(kind))
       return std::nullopt;
-    std::uintptr_t t = tags_ + static_cast<std::uintptr_t>(index) * kTagSize;
-    std::uintptr_t e = rd<std::uintptr_t>(t);
+    uintptr_t t = tags_ + static_cast<uintptr_t>(index) * kTagSize;
+    uintptr_t e = rd<uintptr_t>(t);
     if (!e)
       return std::nullopt;
     return mods::Collectible{entity_position(e),
-                             rd<std::uint8_t>(t + 4) > kTagSprayedAlpha};
+                             rd<uint8_t>(t + 4) > kTagSprayedAlpha};
   }
   if (kind == CollectibleKind::UniqueJump)
     return std::nullopt;
-  std::uintptr_t mi_addr = kind == CollectibleKind::Snapshot    ? mi_camera_
-                           : kind == CollectibleKind::Horseshoe ? mi_horseshoe_
-                                                                : mi_oyster_;
+  uintptr_t mi_addr = kind == CollectibleKind::Snapshot    ? mi_camera_
+                      : kind == CollectibleKind::Horseshoe ? mi_horseshoe_
+                                                           : mi_oyster_;
   if (!pickups_ || !mi_addr)
     return std::nullopt;
-  const std::uint16_t mi = rd<std::uint16_t>(mi_addr);
-  std::int32_t seen = 0;
-  for (std::int32_t i = 0; i < kNumPickups; ++i) {
-    std::uintptr_t p = pickups_ + static_cast<std::uintptr_t>(i) * kPickupSize;
-    if (rd<std::uint16_t>(p + kPickupModel) != mi)
+  const uint16_t mi = rd<uint16_t>(mi_addr);
+  int32_t seen = 0;
+  for (int32_t i = 0; i < kNumPickups; ++i) {
+    uintptr_t p = pickups_ + static_cast<uintptr_t>(i) * kPickupSize;
+    if (rd<uint16_t>(p + kPickupModel) != mi)
       continue;
     if (seen++ != index)
       continue;
-    mods::Vec3 at{rd<std::int16_t>(p + kPickupCoors) / 8.0f,
-                  rd<std::int16_t>(p + kPickupCoors + 2) / 8.0f,
-                  rd<std::int16_t>(p + kPickupCoors + 4) / 8.0f};
-    return mods::Collectible{at, rd<std::uint8_t>(p + kPickupType) ==
+    mods::Vec3 at{rd<int16_t>(p + kPickupCoors) / 8.0f,
+                  rd<int16_t>(p + kPickupCoors + 2) / 8.0f,
+                  rd<int16_t>(p + kPickupCoors + 4) / 8.0f};
+    return mods::Collectible{at, rd<uint8_t>(p + kPickupType) ==
                                      0}; // removed once collected
   }
   return std::nullopt;
@@ -374,9 +365,8 @@ bool PcGameBackend::create(Blip &b) {
   return true;
 }
 
-std::optional<std::int32_t> PcGameBackend::blip_add(const mods::Vec3 &at,
-                                                    std::int32_t icon,
-                                                    std::uint32_t rgba) {
+std::optional<int32_t> PcGameBackend::blip_add(const mods::Vec3 &at,
+                                               int32_t icon, uint32_t rgba) {
   if (!available(mods::Capability::Blips))
     return std::nullopt;
   Blip b;
@@ -385,14 +375,14 @@ std::optional<std::int32_t> PcGameBackend::blip_add(const mods::Vec3 &at,
   b.rgba = rgba;
   if (!create(b))
     return std::nullopt; // the radar is full
-  std::int32_t id = next_blip_++;
+  int32_t id = next_blip_++;
   blips_[id] = b;
   return id;
 }
 
 // CRadar has no call to move a coordinate blip or change its range: it's made
 // again.
-void PcGameBackend::blip_move(std::int32_t id, const mods::Vec3 &at) {
+void PcGameBackend::blip_move(int32_t id, const mods::Vec3 &at) {
   auto it = blips_.find(id);
   if (it == blips_.end())
     return;
@@ -402,7 +392,7 @@ void PcGameBackend::blip_move(std::int32_t id, const mods::Vec3 &at) {
     blips_.erase(it);
 }
 
-void PcGameBackend::blip_always_visible(std::int32_t id, bool on) {
+void PcGameBackend::blip_always_visible(int32_t id, bool on) {
   auto it = blips_.find(id);
   if (it == blips_.end() || it->second.always == on)
     return;
@@ -412,7 +402,7 @@ void PcGameBackend::blip_always_visible(std::int32_t id, bool on) {
     blips_.erase(it);
 }
 
-void PcGameBackend::blip_remove(std::int32_t id) {
+void PcGameBackend::blip_remove(int32_t id) {
   auto it = blips_.find(id);
   if (it == blips_.end())
     return;

@@ -25,25 +25,25 @@ public:
   const std::string &missing() const { return missing_; }
 
   bool available(mods::Capability c) const override;
-  std::int64_t game_time_ms() const override;
-  std::int32_t frame_counter() const override;
+  int64_t game_time_ms() const override;
+  int32_t frame_counter() const override;
 
   std::optional<mods::Vec3> player_position() const override;
   std::optional<mods::PlayerStatus> player_status() const override;
-  std::optional<std::int32_t> player_vehicle_model() const override;
-  std::optional<std::int32_t> script_global(std::int32_t index) const override;
-  std::optional<float> stat(std::int32_t id) const override;
-  std::int32_t zone_count() const override;
-  std::optional<mods::ZoneInfo> zone(std::int32_t index) const override;
+  std::optional<int32_t> player_vehicle_model() const override;
+  std::optional<int32_t> script_global(int32_t index) const override;
+  std::optional<float> stat(int32_t id) const override;
+  int32_t zone_count() const override;
+  std::optional<mods::ZoneInfo> zone(int32_t index) const override;
   void apply_gang_policy(const mods::GangPolicy &policy) override;
-  std::int32_t collectible_count(mods::CollectibleKind kind) const override;
-  std::optional<mods::Collectible>
-  collectible(mods::CollectibleKind kind, std::int32_t index) const override;
-  std::optional<std::int32_t> blip_add(const mods::Vec3 &at, std::int32_t icon,
-                                       std::uint32_t rgba) override;
-  void blip_move(std::int32_t blip, const mods::Vec3 &at) override;
-  void blip_always_visible(std::int32_t blip, bool on) override;
-  void blip_remove(std::int32_t blip) override;
+  int32_t collectible_count(mods::CollectibleKind kind) const override;
+  std::optional<mods::Collectible> collectible(mods::CollectibleKind kind,
+                                               int32_t index) const override;
+  std::optional<int32_t> blip_add(const mods::Vec3 &at, int32_t icon,
+                                  uint32_t rgba) override;
+  void blip_move(int32_t blip, const mods::Vec3 &at) override;
+  void blip_always_visible(int32_t blip, bool on) override;
+  void blip_remove(int32_t blip) override;
   void help_message(std::string_view utf8) override;
 
   // The gang-war functions' replace hooks (T045), installed while a mod's
@@ -52,28 +52,28 @@ public:
 
 private:
   struct Blip {
-    std::int32_t game = -1; // the game's blip handle
+    int32_t game = -1; // the game's blip handle
     mods::Vec3 at;
-    std::int32_t icon = 0;
-    std::uint32_t rgba = 0;
+    int32_t icon = 0;
+    uint32_t rgba = 0;
     bool always = false;
   };
   bool create(Blip &b);
-  std::uintptr_t addr(const SymbolTable &t, const char *name);
+  uintptr_t addr(const SymbolTable &t, const char *name);
 
   // resolved addresses (0: not in the symbols file)
-  std::uintptr_t find_player_ped_ = 0, players_ = 0, time_ms_ = 0, frames_ = 0;
-  std::uintptr_t script_space_ = 0, get_stat_ = 0;
-  std::uintptr_t nav_zones_ = 0, nav_zone_count_ = 0, zone_infos_ = 0;
-  std::uintptr_t tags_ = 0, num_tags_ = 0, pickups_ = 0, mi_camera_ = 0,
-                 mi_horseshoe_ = 0, mi_oyster_ = 0;
-  std::uintptr_t set_coord_blip_ = 0, set_short_range_blip_ = 0,
-                 set_blip_sprite_ = 0, clear_blip_ = 0;
-  std::uintptr_t change_blip_colour_ = 0;
-  std::uintptr_t set_help_ = 0;
+  uintptr_t find_player_ped_ = 0, players_ = 0, time_ms_ = 0, frames_ = 0;
+  uintptr_t script_space_ = 0, get_stat_ = 0;
+  uintptr_t nav_zones_ = 0, nav_zone_count_ = 0, zone_infos_ = 0;
+  uintptr_t tags_ = 0, num_tags_ = 0, pickups_ = 0, mi_camera_ = 0,
+            mi_horseshoe_ = 0, mi_oyster_ = 0;
+  uintptr_t set_coord_blip_ = 0, set_short_range_blip_ = 0,
+            set_blip_sprite_ = 0, clear_blip_ = 0;
+  uintptr_t change_blip_colour_ = 0;
+  uintptr_t set_help_ = 0;
   std::string missing_;
-  std::map<std::int32_t, Blip> blips_;
-  std::int32_t next_blip_ = 1;
+  std::map<int32_t, Blip> blips_;
+  int32_t next_blip_ = 1;
   PcGangWars gang_wars_;
 };
 

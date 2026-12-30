@@ -51,8 +51,8 @@ TEST_CASE("listing a set in the game's order") {
   // each set)
   for (const char *set :
        {"weapon_types", "stats", "models", "radar_sprites", "animations"}) {
-    const std::uint32_t n = gv::count(set);
-    for (std::uint32_t i = 0; i < n; ++i) {
+    const uint32_t n = gv::count(set);
+    for (uint32_t i = 0; i < n; ++i) {
       auto e = gv::entry_at(set, i);
       REQUIRE(e.has_value());
       CHECK(gv::find(set, e->name) == e->value);

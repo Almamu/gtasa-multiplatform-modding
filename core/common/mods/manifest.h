@@ -53,10 +53,10 @@ struct ModuleInfo {
     std::string signature; // functions: WAMR form, e.g. "(iii)i"
   };
   std::vector<Import> imports;
-  std::optional<std::uint64_t> memory_min_pages; // defined or imported memory
+  std::optional<uint64_t> memory_min_pages; // defined or imported memory
 };
 
-ModuleInfo read_module(const std::vector<std::uint8_t> &wasm);
+ModuleInfo read_module(const std::vector<uint8_t> &wasm);
 
 // "M.m", accepting repeats of the same string (each source file including the
 // guest header adds a copy).
@@ -71,9 +71,9 @@ bool valid_setting_name(std::string_view name); // [A-Za-z0-9_.]{1,64}
 // What a mod folder holds, as read by the manager.
 struct ModFolder {
   std::string folder_name;
-  std::optional<std::string> ini_text;           // mod.ini
-  std::optional<std::vector<std::uint8_t>> wasm; // mod.wasm
-  std::uint64_t wasm_size = 0; // the file's size (checked before reading)
+  std::optional<std::string> ini_text;      // mod.ini
+  std::optional<std::vector<uint8_t>> wasm; // mod.wasm
+  uint64_t wasm_size = 0; // the file's size (checked before reading)
   std::optional<std::vector<ScriptFile>>
       loose; // src/, read only in developer mode
 };
@@ -87,10 +87,10 @@ struct Manifest {
   ModIni ini;
   ModKind kind = ModKind::Compiled;
   ApiVersion api;
-  std::string entry;              // script mods
-  std::vector<ScriptFile> files;  // script mods
-  std::vector<std::uint8_t> wasm; // compiled mods: the module to instantiate
-  bool loose = false;             // developer mode: from src/
+  std::string entry;             // script mods
+  std::vector<ScriptFile> files; // script mods
+  std::vector<uint8_t> wasm;     // compiled mods: the module to instantiate
+  bool loose = false;            // developer mode: from src/
 };
 
 struct CheckResult {
@@ -100,8 +100,8 @@ struct CheckResult {
   Manifest manifest;
 };
 
-inline constexpr std::uint64_t kMaxModuleBytes = 8ull * 1024 * 1024;
-inline constexpr std::uint64_t kMaxMemoryPages = 256; // 16 MiB
+inline constexpr uint64_t kMaxModuleBytes = 8ull * 1024 * 1024;
+inline constexpr uint64_t kMaxMemoryPages = 256; // 16 MiB
 
 // data-model.md "Checks (in order; the first failure is the reason)". The
 // duplicate-id rule needs every folder, so the manager applies it.

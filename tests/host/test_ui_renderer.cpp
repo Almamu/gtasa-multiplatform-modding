@@ -17,7 +17,7 @@ namespace {
 
 struct FakeVertex {
   float x, y, z, rhw;
-  std::uint32_t argb;
+  uint32_t argb;
   float u, v;
 };
 static_assert(sizeof(FakeVertex) == 28, "PC's RwIm2DVertex");
@@ -30,7 +30,7 @@ struct FakeRaster {
 
 struct FakeRw {
   std::vector<FakeRaster *> rasters;
-  std::map<int, std::intptr_t> state; // current render states
+  std::map<int, intptr_t> state; // current render states
   std::vector<int> prims;
   std::vector<FakeVertex> verts;    // every vertex drawn
   std::vector<void *> draw_rasters; // the texture raster at each draw
@@ -42,7 +42,7 @@ void *create(int w, int h, int, int) {
   if (g.fail_create)
     return nullptr;
   auto *r = new FakeRaster{
-      w, h, std::vector<unsigned char>(static_cast<std::size_t>(w) * h * 4)};
+      w, h, std::vector<unsigned char>(static_cast<size_t>(w) * h * 4)};
   g.rasters.push_back(r);
   return r;
 }
@@ -62,11 +62,11 @@ void destroy(void *r) {
 }
 int stride(void *r) { return static_cast<FakeRaster *>(r)->w * 4; }
 int set_state(int s, void *v) {
-  g.state[s] = reinterpret_cast<std::intptr_t>(v);
+  g.state[s] = reinterpret_cast<intptr_t>(v);
   return 1;
 }
 int get_state(int s, void *out) {
-  *static_cast<std::intptr_t *>(out) = g.state.count(s) ? g.state[s] : 0;
+  *static_cast<intptr_t *>(out) = g.state.count(s) ? g.state[s] : 0;
   return 1;
 }
 int draw(int prim, void *verts, int n, unsigned short *idx, int ni) {
@@ -82,7 +82,7 @@ int draw(int prim, void *verts, int n, unsigned short *idx, int ni) {
 }
 float nearz() { return 0.5f; }
 float recipz() { return 2.0f; }
-void write(void *dst, float x, float y, float z, float rhw, std::uint32_t argb,
+void write(void *dst, float x, float y, float z, float rhw, uint32_t argb,
            float u, float v) {
   FakeVertex fv{x, y, z, rhw, argb, u, v};
   std::memcpy(dst, &fv, sizeof(fv));

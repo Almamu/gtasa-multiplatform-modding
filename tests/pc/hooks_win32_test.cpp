@@ -63,8 +63,8 @@ __declspec(allocate(".hktst")) unsigned char f_replace[16] = {
     0x56, 0x8b, 0x74, 0x24, 0x08, 0x8b, 0xc6, 0x40,
     0x5e, 0xc3, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90};
 
-volatile std::uint32_t g_data = 0; // in .data: not code
-volatile std::uint32_t g_frames = 100;
+volatile uint32_t g_data = 0; // in .data: not code
+volatile uint32_t g_frames = 100;
 
 namespace {
 
@@ -95,9 +95,7 @@ int __cdecl d_jmp() {
   return o_jmp();
 }
 
-std::uint64_t addr(const void *p) {
-  return reinterpret_cast<std::uintptr_t>(p);
-}
+uint64_t addr(const void *p) { return reinterpret_cast<uintptr_t>(p); }
 
 std::vector<HookTargetSpec> four() {
   return {{HookPointId::GameInit, "init", reinterpret_cast<void *>(&d_init),
@@ -130,7 +128,7 @@ SymbolLookup lookup() {
     if (n == "replace")
       return {LookupStatus::Found, addr(f_replace)};
     if (n == "data")
-      return {LookupStatus::Found, addr(const_cast<std::uint32_t *>(&g_data))};
+      return {LookupStatus::Found, addr(const_cast<uint32_t *>(&g_data))};
     return {LookupStatus::Missing, 0};
   };
 }
@@ -142,7 +140,7 @@ struct Recorder {
   std::vector<std::string> faults;
 };
 
-void work(HookPointId p, std::size_t, void *user) {
+void work(HookPointId p, size_t, void *user) {
   auto *r = static_cast<Recorder *>(user);
   r->points.push_back(static_cast<int>(p));
   if (static_cast<int>(p) == r->throw_on)
@@ -156,7 +154,7 @@ void fault(HookPointId p, const char *what, void *user) {
                                                   " " + what);
 }
 
-std::vector<unsigned char> bytes(const unsigned char *f, std::size_t n = 16) {
+std::vector<unsigned char> bytes(const unsigned char *f, size_t n = 16) {
   return std::vector<unsigned char>(f, f + n);
 }
 
@@ -307,7 +305,7 @@ int __cdecl d_after() {
   return r;
 }
 
-void after_work(HookPointId, std::size_t, void *) {
+void after_work(HookPointId, size_t, void *) {
   g_seen_by_work = g_after_result;
 }
 
@@ -343,7 +341,7 @@ namespace {
 std::vector<unsigned char> g_pixels;
 int g_draws = 0;
 void *rw_create(int w, int h, int, int) {
-  g_pixels.assign(static_cast<std::size_t>(w) * h * 4, 0);
+  g_pixels.assign(static_cast<size_t>(w) * h * 4, 0);
   return &g_pixels;
 }
 unsigned char *rw_lock(void *, int, int) { return g_pixels.data(); }
@@ -353,8 +351,7 @@ int rw_stride(void *) { return 0; }
 int rw_set(int, void *) { return 1; }
 int rw_draw(int, void *, int, unsigned short *, int) { return ++g_draws, 1; }
 float rw_one() { return 1.0f; }
-void rw_write(void *, float, float, float, float, std::uint32_t, float, float) {
-}
+void rw_write(void *, float, float, float, float, uint32_t, float, float) {}
 
 } // namespace
 
@@ -377,7 +374,7 @@ TEST_CASE("005: a panel that faults (access violation) is contained by the SEH "
   std::vector<unsigned char> kb(L.kb_size), old_kb(L.kb_size),
       mouse(L.mouse_size), old_mouse(L.mouse_size);
   std::vector<std::string> log;
-  std::uint64_t now = 0;
+  uint64_t now = 0;
   ui::Ui u;
   REQUIRE(u.init(
       api, L, {"0.3.0", "abc", "test"},
@@ -395,7 +392,7 @@ TEST_CASE("005: a panel that faults (access violation) is contained by the SEH "
 
   auto frame = [&](bool f10) {
     old_kb = kb;
-    const std::int16_t v = f10 ? 255 : 0;
+    const int16_t v = f10 ? 255 : 0;
     std::memcpy(kb.data() + L.f1 + 9 * 2, &v, 2);
     u.after_update_pads(kb.data(), old_kb.data(), mouse.data(),
                         old_mouse.data(), 640, 480);

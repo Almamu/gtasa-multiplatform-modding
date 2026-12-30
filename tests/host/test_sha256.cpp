@@ -29,11 +29,11 @@ TEST_CASE("FIPS 180-2 vectors") {
 
 TEST_CASE("irregular chunking gives the same digest") {
   const std::string data(1000000, 'a');
-  const std::size_t sizes[] = {1, 63, 64, 65, 4096};
+  const size_t sizes[] = {1, 63, 64, 65, 4096};
   gtasamf::Sha256 h;
-  std::size_t pos = 0, i = 0;
+  size_t pos = 0, i = 0;
   while (pos < data.size()) {
-    std::size_t n = std::min(sizes[i++ % 5], data.size() - pos);
+    size_t n = std::min(sizes[i++ % 5], data.size() - pos);
     h.update(data.data() + pos, n);
     pos += n;
   }

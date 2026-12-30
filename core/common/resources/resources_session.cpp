@@ -63,11 +63,11 @@ void rebuild(const char *changed) {
       i.enabled = false;
   auto idx = build_index(std::move(found), effective);
   std::string active;
-  for (std::size_t e = 0; e < idx->entries.size(); ++e)
+  for (size_t e = 0; e < idx->entries.size(); ++e)
     if (idx->state[e].enabled)
       active += (active.empty() ? "" : ",") + idx->entries[e].id;
   if (std::string_view(changed) == "start") {
-    for (std::size_t e = 0; e < idx->entries.size(); ++e) {
+    for (size_t e = 0; e < idx->entries.size(); ++e) {
       const Entry &en = idx->entries[e];
       write(LogLevel::Info, "PACK_FOUND",
             "id=" + en.id + " kind=" +
@@ -105,7 +105,7 @@ void rebuild(const char *changed) {
                  : " applies=" + std::string(g->note.empty()
                                                  ? "now"
                                                  : "partly-at-restart")));
-  std::size_t n = 0;
+  size_t n = 0;
   for (const Conflict &c : idx->conflicts) {
     if (++n > 200) {
       write(LogLevel::Info, "PACK_CONFLICT",
@@ -114,11 +114,10 @@ void rebuild(const char *changed) {
     }
     std::string others;
     for (int o : c.others)
-      others += (others.empty() ? "" : ",") + idx->entries[std::size_t(o)].id;
+      others += (others.empty() ? "" : ",") + idx->entries[size_t(o)].id;
     write(LogLevel::Info, "PACK_CONFLICT",
-          "key=" + qstr(c.key) +
-              " winner=" + idx->entries[std::size_t(c.winner)].id +
-              " others=" + qstr(others));
+          "key=" + qstr(c.key) + " winner=" +
+              idx->entries[size_t(c.winner)].id + " others=" + qstr(others));
   }
   g->holder.publish(std::move(idx));
   if (g->audio)
@@ -247,7 +246,7 @@ void directories_begin() {
     return;
   // lowest priority first: a higher entry's definitions are read last, so
   // they're the ones that stay
-  for (std::size_t e = idx->entries.size(); e-- > 0;) {
+  for (size_t e = idx->entries.size(); e-- > 0;) {
     if (!idx->state[e].enabled)
       continue;
     for (const AssetFile &f : idx->entries[e].files) {

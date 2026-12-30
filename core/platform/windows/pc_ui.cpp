@@ -36,11 +36,11 @@ float *g_recip_near = nullptr; // CSprite2d::RecipNearClip
 // pad[2], then RwDevice {gammaCorrection, fpSystem, zBufferNear, zBufferFar,
 // fpRenderStateSet, fpRenderStateGet, fpIm2DRenderLine, fpIm2DRenderTriangle,
 // fpIm2DRenderPrimitive, fpIm2DRenderIndexedPrimitive, …}
-constexpr std::size_t kDevice = 0x10;
-constexpr std::size_t kStateSet = kDevice + 0x10;
-constexpr std::size_t kStateGet = kDevice + 0x14;
-constexpr std::size_t kIm2DIndexed = kDevice + 0x24;
-constexpr std::size_t kRasterStride = 0x18; // RwRaster::stride, set by the lock
+constexpr size_t kDevice = 0x10;
+constexpr size_t kStateSet = kDevice + 0x10;
+constexpr size_t kStateGet = kDevice + 0x14;
+constexpr size_t kIm2DIndexed = kDevice + 0x24;
+constexpr size_t kRasterStride = 0x18; // RwRaster::stride, set by the lock
 
 void *raster_create(int w, int h, int d, int f) { return g_create(w, h, d, f); }
 unsigned char *raster_lock(void *r, int level, int mode) {
@@ -49,11 +49,11 @@ unsigned char *raster_lock(void *r, int level, int mode) {
 void raster_unlock(void *r) { g_unlock(r); }
 void raster_destroy(void *r) { g_destroy(r); }
 int raster_stride(void *r) {
-  std::int32_t s;
+  int32_t s;
   std::memcpy(&s, static_cast<unsigned char *>(r) + kRasterStride, 4);
   return s;
 }
-template <typename Fn> Fn device(std::size_t off) {
+template <typename Fn> Fn device(size_t off) {
   unsigned char *globals = *g_engine;
   Fn fn = nullptr;
   if (globals)
@@ -78,12 +78,12 @@ float recip_near() { return *g_recip_near; }
 // RwIm2DVertex on PC = RwD3D9Vertex
 struct D3D9Vertex {
   float x, y, z, rhw;
-  std::uint32_t emissive;
+  uint32_t emissive;
   float u, v;
 };
 static_assert(sizeof(D3D9Vertex) == 28, "RwD3D9Vertex");
 void write_vertex(void *dst, float x, float y, float z, float rhw,
-                  std::uint32_t argb, float u, float v) {
+                  uint32_t argb, float u, float v) {
   const D3D9Vertex vx{x, y, z, rhw, argb, u, v};
   std::memcpy(dst, &vx, sizeof vx);
 }
@@ -91,7 +91,7 @@ void write_vertex(void *dst, float x, float y, float z, float rhw,
 template <typename T> T *at(const SymbolTable &table, const char *name) {
   const LookupResult r = table.lookup(name);
   return r.status == LookupStatus::Found
-             ? reinterpret_cast<T *>(static_cast<std::uintptr_t>(r.address))
+             ? reinterpret_cast<T *>(static_cast<uintptr_t>(r.address))
              : nullptr;
 }
 
@@ -192,7 +192,7 @@ void PcUi::init(const SymbolTable &table, bool hooks_ok,
         }();
         LARGE_INTEGER t;
         QueryPerformanceCounter(&t);
-        return static_cast<std::uint64_t>(t.QuadPart * 1000000 / f.QuadPart);
+        return static_cast<uint64_t>(t.QuadPart * 1000000 / f.QuadPart);
       },
       &seh_guard);
   collect_ = nullptr;
@@ -214,12 +214,12 @@ void PcUi::init(const SymbolTable &table, bool hooks_ok,
 void PcUi::after_update_pads() {
   if (!started_ || !ui_.available())
     return;
-  std::int32_t w, h;
+  int32_t w, h;
   std::memcpy(&w, rs_global_ + 4, 4);
   std::memcpy(&h, rs_global_ + 8, 4);
   // WinMousePosX/Y: the Windows cursor, from WM_MOUSEMOVE (the menu's own
   // cursor follows it), so it moves while the UI swallows the pads
-  std::int32_t mx = 0, my = 0;
+  int32_t mx = 0, my = 0;
   std::memcpy(&mx, menu_ + 0xe0, 4);
   std::memcpy(&my, menu_ + 0xe4, 4);
   ui_.set_menu_cursor(static_cast<float>(mx), static_cast<float>(my));

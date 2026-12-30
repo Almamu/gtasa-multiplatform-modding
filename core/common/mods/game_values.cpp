@@ -9,19 +9,18 @@ namespace {
 
 struct GameValueEntry {
   const char *name;
-  std::int32_t value;
-  std::uint8_t flags; // 1 alias, 2 invented, 4 deprecated or kept
+  int32_t value;
+  uint8_t flags; // 1 alias, 2 invented, 4 deprecated or kept
 };
 struct GameValueSet {
   const char *name;
-  std::uint32_t
-      first; // its span of kGameValueEntries (and of kGameValueByName)
-  std::uint32_t count;
+  uint32_t first; // its span of kGameValueEntries (and of kGameValueByName)
+  uint32_t count;
 };
 
 #include "common/mods/game_values.inc"
 
-constexpr std::uint8_t kAlias = 1;
+constexpr uint8_t kAlias = 1;
 
 const GameValueSet *find_set(std::string_view set) {
   const auto *end = std::end(kGameValueSets);
@@ -35,14 +34,14 @@ const GameValueSet *find_set(std::string_view set) {
 
 } // namespace
 
-std::optional<std::int32_t> find(std::string_view set, std::string_view entry) {
+std::optional<int32_t> find(std::string_view set, std::string_view entry) {
   const GameValueSet *s = find_set(set);
   if (!s)
     return std::nullopt;
-  const std::uint32_t *begin = kGameValueByName + s->first;
-  const std::uint32_t *end = begin + s->count;
-  const std::uint32_t *it = std::lower_bound(
-      begin, end, entry, [](std::uint32_t i, std::string_view n) {
+  const uint32_t *begin = kGameValueByName + s->first;
+  const uint32_t *end = begin + s->count;
+  const uint32_t *it =
+      std::lower_bound(begin, end, entry, [](uint32_t i, std::string_view n) {
         return std::string_view(kGameValueEntries[i].name) < n;
       });
   if (it == end || std::string_view(kGameValueEntries[*it].name) != entry)
@@ -52,12 +51,12 @@ std::optional<std::int32_t> find(std::string_view set, std::string_view entry) {
 
 bool has_set(std::string_view set) { return find_set(set) != nullptr; }
 
-std::uint32_t count(std::string_view set) {
+uint32_t count(std::string_view set) {
   const GameValueSet *s = find_set(set);
   return s ? s->count : 0;
 }
 
-std::optional<Entry> entry_at(std::string_view set, std::uint32_t index) {
+std::optional<Entry> entry_at(std::string_view set, uint32_t index) {
   const GameValueSet *s = find_set(set);
   if (!s || index >= s->count)
     return std::nullopt;
@@ -65,12 +64,11 @@ std::optional<Entry> entry_at(std::string_view set, std::uint32_t index) {
   return Entry{e.name, e.value};
 }
 
-std::optional<std::string_view> name_of(std::string_view set,
-                                        std::int32_t value) {
+std::optional<std::string_view> name_of(std::string_view set, int32_t value) {
   const GameValueSet *s = find_set(set);
   if (!s)
     return std::nullopt;
-  for (std::uint32_t i = 0; i < s->count; ++i) {
+  for (uint32_t i = 0; i < s->count; ++i) {
     const GameValueEntry &e = kGameValueEntries[s->first + i];
     if (e.value == value && !(e.flags & kAlias))
       return std::string_view(e.name);

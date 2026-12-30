@@ -18,23 +18,22 @@ const GangPolicy *g_policy_override = nullptr;
 // The decompilation's constants (Control/gangwars.h, Peds/PedType.h,
 // Core/zones.h, Core/Stats.h).
 constexpr int GANGWAR_BALLAS = 0, GANGWAR_FAMILIES = 1, GANGWAR_VAGOS = 2;
-constexpr std::int32_t PEDTYPE_GANG1 = 7, PEDTYPE_GANG10 = 16;
-constexpr std::int32_t GANGWAR_ATTACK_MIN_ENEMY_STRENGTH = 20,
-                       GANGWAR_ATTACK_MIN_PLAYER_STRENGTH = 15;
+constexpr int32_t PEDTYPE_GANG1 = 7, PEDTYPE_GANG10 = 16;
+constexpr int32_t GANGWAR_ATTACK_MIN_ENEMY_STRENGTH = 20,
+                  GANGWAR_ATTACK_MIN_PLAYER_STRENGTH = 15;
 constexpr float GANGWAR_HOME_X = 2500.0f, GANGWAR_HOME_Y = -1666.0f;
 constexpr float GANGWAR_ATTACK_ZONE_RANGE = 10.0f,
                 GANGWAR_ATTACK_POINT_Z = 10.0f;
 constexpr float GANGWAR_ATTACK_MIN_PLAYER_DIST = 60.0f;
-constexpr std::uint32_t GANGWAR_MESSAGE_TIME = 4500;
-constexpr std::int32_t GANGWAR_STRENGTH_PER_FEROCITY = 15,
-                       GANGWAR_MAX_STRENGTH_FEROCITY = 2;
-constexpr std::int32_t GANGWAR_SOLE_GANG_STRENGTH_DIVISOR = 3;
-constexpr std::int32_t GW_CLEARINGSTREETS = 1, GW2_INACTIVE = 0;
-constexpr std::int32_t GANGWAR_TELL_ATTACK_PLAYER = 0;
-constexpr std::uint16_t NUMBER_TERRITORIES_HELD = 236,
-                        HIGHEST_NUMBER_TERRITORIES_HELD = 237;
-constexpr std::uint8_t RADARMODE_OFF = 0, RADARMODE_ON = 1,
-                       RADARMODE_FLASHING = 2;
+constexpr uint32_t GANGWAR_MESSAGE_TIME = 4500;
+constexpr int32_t GANGWAR_STRENGTH_PER_FEROCITY = 15,
+                  GANGWAR_MAX_STRENGTH_FEROCITY = 2;
+constexpr int32_t GANGWAR_SOLE_GANG_STRENGTH_DIVISOR = 3;
+constexpr int32_t GW_CLEARINGSTREETS = 1, GW2_INACTIVE = 0;
+constexpr int32_t GANGWAR_TELL_ATTACK_PLAYER = 0;
+constexpr uint16_t NUMBER_TERRITORIES_HELD = 236,
+                   HIGHEST_NUMBER_TERRITORIES_HELD = 237;
+constexpr uint8_t RADARMODE_OFF = 0, RADARMODE_ON = 1, RADARMODE_FLASHING = 2;
 
 bool fightable(int gang) {
   return gang != GANGWAR_FAMILIES && gang >= 0 && gang < kGangCount &&
@@ -43,8 +42,8 @@ bool fightable(int gang) {
 
 // the gangs the player can fight, together (the game's: the Ballas and the
 // Vagos)
-std::int32_t enemy_strength(const CZoneInfo &info) {
-  std::int32_t strength = 0;
+int32_t enemy_strength(const CZoneInfo &info) {
+  int32_t strength = 0;
   for (int gang = 0; gang < kGangCount; ++gang)
     if (fightable(gang))
       strength += info.aGangStrengths[gang];
@@ -88,7 +87,7 @@ bool active() { return g_access && policy() != GangPolicy::game_default(); }
 
 // CGangWars::AddKillToProvocation: killing a fightable gang's members provokes
 // a war (the game: the Ballas' and the Vagos' only).
-void add_kill_to_provocation(std::int32_t PedType) {
+void add_kill_to_provocation(int32_t PedType) {
   const gtasamf_embed_gang_wars &g = *g_access;
   if (!(*g.bCanTriggerGangWarWhenOnAMission || !g.IsPlayerOnAMission()))
     return;
@@ -96,7 +95,7 @@ void add_kill_to_provocation(std::int32_t PedType) {
       !fightable(PedType - PEDTYPE_GANG1))
     return;
   if (*g.NumSpecificZones) {
-    for (std::int32_t C = 0; C < *g.NumSpecificZones; ++C)
+    for (int32_t C = 0; C < *g.NumSpecificZones; ++C)
       if (info_of(g.NavigationZoneArray[g.aSpecificZones[C]])
               .aGangStrengths[PedType - PEDTYPE_GANG1] > 0) {
         *g.Provocation += 1.0f;
@@ -113,15 +112,15 @@ void add_kill_to_provocation(std::int32_t PedType) {
 bool pick_zone_to_attack() {
   const gtasamf_embed_gang_wars &g = *g_access;
   const bool anywhere = policy().defensive_wars_anywhere;
-  const std::int32_t count = *g.TotalNumberOfNavigationZones;
+  const int32_t count = *g.TotalNumberOfNavigationZones;
   g.InitSequence(count);
-  for (std::int32_t Zone = 0; Zone < count; ++Zone) {
+  for (int32_t Zone = 0; Zone < count; ++Zone) {
     CZone &ZoneToTry = g.NavigationZoneArray[g.FindSequenceElement(Zone)];
     if (!ZoneToTry.ZoneInfoIndex)
       continue;
     if (enemy_strength(info_of(ZoneToTry)) < GANGWAR_ATTACK_MIN_ENEMY_STRENGTH)
       continue;
-    for (std::int32_t PlayerZone = 0; PlayerZone < count; ++PlayerZone) {
+    for (int32_t PlayerZone = 0; PlayerZone < count; ++PlayerZone) {
       CZone &Player = g.NavigationZoneArray[PlayerZone];
       if (!Player.ZoneInfoIndex)
         continue;
@@ -167,8 +166,8 @@ void start_offensive_gang_war() {
     *g.Provocation = 0.0f;
     return;
   }
-  std::int32_t TotalEnemyGangStrength = 0, HighestGangStrength = 0,
-               SecondHighestGangStrength = 0;
+  int32_t TotalEnemyGangStrength = 0, HighestGangStrength = 0,
+          SecondHighestGangStrength = 0;
   for (int Gang = 0; Gang < kGangCount; ++Gang) {
     if (Gang == GANGWAR_FAMILIES)
       continue;
@@ -217,15 +216,15 @@ void start_offensive_gang_war() {
 // the player holds and the three strongest.
 void update_territory_under_control_percentage() {
   const gtasamf_embed_gang_wars &g = *g_access;
-  std::int32_t ControlledZones[kGangCount] = {};
-  std::int32_t TotalZones = 0;
-  for (std::int32_t Zone = 0; Zone < *g.TotalNumberOfNavigationZones; ++Zone) {
+  int32_t ControlledZones[kGangCount] = {};
+  int32_t TotalZones = 0;
+  for (int32_t Zone = 0; Zone < *g.TotalNumberOfNavigationZones; ++Zone) {
     const CZone &zone = g.NavigationZoneArray[Zone];
     if (!zone.ZoneInfoIndex)
       continue;
     const CZoneInfo &info = info_of(zone);
-    const std::int32_t TotalEnemyStrength = enemy_strength(info);
-    const std::int32_t PlayerStrength = info.aGangStrengths[GANGWAR_FAMILIES];
+    const int32_t TotalEnemyStrength = enemy_strength(info);
+    const int32_t PlayerStrength = info.aGangStrengths[GANGWAR_FAMILIES];
     if (!TotalEnemyStrength && !PlayerStrength)
       continue;
     ++TotalZones;
@@ -234,7 +233,7 @@ void update_territory_under_control_percentage() {
     else
       ++ControlledZones[GANGWAR_FAMILIES];
   }
-  const std::int32_t PlayerControlledZones = ControlledZones[GANGWAR_FAMILIES];
+  const int32_t PlayerControlledZones = ControlledZones[GANGWAR_FAMILIES];
   g.SetStatValue(NUMBER_TERRITORIES_HELD,
                  static_cast<float>(PlayerControlledZones));
   g.SetStatValue(HIGHEST_NUMBER_TERRITORIES_HELD,
@@ -250,7 +249,7 @@ void update_territory_under_control_percentage() {
 
   // the Families, then the fightable gangs in order (the game: Families,
   // Ballas, Vagos), sorted the way the game sorts its three
-  std::int32_t Ratings[kGangCount], Strength[kGangCount], NumRatings = 0;
+  int32_t Ratings[kGangCount], Strength[kGangCount], NumRatings = 0;
   Ratings[NumRatings] = GANGWAR_FAMILIES;
   Strength[NumRatings++] = PlayerControlledZones;
   for (int Gang = 0; Gang < kGangCount; ++Gang)
@@ -261,7 +260,7 @@ void update_territory_under_control_percentage() {
   bool bChangeMade = true;
   while (bChangeMade) {
     bChangeMade = false;
-    for (std::int32_t C = 0; C + 1 < NumRatings; ++C)
+    for (int32_t C = 0; C + 1 < NumRatings; ++C)
       if (Strength[C] < Strength[C + 1]) {
         std::swap(Ratings[C], Ratings[C + 1]);
         std::swap(Strength[C], Strength[C + 1]);
@@ -280,9 +279,9 @@ void update_territory_under_control_percentage() {
 void fill_zones_with_gang_colours(bool bSwitchOff) {
   const gtasamf_embed_gang_wars &g = *g_access;
   const bool all_gangs = policy().zone_colour_mode == 1;
-  for (std::int32_t I = 0; I < *g.TotalNumberOfZoneInfos; ++I) {
+  for (int32_t I = 0; I < *g.TotalNumberOfZoneInfos; ++I) {
     CZoneInfo &info = g.ZoneInfoArray[I];
-    std::int32_t ResultR = 0, ResultG = 0, ResultB = 0, TotalGangStrength = 0;
+    int32_t ResultR = 0, ResultG = 0, ResultB = 0, TotalGangStrength = 0;
     for (int Gang = 0; Gang < kGangCount; ++Gang) {
       if (!all_gangs && Gang > 2)
         continue; // the game's: the Ballas, the Families and the Vagos
@@ -295,14 +294,14 @@ void fill_zones_with_gang_colours(bool bSwitchOff) {
                              g.CanPlayerStartAGangWarHere(&info)
                          ? RADARMODE_ON
                          : RADARMODE_OFF;
-    std::int32_t alpha = std::min(120, TotalGangStrength * 3);
+    int32_t alpha = std::min(120, TotalGangStrength * 3);
     if (TotalGangStrength)
       alpha = std::max(alpha, 55);
-    info.RadarAlpha = static_cast<std::uint8_t>(alpha);
+    info.RadarAlpha = static_cast<uint8_t>(alpha);
     TotalGangStrength = std::max(TotalGangStrength, 1);
-    info.RadarRed = static_cast<std::uint8_t>(ResultR / TotalGangStrength);
-    info.RadarGreen = static_cast<std::uint8_t>(ResultG / TotalGangStrength);
-    info.RadarBlue = static_cast<std::uint8_t>(ResultB / TotalGangStrength);
+    info.RadarRed = static_cast<uint8_t>(ResultR / TotalGangStrength);
+    info.RadarGreen = static_cast<uint8_t>(ResultG / TotalGangStrength);
+    info.RadarBlue = static_cast<uint8_t>(ResultB / TotalGangStrength);
   }
 }
 

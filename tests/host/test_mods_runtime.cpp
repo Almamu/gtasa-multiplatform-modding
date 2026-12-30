@@ -27,7 +27,7 @@ namespace {
 //       (i32.store (i32.const 4) (i32.const 11))
 //       (call $fd_write (i32.const 1) (i32.const 0) (i32.const 1) (i32.const
 //       8))))
-const std::vector<std::uint8_t> kModule = {
+const std::vector<uint8_t> kModule = {
     0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x1b, 0x05, 0x60,
     0x02, 0x7f, 0x7f, 0x01, 0x7f, 0x60, 0x04, 0x7f, 0x7f, 0x7f, 0x7f, 0x01,
     0x7f, 0x60, 0x00, 0x01, 0x7f, 0x60, 0x00, 0x00, 0x60, 0x01, 0x7f, 0x01,
@@ -57,7 +57,7 @@ struct Ctx : WasiSink {
   void write_line(int, std::string_view l) override { lines.emplace_back(l); }
 };
 
-std::int32_t host_add(void *env, std::int32_t a, std::int32_t b) {
+int32_t host_add(void *env, int32_t a, int32_t b) {
   return a + b + static_cast<Ctx *>(Runtime::context_of(env))->base;
 }
 
@@ -163,9 +163,7 @@ TEST_CASE("engine: a failed bounds check doesn't poison the next call") {
 }
 
 namespace {
-std::int32_t host_throws(void *, std::int32_t) {
-  throw std::runtime_error("boom");
-}
+int32_t host_throws(void *, int32_t) { throw std::runtime_error("boom"); }
 NativeFunction g_throwing[] = {
     {"throws", raw_native<&host_throws>(), "(i)i", nullptr}};
 } // namespace
@@ -174,7 +172,7 @@ TEST_CASE("engine: a host function that throws ends the call as a fault, not "
           "the process") {
   // (wat2wasm of: (import "t2" "throws" (func $t (param i32) (result i32)))
   //               (func (export "go") (result i32) i32.const 1 call $t))
-  const std::vector<std::uint8_t> mod = {
+  const std::vector<uint8_t> mod = {
       0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x0a, 0x02, 0x60,
       0x01, 0x7f, 0x01, 0x7f, 0x60, 0x00, 0x01, 0x7f, 0x02, 0x0d, 0x01, 0x02,
       0x74, 0x32, 0x06, 0x74, 0x68, 0x72, 0x6f, 0x77, 0x73, 0x00, 0x00, 0x03,

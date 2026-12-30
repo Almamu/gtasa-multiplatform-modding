@@ -10,7 +10,7 @@ namespace gtasamf::pc {
 namespace {
 
 // spec index == target index: the detours pass it to dispatch()
-enum : std::size_t {
+enum : size_t {
   kInitialise,
   kProcess,
   kShutdown,

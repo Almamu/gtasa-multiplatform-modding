@@ -21,7 +21,7 @@ void known_state(FakeGameBackend &g) {
   g.vehicle_model = KS_VEHICLE;
   g.globals[KS_GLOBAL_I32_INDEX] = KS_GLOBAL_I32;
   float f = KS_GLOBAL_F32;
-  std::int32_t bits;
+  int32_t bits;
   std::memcpy(&bits, &f, 4);
   g.globals[KS_GLOBAL_F32_INDEX] = bits;
   g.stats[KS_STAT_ID] = KS_STAT;

@@ -29,43 +29,38 @@ namespace gtasamf::mods {
 class LifecycleBackend : public GameBackend {
 public:
   bool running = false;
-  std::int32_t frames = 0;
-  std::int64_t time_ms = 0;
+  int32_t frames = 0;
+  int64_t time_ms = 0;
 
   bool available(Capability) const override { return false; }
   bool game_running() const override { return running; }
-  std::int64_t game_time_ms() const override { return time_ms; }
-  std::int32_t frame_counter() const override { return frames; }
+  int64_t game_time_ms() const override { return time_ms; }
+  int32_t frame_counter() const override { return frames; }
   std::optional<Vec3> player_position() const override { return std::nullopt; }
   std::optional<PlayerStatus> player_status() const override {
     return std::nullopt;
   }
-  std::optional<std::int32_t> player_vehicle_model() const override {
+  std::optional<int32_t> player_vehicle_model() const override {
     return std::nullopt;
   }
-  std::optional<std::int32_t> script_global(std::int32_t) const override {
+  std::optional<int32_t> script_global(int32_t) const override {
     return std::nullopt;
   }
-  std::optional<float> stat(std::int32_t) const override {
-    return std::nullopt;
-  }
-  std::int32_t zone_count() const override { return 0; }
-  std::optional<ZoneInfo> zone(std::int32_t) const override {
-    return std::nullopt;
-  }
+  std::optional<float> stat(int32_t) const override { return std::nullopt; }
+  int32_t zone_count() const override { return 0; }
+  std::optional<ZoneInfo> zone(int32_t) const override { return std::nullopt; }
   void apply_gang_policy(const GangPolicy &) override {}
-  std::int32_t collectible_count(CollectibleKind) const override { return 0; }
+  int32_t collectible_count(CollectibleKind) const override { return 0; }
   std::optional<Collectible> collectible(CollectibleKind,
-                                         std::int32_t) const override {
+                                         int32_t) const override {
     return std::nullopt;
   }
-  std::optional<std::int32_t> blip_add(const Vec3 &, std::int32_t,
-                                       std::uint32_t) override {
+  std::optional<int32_t> blip_add(const Vec3 &, int32_t, uint32_t) override {
     return std::nullopt;
   }
-  void blip_move(std::int32_t, const Vec3 &) override {}
-  void blip_always_visible(std::int32_t, bool) override {}
-  void blip_remove(std::int32_t) override {}
+  void blip_move(int32_t, const Vec3 &) override {}
+  void blip_always_visible(int32_t, bool) override {}
+  void blip_remove(int32_t) override {}
   void help_message(std::string_view) override {}
 };
 

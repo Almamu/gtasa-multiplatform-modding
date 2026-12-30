@@ -36,7 +36,7 @@ const char *to_string(LookupStatus status) {
 }
 
 SymbolTable SymbolTable::unavailable(SymbolsReason reason, std::string detail,
-                                     std::uint32_t line) {
+                                     uint32_t line) {
   SymbolTable t;
   t.reason_ = reason;
   t.detail_ = std::move(detail);
@@ -61,18 +61,18 @@ SymbolTable SymbolTable::build(const SymbolsFile &file, ImageRange image,
 
   // research R4: a relocatable file moves by (actual base - its base); a fixed
   // one never moves
-  const std::uint64_t delta = file.build.placement == Placement::Relocatable
-                                  ? image.base - file.build.base
-                                  : 0;
+  const uint64_t delta = file.build.placement == Placement::Relocatable
+                             ? image.base - file.build.base
+                             : 0;
 
   struct Item {
     std::string_view name;
-    std::uint64_t address;
+    uint64_t address;
   };
   std::vector<Item> items;
   items.reserve(file.symbols.size());
   for (const ParsedSymbol &s : file.symbols) {
-    const std::uint64_t a = s.address + delta;
+    const uint64_t a = s.address + delta;
     if (a < image.base || a - image.base >= image.size) {
       SymbolTable bad = unavailable(SymbolsReason::Damaged,
                                     "address outside the image", s.line);
@@ -99,26 +99,26 @@ SymbolTable SymbolTable::build(const SymbolsFile &file, ImageRange image,
                           }),
               items.end());
 
-  std::size_t total = 0;
+  size_t total = 0;
   for (const Item &i : items)
     total += i.name.size();
   t.names_.reserve(total);
   t.entries_.reserve(items.size());
   for (const Item &i : items) {
-    t.entries_.push_back({static_cast<std::uint32_t>(t.names_.size()),
-                          static_cast<std::uint32_t>(i.name.size()), i.address,
+    t.entries_.push_back({static_cast<uint32_t>(t.names_.size()),
+                          static_cast<uint32_t>(i.name.size()), i.address,
                           false});
     t.names_.append(i.name);
   }
 
   // a name at two or more addresses is ambiguous
-  for (std::size_t i = 0; i < t.entries_.size();) {
-    std::size_t j = i + 1;
+  for (size_t i = 0; i < t.entries_.size();) {
+    size_t j = i + 1;
     while (j < t.entries_.size() &&
            t.name_of(t.entries_[j]) == t.name_of(t.entries_[i]))
       ++j;
     if (j - i > 1) {
-      for (std::size_t k = i; k < j; ++k)
+      for (size_t k = i; k < j; ++k)
         t.entries_[k].ambiguous = true;
       ++t.ambiguous_names_;
     }
@@ -133,7 +133,7 @@ SymbolTable SymbolTable::build(const SymbolsFile &file, ImageRange image,
 LookupResult SymbolTable::lookup(std::string_view name) const {
   // "key\tdecorated" (GTASAMF_SYMBOL): the key first, the decorated name for a
   // file without keys
-  if (std::size_t tab = name.find('\t'); tab != std::string_view::npos) {
+  if (size_t tab = name.find('\t'); tab != std::string_view::npos) {
     LookupResult r = lookup(name.substr(0, tab));
     if (r.status != LookupStatus::Missing)
       return r;
@@ -159,7 +159,7 @@ void SymbolTable::release() {
   reason_ = SymbolsReason::NotLoaded;
 }
 
-std::size_t SymbolTable::memory_bytes() const {
+size_t SymbolTable::memory_bytes() const {
   return names_.capacity() + entries_.capacity() * sizeof(Entry) +
          build_raw_.capacity() + revision_.capacity() + detail_.capacity();
 }

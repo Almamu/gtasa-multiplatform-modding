@@ -18,8 +18,8 @@ namespace gtasamf {
 // The running main module's image: every symbol must land in [base, base +
 // size).
 struct ImageRange {
-  std::uint64_t base = 0;
-  std::uint64_t size = 0;
+  uint64_t base = 0;
+  uint64_t size = 0;
 };
 
 enum class SymbolsReason { NotLoaded, Missing, Unreadable, Mismatch, Damaged };
@@ -40,7 +40,7 @@ inline std::string_view symbol_display(std::string_view name) {
 
 struct LookupResult {
   LookupStatus status = LookupStatus::Unavailable;
-  std::uint64_t address = 0; // only meaningful when Found
+  uint64_t address = 0; // only meaningful when Found
 };
 
 const char *to_string(SymbolsReason reason);
@@ -60,7 +60,7 @@ public:
   // For the reasons the backend finds before parsing (Missing, Unreadable,
   // Damaged).
   static SymbolTable unavailable(SymbolsReason reason, std::string detail = {},
-                                 std::uint32_t line = 0);
+                                 uint32_t line = 0);
 
   LookupResult lookup(std::string_view name) const;
 
@@ -70,11 +70,11 @@ public:
   bool loaded() const { return loaded_; }
   SymbolsReason reason() const { return reason_; }
   const std::string &detail() const { return detail_; }
-  std::uint32_t line() const { return line_; }
+  uint32_t line() const { return line_; }
 
-  std::size_t symbol_count() const { return entries_.size(); }
-  std::size_t ambiguous_count() const { return ambiguous_names_; }
-  std::size_t memory_bytes() const;
+  size_t symbol_count() const { return entries_.size(); }
+  size_t ambiguous_count() const { return ambiguous_names_; }
+  size_t memory_bytes() const;
 
   // From the file's build line (also set on a Mismatch).
   const std::string &build_line() const { return build_raw_; }
@@ -86,9 +86,9 @@ public:
 
 private:
   struct Entry {
-    std::uint32_t name_offset;
-    std::uint32_t name_length;
-    std::uint64_t address; // in the running process
+    uint32_t name_offset;
+    uint32_t name_length;
+    uint64_t address; // in the running process
     bool ambiguous;
   };
 
@@ -99,12 +99,12 @@ private:
   bool loaded_ = false;
   SymbolsReason reason_ = SymbolsReason::NotLoaded;
   std::string detail_;
-  std::uint32_t line_ = 0;
+  uint32_t line_ = 0;
 
   std::string names_; // every name, back to back
   std::vector<Entry>
       entries_; // sorted by name, then address; identical lines collapsed
-  std::size_t ambiguous_names_ = 0;
+  size_t ambiguous_names_ = 0;
 
   std::string build_raw_;
   std::string revision_;

@@ -13,21 +13,21 @@
 namespace gtasamf::resources {
 
 struct ImgEntry {
-  std::uint32_t posn = 0; // in 2048-byte sectors, from the archive's start
-  std::uint32_t size =
+  uint32_t posn = 0; // in 2048-byte sectors, from the archive's start
+  uint32_t size =
       0; // in sectors (the game's: realSize when set, else the streaming size)
   std::string name; // lower case, as the directory spells it
 };
 
 struct ImgDirectory {
   std::vector<ImgEntry> entries;
-  std::uint32_t end_sector = 0; // one past the last sector any entry uses
+  uint32_t end_sector = 0; // one past the last sector any entry uses
 };
 
 // Parses a VER2 directory from its first bytes (8 + 32 × count). Nothing for
 // anything else.
-std::optional<ImgDirectory> parse_img_directory(const std::uint8_t *bytes,
-                                                std::size_t size);
+std::optional<ImgDirectory> parse_img_directory(const uint8_t *bytes,
+                                                size_t size);
 std::optional<ImgDirectory>
 read_img_directory(const std::filesystem::path &archive);
 

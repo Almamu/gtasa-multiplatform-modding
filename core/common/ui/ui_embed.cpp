@@ -36,7 +36,7 @@ int im2d(int p, void *v, int n, unsigned short *i, int ni) {
 float near_z() { return g_rw.near_screen_z(); }
 float recip_near() { return g_rw.recip_near_z(); }
 void write_vertex(void *dst, float x, float y, float z, float rhw,
-                  std::uint32_t argb, float u, float v) {
+                  uint32_t argb, float u, float v) {
   g_rw.write_vertex(dst, x, y, z, rhw, argb, u, v);
 }
 
@@ -95,7 +95,7 @@ void embed_start(const UiInfo &info, Ui::Log log) {
   const bool ok = ui.init(
       api, PadLayout::pc_lineage(), info, std::move(log),
       [] {
-        return static_cast<std::uint64_t>(
+        return static_cast<uint64_t>(
             std::chrono::duration_cast<std::chrono::microseconds>(
                 std::chrono::steady_clock::now().time_since_epoch())
                 .count());
@@ -207,27 +207,27 @@ public:
       return std::nullopt;
     return s;
   }
-  std::optional<std::int32_t> player_vehicle_model() const override {
+  std::optional<int32_t> player_vehicle_model() const override {
     if (!g_game.player_vehicle_model || !player_position())
       return std::nullopt;
     return g_game.player_vehicle_model();
   }
-  std::optional<std::int32_t> script_global(std::int32_t index) const override {
+  std::optional<int32_t> script_global(int32_t index) const override {
     gtasamf_i32 v = 0;
     if (!g_game.script_global || !g_game.script_global(index, &v))
       return std::nullopt;
     return v;
   }
-  std::optional<float> stat(std::int32_t id) const override {
+  std::optional<float> stat(int32_t id) const override {
     float v = 0;
     if (!g_game.stat_get || !g_game.stat_get(id, &v))
       return std::nullopt;
     return v;
   }
-  std::int32_t zone_count() const override {
+  int32_t zone_count() const override {
     return g_game.zone_count ? g_game.zone_count() : 0;
   }
-  std::optional<gtasamf::mods::ZoneInfo> zone(std::int32_t i) const override {
+  std::optional<gtasamf::mods::ZoneInfo> zone(int32_t i) const override {
     float c[2];
     gtasamf::mods::ZoneInfo z;
     if (!g_game.zone_info ||
@@ -240,14 +240,13 @@ public:
   // the game calls gtasamf_embed_<function> at the start of the five gang-war
   // functions
   void apply_gang_policy(const gtasamf::mods::GangPolicy &) override {}
-  std::int32_t
-  collectible_count(gtasamf::mods::CollectibleKind k) const override {
+  int32_t collectible_count(gtasamf::mods::CollectibleKind k) const override {
     return g_game.collectible_count
                ? g_game.collectible_count(static_cast<gtasamf_i32>(k))
                : 0;
   }
   std::optional<gtasamf::mods::Collectible>
-  collectible(gtasamf::mods::CollectibleKind k, std::int32_t i) const override {
+  collectible(gtasamf::mods::CollectibleKind k, int32_t i) const override {
     gtasamf_cvector p;
     gtasamf_i32 done = 0;
     if (!g_game.collectible_get ||
@@ -255,9 +254,8 @@ public:
       return std::nullopt;
     return gtasamf::mods::Collectible{{p.x, p.y, p.z}, done != 0};
   }
-  std::optional<std::int32_t> blip_add(const gtasamf::mods::Vec3 &at,
-                                       std::int32_t icon,
-                                       std::uint32_t rgba) override {
+  std::optional<int32_t> blip_add(const gtasamf::mods::Vec3 &at, int32_t icon,
+                                  uint32_t rgba) override {
     const gtasamf_cvector p = {at.x, at.y, at.z};
     if (!g_game.blip_add)
       return std::nullopt;
@@ -266,16 +264,16 @@ public:
       return std::nullopt;
     return b;
   }
-  void blip_move(std::int32_t b, const gtasamf::mods::Vec3 &at) override {
+  void blip_move(int32_t b, const gtasamf::mods::Vec3 &at) override {
     const gtasamf_cvector p = {at.x, at.y, at.z};
     if (g_game.blip_move)
       g_game.blip_move(b, &p);
   }
-  void blip_always_visible(std::int32_t b, bool on) override {
+  void blip_always_visible(int32_t b, bool on) override {
     if (g_game.blip_always_visible)
       g_game.blip_always_visible(b, on ? 1 : 0);
   }
-  void blip_remove(std::int32_t b) override {
+  void blip_remove(int32_t b) override {
     if (g_game.blip_remove)
       g_game.blip_remove(b);
   }

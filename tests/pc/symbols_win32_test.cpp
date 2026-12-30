@@ -45,7 +45,7 @@ Sha256Digest own_sha() {
 
 // The PE header's preferred base, which the build line names for a relocatable
 // image.
-std::uint64_t preferred_base() {
+uint64_t preferred_base() {
   const auto *base =
       reinterpret_cast<const unsigned char *>(GetModuleHandleW(nullptr));
   const auto *dos = reinterpret_cast<const IMAGE_DOS_HEADER *>(base);
@@ -70,7 +70,7 @@ void write_file(const std::wstring &path, const std::string &bytes) {
   CloseHandle(h);
 }
 
-std::string hex(std::uint64_t v) {
+std::string hex(uint64_t v) {
   char buf[24];
   std::snprintf(buf, sizeof(buf), "%08llx", static_cast<unsigned long long>(v));
   return buf;
@@ -80,11 +80,10 @@ std::string hex(std::uint64_t v) {
 // relocatable link: addresses at the preferred base.
 std::string own_symbols(const Sha256Digest &sha,
                         const std::string &extra_lines = {}) {
-  const std::uint64_t actual =
-      reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
-  const std::uint64_t marker =
-      reinterpret_cast<std::uintptr_t>(&g_symbols_marker);
-  const std::uint64_t at_preferred = marker - actual + preferred_base();
+  const uint64_t actual =
+      reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+  const uint64_t marker = reinterpret_cast<uintptr_t>(&g_symbols_marker);
+  const uint64_t at_preferred = marker - actual + preferred_base();
   return "# symbols_win32_test.exe i386 PE, base 0x" + hex(preferred_base()) +
          ", relocatable, sha256 " + to_hex(sha) + ", revision test\n" +
          hex(at_preferred) + " g_symbols_marker\n" + extra_lines;
@@ -110,18 +109,16 @@ TEST_CASE(
   CHECK(l.table.revision() == "test");
   LookupResult r = l.table.lookup("g_symbols_marker");
   REQUIRE(r.status == LookupStatus::Found);
-  CHECK(r.address == reinterpret_cast<std::uintptr_t>(&g_symbols_marker));
-  CHECK(*reinterpret_cast<volatile int *>(
-            static_cast<std::uintptr_t>(r.address)) == 0x5ca1ab1e);
+  CHECK(r.address == reinterpret_cast<uintptr_t>(&g_symbols_marker));
+  CHECK(*reinterpret_cast<volatile int *>(static_cast<uintptr_t>(r.address)) ==
+        0x5ca1ab1e);
   CHECK(l.load_ms < 1000);
 }
 
 TEST_CASE("the image range is the main module") {
   ImageRange img = main_image_range();
-  const std::uint64_t marker =
-      reinterpret_cast<std::uintptr_t>(&g_symbols_marker);
-  CHECK(img.base ==
-        reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr)));
+  const uint64_t marker = reinterpret_cast<uintptr_t>(&g_symbols_marker);
+  CHECK(img.base == reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)));
   CHECK(marker >= img.base);
   CHECK(marker - img.base < img.size);
 }

@@ -36,17 +36,17 @@
 namespace gtasamf::resources {
 namespace {
 
-std::uint32_t u32(const std::uint8_t *p) {
-  return p[0] | (p[1] << 8) | (p[2] << 16) | (std::uint32_t(p[3]) << 24);
+uint32_t u32(const uint8_t *p) {
+  return p[0] | (p[1] << 8) | (p[2] << 16) | (uint32_t(p[3]) << 24);
 }
-std::uint16_t u16(const std::uint8_t *p) {
-  return static_cast<std::uint16_t>(p[0] | (p[1] << 8));
+uint16_t u16(const uint8_t *p) {
+  return static_cast<uint16_t>(p[0] | (p[1] << 8));
 }
 
-constexpr std::size_t kMaxSamples =
+constexpr size_t kMaxSamples =
     48000u * 2u * 60u * 15u; // 15 minutes of 48 kHz stereo
 
-std::optional<Pcm> decode_wav(const std::vector<std::uint8_t> &b,
+std::optional<Pcm> decode_wav(const std::vector<uint8_t> &b,
                               std::string *error) {
   auto fail = [&](const char *why) -> std::optional<Pcm> {
     if (error)
@@ -56,18 +56,18 @@ std::optional<Pcm> decode_wav(const std::vector<std::uint8_t> &b,
   if (b.size() < 12 || std::memcmp(b.data(), "RIFF", 4) != 0 ||
       std::memcmp(b.data() + 8, "WAVE", 4) != 0)
     return fail("not a WAV file");
-  std::uint16_t format = 0, channels = 0, bits = 0;
-  std::uint32_t rate = 0;
-  const std::uint8_t *data = nullptr;
-  std::size_t data_size = 0;
+  uint16_t format = 0, channels = 0, bits = 0;
+  uint32_t rate = 0;
+  const uint8_t *data = nullptr;
+  size_t data_size = 0;
   long loop = -1;
-  std::size_t pos = 12;
+  size_t pos = 12;
   while (pos + 8 <= b.size()) {
-    const std::uint8_t *chunk = b.data() + pos;
-    const std::uint32_t size = u32(chunk + 4);
+    const uint8_t *chunk = b.data() + pos;
+    const uint32_t size = u32(chunk + 4);
     if (pos + 8 + size > b.size() && std::memcmp(chunk, "data", 4) != 0)
       break;
-    const std::size_t avail = std::min<std::size_t>(size, b.size() - pos - 8);
+    const size_t avail = std::min<size_t>(size, b.size() - pos - 8);
     if (std::memcmp(chunk, "fmt ", 4) == 0 && avail >= 16) {
       format = u16(chunk + 8);
       channels = u16(chunk + 10);
@@ -95,18 +95,18 @@ std::optional<Pcm> decode_wav(const std::vector<std::uint8_t> &b,
   pcm.rate = rate;
   pcm.channels = channels;
   pcm.loop_start = loop;
-  const std::size_t count = bits == 16 ? data_size / 2 : data_size;
+  const size_t count = bits == 16 ? data_size / 2 : data_size;
   if (count > kMaxSamples)
     return fail("WAV too long");
   pcm.samples.resize(count);
-  for (std::size_t i = 0; i < count; ++i)
+  for (size_t i = 0; i < count; ++i)
     pcm.samples[i] = bits == 16
-                         ? static_cast<std::int16_t>(u16(data + 2 * i))
-                         : static_cast<std::int16_t>((int(data[i]) - 128) << 8);
+                         ? static_cast<int16_t>(u16(data + 2 * i))
+                         : static_cast<int16_t>((int(data[i]) - 128) << 8);
   return pcm;
 }
 
-std::optional<Pcm> decode_ogg(const std::vector<std::uint8_t> &b,
+std::optional<Pcm> decode_ogg(const std::vector<uint8_t> &b,
                               std::string *error) {
   int channels = 0, rate = 0;
   short *out = nullptr;
@@ -118,17 +118,17 @@ std::optional<Pcm> decode_ogg(const std::vector<std::uint8_t> &b,
     return std::nullopt;
   }
   Pcm pcm;
-  pcm.rate = static_cast<std::uint32_t>(rate);
+  pcm.rate = static_cast<uint32_t>(rate);
   if (channels > 2) { // more than stereo: the first two channels
     pcm.channels = 2;
-    pcm.samples.resize(std::size_t(frames) * 2);
+    pcm.samples.resize(size_t(frames) * 2);
     for (int f = 0; f < frames; ++f) {
-      pcm.samples[2 * std::size_t(f)] = out[std::size_t(f) * channels];
-      pcm.samples[2 * std::size_t(f) + 1] = out[std::size_t(f) * channels + 1];
+      pcm.samples[2 * size_t(f)] = out[size_t(f) * channels];
+      pcm.samples[2 * size_t(f) + 1] = out[size_t(f) * channels + 1];
     }
   } else {
     pcm.channels = channels;
-    pcm.samples.assign(out, out + std::size_t(frames) * std::size_t(channels));
+    pcm.samples.assign(out, out + size_t(frames) * size_t(channels));
   }
   std::free(out);
   if (pcm.samples.size() > kMaxSamples) {
@@ -141,7 +141,7 @@ std::optional<Pcm> decode_ogg(const std::vector<std::uint8_t> &b,
 
 } // namespace
 
-std::optional<Pcm> decode_audio(const std::vector<std::uint8_t> &bytes,
+std::optional<Pcm> decode_audio(const std::vector<uint8_t> &bytes,
                                 std::string *error) {
   if (bytes.size() >= 4 && std::memcmp(bytes.data(), "OggS", 4) == 0)
     return decode_ogg(bytes, error);
@@ -156,8 +156,8 @@ std::optional<Pcm> decode_audio_file(const std::filesystem::path &file,
       *error = "can't be read";
     return std::nullopt;
   }
-  std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(f)),
-                                  std::istreambuf_iterator<char>());
+  std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(f)),
+                             std::istreambuf_iterator<char>());
   return decode_audio(bytes, error);
 }
 
@@ -169,8 +169,8 @@ Pcm to_mono(const Pcm &pcm) {
   m.channels = 1;
   m.loop_start = pcm.loop_start;
   m.samples.resize(pcm.frames());
-  for (std::size_t i = 0; i < m.samples.size(); ++i)
-    m.samples[i] = static_cast<std::int16_t>(
+  for (size_t i = 0; i < m.samples.size(); ++i)
+    m.samples[i] = static_cast<int16_t>(
         (int(pcm.samples[2 * i]) + int(pcm.samples[2 * i + 1])) / 2);
   return m;
 }
@@ -183,36 +183,36 @@ Pcm to_stereo(const Pcm &pcm) {
   s.channels = 2;
   s.loop_start = pcm.loop_start;
   s.samples.resize(pcm.samples.size() * 2);
-  for (std::size_t i = 0; i < pcm.samples.size(); ++i)
+  for (size_t i = 0; i < pcm.samples.size(); ++i)
     s.samples[2 * i] = s.samples[2 * i + 1] = pcm.samples[i];
   return s;
 }
 
-std::vector<std::uint8_t> encode_wav(const Pcm &pcm) {
-  std::vector<std::uint8_t> out;
-  auto put32 = [&](std::uint32_t v) {
+std::vector<uint8_t> encode_wav(const Pcm &pcm) {
+  std::vector<uint8_t> out;
+  auto put32 = [&](uint32_t v) {
     for (int i = 0; i < 4; ++i)
-      out.push_back(std::uint8_t(v >> (8 * i)));
+      out.push_back(uint8_t(v >> (8 * i)));
   };
-  auto put16 = [&](std::uint16_t v) {
-    out.push_back(std::uint8_t(v));
-    out.push_back(std::uint8_t(v >> 8));
+  auto put16 = [&](uint16_t v) {
+    out.push_back(uint8_t(v));
+    out.push_back(uint8_t(v >> 8));
   };
-  const std::uint32_t data = std::uint32_t(pcm.samples.size() * 2);
+  const uint32_t data = uint32_t(pcm.samples.size() * 2);
   out.insert(out.end(), {'R', 'I', 'F', 'F'});
   put32(36 + data);
   out.insert(out.end(), {'W', 'A', 'V', 'E', 'f', 'm', 't', ' '});
   put32(16);
   put16(1);
-  put16(std::uint16_t(pcm.channels));
+  put16(uint16_t(pcm.channels));
   put32(pcm.rate);
-  put32(pcm.rate * std::uint32_t(pcm.channels) * 2);
-  put16(std::uint16_t(pcm.channels * 2));
+  put32(pcm.rate * uint32_t(pcm.channels) * 2);
+  put16(uint16_t(pcm.channels * 2));
   put16(16);
   out.insert(out.end(), {'d', 'a', 't', 'a'});
   put32(data);
-  for (std::int16_t s : pcm.samples)
-    put16(static_cast<std::uint16_t>(s));
+  for (int16_t s : pcm.samples)
+    put16(static_cast<uint16_t>(s));
   return out;
 }
 

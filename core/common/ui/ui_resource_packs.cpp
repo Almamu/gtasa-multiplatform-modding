@@ -13,7 +13,7 @@ std::vector<PackRow> pack_rows(const resources::Index *index) {
   std::vector<PackRow> rows;
   if (!index)
     return rows;
-  for (std::size_t e = 0; e < index->entries.size(); ++e) {
+  for (size_t e = 0; e < index->entries.size(); ++e) {
     const resources::Entry &en = index->entries[e];
     const resources::EntryState &st = index->state[e];
     PackRow r;
@@ -43,7 +43,7 @@ std::vector<PackRow> pack_rows(const resources::Index *index) {
 }
 
 std::vector<resources::ListItem>
-move_item(std::vector<resources::ListItem> order, std::size_t i, int delta) {
+move_item(std::vector<resources::ListItem> order, size_t i, int delta) {
   if (i >= order.size() || delta == 0)
     return order;
   const long target = std::clamp(long(i) + delta, 0L, long(order.size()) - 1);
@@ -54,7 +54,7 @@ move_item(std::vector<resources::ListItem> order, std::size_t i, int delta) {
 }
 
 std::vector<resources::ListItem>
-toggle_item(std::vector<resources::ListItem> order, std::size_t i, bool on) {
+toggle_item(std::vector<resources::ListItem> order, size_t i, bool on) {
   if (i < order.size())
     order[i].enabled = on;
   return order;
@@ -100,7 +100,7 @@ void draw_resource_packs_page(bool in_game) {
     ImGui::TableSetupColumn("Pack", ImGuiTableColumnFlags_WidthStretch, 1.4f);
     ImGui::TableSetupColumn("Files", ImGuiTableColumnFlags_WidthStretch, 1.6f);
     ImGui::TableHeadersRow();
-    for (std::size_t i = 0; i < rows.size() && i < order.size(); ++i) {
+    for (size_t i = 0; i < rows.size() && i < order.size(); ++i) {
       const PackRow &r = rows[i];
       ImGui::PushID(static_cast<int>(i));
       ImGui::TableNextRow();

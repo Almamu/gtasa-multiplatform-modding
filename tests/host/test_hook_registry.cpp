@@ -14,24 +14,24 @@ namespace {
 
 // Game "memory": a few functions' first bytes, by address.
 struct FakePatcher : CodePatcher {
-  std::map<std::uint64_t, std::vector<std::uint8_t>> mem;
-  std::uint64_t code_lo = 0x401000, code_hi = 0x856000;
+  std::map<uint64_t, std::vector<uint8_t>> mem;
+  uint64_t code_lo = 0x401000, code_hi = 0x856000;
   bool main_thread = true;
   std::string hook_error; // returned by hook() when set
   bool corrupt_on_unhook = false;
   std::vector<std::string> calls;
 
-  bool read(std::uint64_t a, std::uint8_t *out, std::size_t n) override {
+  bool read(uint64_t a, uint8_t *out, size_t n) override {
     auto it = mem.find(a);
     if (it == mem.end())
       return false;
-    for (std::size_t i = 0; i < n; ++i)
+    for (size_t i = 0; i < n; ++i)
       out[i] = i < it->second.size() ? it->second[i] : 0;
     return true;
   }
-  bool is_code(std::uint64_t a) override { return a >= code_lo && a < code_hi; }
+  bool is_code(uint64_t a) override { return a >= code_lo && a < code_hi; }
   bool on_main_thread() override { return main_thread; }
-  std::string hook(std::uint64_t a, void *, void **tramp) override {
+  std::string hook(uint64_t a, void *, void **tramp) override {
     calls.push_back("hook " + std::to_string(a));
     if (!hook_error.empty())
       return hook_error;
@@ -40,15 +40,15 @@ struct FakePatcher : CodePatcher {
       *tramp = reinterpret_cast<void *>(0x1234);
     return {};
   }
-  std::string unhook(std::uint64_t a) override {
+  std::string unhook(uint64_t a) override {
     calls.push_back("unhook " + std::to_string(a));
     mem[a][0] = saved.count(a) ? saved[a] : mem[a][0];
     if (corrupt_on_unhook)
       mem[a][1] ^= 0xFF;
     return {};
   }
-  std::map<std::uint64_t, std::uint8_t> saved;
-  void put(std::uint64_t a, std::vector<std::uint8_t> bytes) {
+  std::map<uint64_t, uint8_t> saved;
+  void put(uint64_t a, std::vector<uint8_t> bytes) {
     bytes.resize(kHookOriginalBytes, 0x90);
     saved[a] = bytes[0];
     mem[a] = bytes;
@@ -56,12 +56,11 @@ struct FakePatcher : CodePatcher {
 };
 
 // The game's real first bytes (research R3).
-const std::vector<std::uint8_t> kInit{0x56, 0x8b, 0x74, 0x24, 0x08, 0x56};
-const std::vector<std::uint8_t> kProcess{0x83, 0xec, 0x0c, 0x53, 0x56, 0x57};
-const std::vector<std::uint8_t> kShutdown{0x56, 0x57, 0xb9, 0x40,
-                                          0x42, 0xbb, 0x00};
-const std::vector<std::uint8_t> kRestart{0x56, 0x57, 0x6a, 0x00, 0xe8,
-                                         0x67, 0x45, 0x1f, 0x00};
+const std::vector<uint8_t> kInit{0x56, 0x8b, 0x74, 0x24, 0x08, 0x56};
+const std::vector<uint8_t> kProcess{0x83, 0xec, 0x0c, 0x53, 0x56, 0x57};
+const std::vector<uint8_t> kShutdown{0x56, 0x57, 0xb9, 0x40, 0x42, 0xbb, 0x00};
+const std::vector<uint8_t> kRestart{0x56, 0x57, 0x6a, 0x00, 0xe8,
+                                    0x67, 0x45, 0x1f, 0x00};
 
 int g_dummy;
 void *d() { return &g_dummy; }
@@ -155,7 +154,7 @@ TEST_CASE("lookup refusals: missing, ambiguous, symbols unavailable; patcher "
 
 TEST_CASE("already patched (E9, EB, CC), outside code, not main thread, "
           "MinHook refusals") {
-  for (std::uint8_t first : {0xE9, 0xEB, 0xCC}) {
+  for (uint8_t first : {0xE9, 0xEB, 0xCC}) {
     FakePatcher p = game();
     p.put(0x53bee0, {first, 0x00, 0x00, 0x00, 0x00});
     auto before = p.mem[0x53bee0];

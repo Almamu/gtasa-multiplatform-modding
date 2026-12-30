@@ -20,7 +20,7 @@ class ModManager;
 struct ModRecord;
 
 // The phase bits of the generated table: L1 M2 G4 U8.
-enum Phase : std::uint32_t {
+enum Phase : uint32_t {
   PhaseLoading = 1,
   PhaseMenu = 2,
   PhaseGame = 4,
@@ -29,16 +29,16 @@ enum Phase : std::uint32_t {
 const char *phase_name(Phase p);
 
 // The host interface's status codes (GTASAMF_OK, GTASAMF_E_*).
-inline constexpr std::int32_t kOk = 0, kOverridden = 1, kEPhase = -1,
-                              kEHandle = -2, kEArg = -3, kELimit = -4,
-                              kEUnavailable = -5, kENotFound = -6, kEIo = -7;
+inline constexpr int32_t kOk = 0, kOverridden = 1, kEPhase = -1, kEHandle = -2,
+                         kEArg = -3, kELimit = -4, kEUnavailable = -5,
+                         kENotFound = -6, kEIo = -7;
 
 // The instance context of every mod: what a host function knows about its
 // caller.
 struct ModContext final : WasiSink {
-  static constexpr std::uint32_t kMagic =
+  static constexpr uint32_t kMagic =
       0x4D4F4443; // "MODC": a context the manager made
-  std::uint32_t magic = kMagic;
+  uint32_t magic = kMagic;
   ModManager *manager = nullptr;
   ModRecord *record = nullptr;
   OwnerId owner = -1;
@@ -49,7 +49,7 @@ struct ModContext final : WasiSink {
       nullptr; // the host function last entered (a native fault's in=)
 
   // gtasamf_log: 100 lines a second per mod
-  std::int64_t log_window_ms = 0;
+  int64_t log_window_ms = 0;
   int log_lines = 0;
   int log_dropped = 0;
 
@@ -70,9 +70,9 @@ std::optional<std::string> host_signature(std::string_view name);
 
 // gtasamf_log's text, as a MOD_LOG line, with the rate limit applied (also used
 // by write_line).
-void mod_log(ModContext &ctx, std::int32_t level, std::string_view text);
+void mod_log(ModContext &ctx, int32_t level, std::string_view text);
 
 inline constexpr int kLogLinesPerSecond = 100;
-inline constexpr std::size_t kMaxLogLine = 1024;
+inline constexpr size_t kMaxLogLine = 1024;
 
 } // namespace gtasamf::mods

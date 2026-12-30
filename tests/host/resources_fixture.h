@@ -40,36 +40,35 @@ struct Scratch {
 
 struct ImgSpec {
   std::string name;
-  std::uint32_t posn, size;
+  uint32_t posn, size;
 };
 
 // A VER2 archive: the directory, then each entry's sectors filled with its
 // first letter.
 inline std::string make_img(const std::vector<ImgSpec> &entries) {
   std::string out = "VER2";
-  auto u32 = [&](std::uint32_t v) {
+  auto u32 = [&](uint32_t v) {
     for (int i = 0; i < 4; ++i)
       out.push_back(char((v >> (8 * i)) & 0xff));
   };
-  auto u16 = [&](std::uint16_t v) {
+  auto u16 = [&](uint16_t v) {
     out.push_back(char(v & 0xff));
     out.push_back(char(v >> 8));
   };
-  u32(std::uint32_t(entries.size()));
-  std::uint32_t end = 0;
+  u32(uint32_t(entries.size()));
+  uint32_t end = 0;
   for (const ImgSpec &e : entries) {
     u32(e.posn);
-    u16(std::uint16_t(e.size));
+    u16(uint16_t(e.size));
     u16(0);
     char name[24] = {};
-    std::memcpy(name, e.name.data(), std::min<std::size_t>(e.name.size(), 23));
+    std::memcpy(name, e.name.data(), std::min<size_t>(e.name.size(), 23));
     out.append(name, 24);
     end = std::max(end, e.posn + e.size);
   }
-  out.resize(std::size_t(end) * 2048, '\0');
+  out.resize(size_t(end) * 2048, '\0');
   for (const ImgSpec &e : entries)
-    std::memset(&out[std::size_t(e.posn) * 2048], e.name[0],
-                std::size_t(e.size) * 2048);
+    std::memset(&out[size_t(e.posn) * 2048], e.name[0], size_t(e.size) * 2048);
   return out;
 }
 
@@ -78,39 +77,38 @@ struct FakeStreaming : gtasamf::resources::StreamingAccess {
   struct Archive {
     std::string name;
     fs::path path;
-    std::uint32_t handle;
+    uint32_t handle;
   };
   std::vector<Archive> archives;
   std::vector<gtasamf::resources::StreamingSlot> slots;
-  std::uint32_t buffer = 16;
+  uint32_t buffer = 16;
   bool can_grow = true;
   std::vector<std::pair<std::string, int>> by_name;
 
   int archive_count() const override { return int(archives.size()); }
   std::string archive_name(int i) const override {
-    return archives[std::size_t(i)].name;
+    return archives[size_t(i)].name;
   }
   fs::path archive_path(int i) const override {
-    return archives[std::size_t(i)].path;
+    return archives[size_t(i)].path;
   }
-  std::uint32_t archive_handle(int i) const override {
-    return archives[std::size_t(i)].handle;
+  uint32_t archive_handle(int i) const override {
+    return archives[size_t(i)].handle;
   }
   int slot_count() const override { return int(slots.size()); }
   gtasamf::resources::StreamingSlot slot(int i) const override {
-    return slots[std::size_t(i)];
+    return slots[size_t(i)];
   }
-  void set_slot(int i, int image, std::uint32_t posn,
-                std::uint32_t size) override {
-    slots[std::size_t(i)].image = image;
-    slots[std::size_t(i)].posn = posn;
-    slots[std::size_t(i)].size = size;
+  void set_slot(int i, int image, uint32_t posn, uint32_t size) override {
+    slots[size_t(i)].image = image;
+    slots[size_t(i)].posn = posn;
+    slots[size_t(i)].size = size;
   }
   void set_next_on_cd(int i, int next) override {
-    slots[std::size_t(i)].next_on_cd = next;
+    slots[size_t(i)].next_on_cd = next;
   }
-  std::uint32_t buffer_sectors() const override { return buffer; }
-  bool grow_buffer(std::uint32_t s) override {
+  uint32_t buffer_sectors() const override { return buffer; }
+  bool grow_buffer(uint32_t s) override {
     if (!can_grow)
       return false;
     buffer = std::max(buffer, s);

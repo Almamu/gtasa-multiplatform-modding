@@ -34,10 +34,10 @@ public:
   // missing ones leave that half empty.
   void load(const std::filesystem::path &config);
   // From the files' bytes (tests).
-  void load_bytes(const std::vector<std::uint8_t> &pak_files,
-                  const std::vector<std::uint8_t> &bank_lookup,
-                  const std::vector<std::uint8_t> &stream_paks,
-                  const std::vector<std::uint8_t> &track_lookup);
+  void load_bytes(const std::vector<uint8_t> &pak_files,
+                  const std::vector<uint8_t> &bank_lookup,
+                  const std::vector<uint8_t> &stream_paks,
+                  const std::vector<uint8_t> &track_lookup);
 
   // "sfx|genrl|3|12" for the game's bank 42 and sound 11 (0-based), or empty
   // for an unknown bank
@@ -45,8 +45,8 @@ public:
   // "stream|ch|4" for the game's track 1234, or empty
   std::string track_key(int track) const;
 
-  std::size_t banks() const { return banks_.size(); }
-  std::size_t tracks() const { return tracks_.size(); }
+  size_t banks() const { return banks_.size(); }
+  size_t tracks() const { return tracks_.size(); }
 
 private:
   struct Place {
@@ -62,7 +62,7 @@ private:
 // oldest removed first.
 class TrackCache {
 public:
-  TrackCache(std::filesystem::path dir, std::uint64_t cap_bytes,
+  TrackCache(std::filesystem::path dir, uint64_t cap_bytes,
              std::function<void(const std::string &)> log);
   ~TrackCache();
 
@@ -79,7 +79,7 @@ private:
   void trim();
 
   std::filesystem::path dir_;
-  std::uint64_t cap_;
+  uint64_t cap_;
   std::function<void(const std::string &)> log_;
   std::mutex mutex_;
   std::condition_variable cv_, idle_cv_;

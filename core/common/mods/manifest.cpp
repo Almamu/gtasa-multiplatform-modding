@@ -30,25 +30,23 @@ std::string trim(std::string_view s) {
 
 // A bounds-checked reader over the module's bytes.
 struct Reader {
-  const std::uint8_t *p;
-  const std::uint8_t *end;
+  const uint8_t *p;
+  const uint8_t *end;
   bool ok = true;
 
-  std::size_t left() const {
-    return ok ? static_cast<std::size_t>(end - p) : 0;
-  }
-  std::uint8_t byte() {
+  size_t left() const { return ok ? static_cast<size_t>(end - p) : 0; }
+  uint8_t byte() {
     if (!ok || p >= end) {
       ok = false;
       return 0;
     }
     return *p++;
   }
-  std::uint64_t leb() {
-    std::uint64_t v = 0;
+  uint64_t leb() {
+    uint64_t v = 0;
     for (int shift = 0; shift < 64; shift += 7) {
-      std::uint8_t b = byte();
-      v |= static_cast<std::uint64_t>(b & 0x7f) << shift;
+      uint8_t b = byte();
+      v |= static_cast<uint64_t>(b & 0x7f) << shift;
       if (!(b & 0x80))
         return v;
     }
@@ -56,17 +54,16 @@ struct Reader {
     return 0;
   }
   std::string str() {
-    std::uint64_t n = leb();
+    uint64_t n = leb();
     if (n > left()) {
       ok = false;
       return {};
     }
-    std::string s(reinterpret_cast<const char *>(p),
-                  static_cast<std::size_t>(n));
+    std::string s(reinterpret_cast<const char *>(p), static_cast<size_t>(n));
     p += n;
     return s;
   }
-  void skip(std::uint64_t n) {
+  void skip(uint64_t n) {
     if (n > left())
       ok = false;
     else
@@ -74,7 +71,7 @@ struct Reader {
   }
 };
 
-char wamr_char(std::uint8_t valtype) {
+char wamr_char(uint8_t valtype) {
   switch (valtype) {
   case 0x7f:
     return 'i';
@@ -89,9 +86,9 @@ char wamr_char(std::uint8_t valtype) {
   }
 }
 
-void skip_limits(Reader &r, std::uint64_t *min) {
-  std::uint8_t flags = r.byte();
-  std::uint64_t mn = r.leb();
+void skip_limits(Reader &r, uint64_t *min) {
+  uint8_t flags = r.byte();
+  uint64_t mn = r.leb();
   if (flags & 1)
     r.leb();
   if (min)
@@ -99,23 +96,23 @@ void skip_limits(Reader &r, std::uint64_t *min) {
 }
 
 std::optional<std::vector<ScriptFile>> parse_files(const std::string &s) {
-  auto u32 = [&](std::size_t &at, std::uint32_t &out) {
+  auto u32 = [&](size_t &at, uint32_t &out) {
     if (at + 4 > s.size())
       return false;
     out = 0;
     for (int i = 0; i < 4; ++i)
-      out |= static_cast<std::uint32_t>(static_cast<unsigned char>(s[at + i]))
+      out |= static_cast<uint32_t>(static_cast<unsigned char>(s[at + i]))
              << (8 * i);
     at += 4;
     return true;
   };
-  std::size_t at = 0;
-  std::uint32_t count;
+  size_t at = 0;
+  uint32_t count;
   if (!u32(at, count))
     return std::nullopt;
   std::vector<ScriptFile> files;
-  for (std::uint32_t i = 0; i < count; ++i) {
-    std::uint32_t pl, bl;
+  for (uint32_t i = 0; i < count; ++i) {
+    uint32_t pl, bl;
     if (!u32(at, pl) || at + pl > s.size())
       return std::nullopt;
     std::string path = s.substr(at, pl);
@@ -135,10 +132,10 @@ std::optional<std::vector<ScriptFile>> parse_files(const std::string &s) {
 
 } // namespace
 
-ModuleInfo read_module(const std::vector<std::uint8_t> &wasm) {
+ModuleInfo read_module(const std::vector<uint8_t> &wasm) {
   ModuleInfo info;
-  static const std::uint8_t kHeader[8] = {0x00, 0x61, 0x73, 0x6d,
-                                          0x01, 0x00, 0x00, 0x00};
+  static const uint8_t kHeader[8] = {0x00, 0x61, 0x73, 0x6d,
+                                     0x01, 0x00, 0x00, 0x00};
   if (wasm.size() < 8 || std::memcmp(wasm.data(), kHeader, 8) != 0) {
     info.error = "no WebAssembly header";
     return info;
@@ -146,8 +143,8 @@ ModuleInfo read_module(const std::vector<std::uint8_t> &wasm) {
   Reader r{wasm.data() + 8, wasm.data() + wasm.size()};
   std::vector<std::string> types; // function types, WAMR form
   while (r.ok && r.left() > 0) {
-    std::uint8_t id = r.byte();
-    std::uint64_t size = r.leb();
+    uint8_t id = r.byte();
+    uint64_t size = r.leb();
     if (!r.ok || size > r.left()) {
       info.error = "a section runs past the end";
       return info;
@@ -169,8 +166,8 @@ ModuleInfo read_module(const std::vector<std::uint8_t> &wasm) {
         info.files_malformed = !info.files;
       } else if (name == "target_features") {
         Reader t{s.p, s.end};
-        std::uint64_t n = t.leb();
-        for (std::uint64_t i = 0; i < n && t.ok; ++i) {
+        uint64_t n = t.leb();
+        for (uint64_t i = 0; i < n && t.ok; ++i) {
           char prefix = static_cast<char>(t.byte());
           std::string feature = t.str();
           if (t.ok)
@@ -180,34 +177,34 @@ ModuleInfo read_module(const std::vector<std::uint8_t> &wasm) {
       break;
     }
     case 1: { // types
-      std::uint64_t n = s.leb();
-      for (std::uint64_t i = 0; i < n && s.ok; ++i) {
+      uint64_t n = s.leb();
+      for (uint64_t i = 0; i < n && s.ok; ++i) {
         if (s.byte() != 0x60) {
           s.ok = false;
           break;
         }
         std::string sig = "(";
-        std::uint64_t np = s.leb();
-        for (std::uint64_t k = 0; k < np && s.ok; ++k)
+        uint64_t np = s.leb();
+        for (uint64_t k = 0; k < np && s.ok; ++k)
           sig += wamr_char(s.byte());
         sig += ")";
-        std::uint64_t nr = s.leb();
-        for (std::uint64_t k = 0; k < nr && s.ok; ++k)
+        uint64_t nr = s.leb();
+        for (uint64_t k = 0; k < nr && s.ok; ++k)
           sig += wamr_char(s.byte());
         types.push_back(sig);
       }
       break;
     }
     case 2: { // imports
-      std::uint64_t n = s.leb();
-      for (std::uint64_t i = 0; i < n && s.ok; ++i) {
+      uint64_t n = s.leb();
+      for (uint64_t i = 0; i < n && s.ok; ++i) {
         ModuleInfo::Import imp;
         imp.module = s.str();
         imp.name = s.str();
-        std::uint8_t kind = s.byte();
+        uint8_t kind = s.byte();
         if (kind == 0x00) {
           imp.kind = 'f';
-          std::uint64_t t = s.leb();
+          uint64_t t = s.leb();
           if (t < types.size())
             imp.signature = types[t];
         } else if (kind == 0x01) {
@@ -216,7 +213,7 @@ ModuleInfo read_module(const std::vector<std::uint8_t> &wasm) {
           skip_limits(s, nullptr);
         } else if (kind == 0x02) {
           imp.kind = 'm';
-          std::uint64_t mn = 0;
+          uint64_t mn = 0;
           skip_limits(s, &mn);
           info.memory_min_pages = mn;
         } else if (kind == 0x03) {
@@ -236,9 +233,9 @@ ModuleInfo read_module(const std::vector<std::uint8_t> &wasm) {
       break;
     }
     case 5: { // memory
-      std::uint64_t n = s.leb();
+      uint64_t n = s.leb();
       if (n > 0 && s.ok) {
-        std::uint64_t mn = 0;
+        uint64_t mn = 0;
         skip_limits(s, &mn);
         info.memory_min_pages = mn;
       }
@@ -268,10 +265,10 @@ ModuleInfo read_module(const std::vector<std::uint8_t> &wasm) {
 
 std::optional<ApiVersion> parse_api_version(std::string_view raw) {
   // the first "M.m", then the rest must be copies of it
-  std::size_t dot = raw.find('.');
+  size_t dot = raw.find('.');
   if (dot == 0 || dot == std::string_view::npos)
     return std::nullopt;
-  std::size_t end = dot + 1;
+  size_t end = dot + 1;
   while (end < raw.size() && raw[end] >= '0' && raw[end] <= '9')
     ++end;
   if (end == dot + 1)
@@ -279,19 +276,19 @@ std::optional<ApiVersion> parse_api_version(std::string_view raw) {
   // a repeat starts where the next major starts: digits until the next '.', so
   // cut at the length of one copy when the whole string is copies of the
   // shortest prefix that parses
-  for (std::size_t len = dot + 2; len <= raw.size(); ++len) {
+  for (size_t len = dot + 2; len <= raw.size(); ++len) {
     if (raw.size() % len != 0)
       continue;
     std::string_view one = raw.substr(0, len);
     bool all = true;
-    for (std::size_t at = len; at < raw.size(); at += len)
+    for (size_t at = len; at < raw.size(); at += len)
       if (raw.substr(at, len) != one) {
         all = false;
         break;
       }
     if (!all)
       continue;
-    std::size_t d = one.find('.');
+    size_t d = one.find('.');
     if (d == std::string_view::npos || d == 0 || d + 1 >= one.size())
       continue;
     ApiVersion v;
@@ -340,9 +337,9 @@ bool valid_setting_name(std::string_view name) {
 std::optional<ModIni> parse_ini(std::string_view text, std::string *error) {
   ModIni ini;
   std::string section;
-  std::size_t at = 0;
+  size_t at = 0;
   while (at <= text.size()) {
-    std::size_t nl = text.find('\n', at);
+    size_t nl = text.find('\n', at);
     std::string_view raw = text.substr(
         at, nl == std::string_view::npos ? std::string_view::npos : nl - at);
     at = nl == std::string_view::npos ? text.size() + 1 : nl + 1;
@@ -405,9 +402,9 @@ std::string fmt_version(ApiVersion v) {
 // "language=lua\nentry=main.lua\n"
 bool parse_script_section(const std::string &s, std::string &language,
                           std::string &entry) {
-  std::size_t at = 0;
+  size_t at = 0;
   while (at < s.size()) {
-    std::size_t nl = s.find('\n', at);
+    size_t nl = s.find('\n', at);
     std::string line =
         s.substr(at, nl == std::string::npos ? std::string::npos : nl - at);
     at = nl == std::string::npos ? s.size() : nl + 1;
@@ -458,7 +455,7 @@ CheckResult check_mod(const ModFolder &folder, ApiVersion core,
   struct Field {
     const char *key;
     const std::string *value;
-    std::size_t max;
+    size_t max;
   } fields[] = {{"name", &ini->name, 256},
                 {"author", &ini->author, 256},
                 {"version", &ini->version, 256},

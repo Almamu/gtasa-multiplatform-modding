@@ -22,7 +22,7 @@ Sha256Digest digest(const char *hex) {
   for (int i = 0; i < 32; ++i) {
     unsigned v = 0;
     std::sscanf(hex + 2 * i, "%2x", &v);
-    d[i] = static_cast<std::uint8_t>(v);
+    d[i] = static_cast<uint8_t>(v);
   }
   return d;
 }

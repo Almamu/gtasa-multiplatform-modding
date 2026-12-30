@@ -24,7 +24,7 @@ namespace gtasamf {
 // differs from the game's) and HudDraw (after CHud::Draw: the mods'
 // notifications in play). 008: Resources (the resource packs' points: archive
 // reads, loose opens, sounds, tracks; contracts/embed-resources.md).
-enum class HookPointId : std::uint8_t {
+enum class HookPointId : uint8_t {
   GameInit,
   PerFrame,
   GameShutdown,
@@ -34,7 +34,7 @@ enum class HookPointId : std::uint8_t {
   HudDraw,
   Resources
 };
-inline constexpr std::size_t kHookPointCount = 8;
+inline constexpr size_t kHookPointCount = 8;
 const char *
 to_string(HookPointId id); // "game-init", "per-frame", "game-shutdown", "menu",
                            // "input", "gang-policy", "hud-draw", "resources"
@@ -45,7 +45,7 @@ to_string(HookPointId id); // "game-init", "per-frame", "game-shutdown", "menu",
 // from the decomp, and never calls the trampoline. Every kind hooks the
 // function's first instruction only. The detour decides the order; the registry
 // records it.
-enum class HookKind : std::uint8_t { Before, After, Replace };
+enum class HookKind : uint8_t { Before, After, Replace };
 
 enum class TargetState { Pending, Installed, Refused, Removed, RestoreFailed };
 const char *to_string(TargetState s);
@@ -60,7 +60,7 @@ struct HookTargetSpec {
   HookKind kind = HookKind::Before;
 };
 
-inline constexpr std::size_t kHookOriginalBytes = 16;
+inline constexpr size_t kHookOriginalBytes = 16;
 
 // One target on this run (data-model "HookTarget").
 struct HookTarget {
@@ -68,14 +68,13 @@ struct HookTarget {
   std::string name;
   HookKind kind = HookKind::Before;
   std::string owner; // who installed it (Principle IV): "core/<point id>" here
-  std::uint64_t address = 0; // only from a `found` lookup
-  std::array<std::uint8_t, kHookOriginalBytes>
-      original{}; // read before hooking
+  uint64_t address = 0; // only from a `found` lookup
+  std::array<uint8_t, kHookOriginalBytes> original{}; // read before hooking
   TargetState state = TargetState::Pending;
   std::string reason; // why it was refused, or why restoring failed
-  std::uint64_t calls = 0;
-  std::uint64_t total_us = 0;
-  std::uint64_t max_us = 0;
+  uint64_t calls = 0;
+  uint64_t total_us = 0;
+  uint64_t max_us = 0;
 };
 
 enum class PointState { Installed, Partial, Unavailable };
@@ -87,17 +86,16 @@ class CodePatcher {
 public:
   virtual ~CodePatcher() = default;
   // Copies n bytes at addr; false when they can't be read.
-  virtual bool read(std::uint64_t addr, std::uint8_t *out, std::size_t n) = 0;
+  virtual bool read(uint64_t addr, uint8_t *out, size_t n) = 0;
   // Inside the game executable's code (an executable section of the main
   // module).
-  virtual bool is_code(std::uint64_t addr) = 0;
+  virtual bool is_code(uint64_t addr) = 0;
   // On the thread that runs the game loop (research R4).
   virtual bool on_main_thread() = 0;
   // Hooks addr: "" on success, else the reason ("minhook MH_ERROR_...").
-  virtual std::string hook(std::uint64_t addr, void *detour,
-                           void **trampoline) = 0;
+  virtual std::string hook(uint64_t addr, void *detour, void **trampoline) = 0;
   // Undoes hook(): "" on success, else the reason.
-  virtual std::string unhook(std::uint64_t addr) = 0;
+  virtual std::string unhook(uint64_t addr) = 0;
 };
 
 using SymbolLookup = std::function<LookupResult(std::string_view)>;
@@ -117,14 +115,14 @@ public:
   void remove_all();
 
   // A detour ran: counts and times it (target = the spec's index).
-  void fired(std::size_t target, std::uint64_t micros);
+  void fired(size_t target, uint64_t micros);
 
   // After a fault in a point's work (research R7): its work no longer runs.
   void disable(HookPointId point) {
-    disabled_[static_cast<std::size_t>(point)] = true;
+    disabled_[static_cast<size_t>(point)] = true;
   }
   bool disabled(HookPointId point) const {
-    return disabled_[static_cast<std::size_t>(point)];
+    return disabled_[static_cast<size_t>(point)];
   }
 
   const std::vector<HookTarget> &targets() const { return targets_; }

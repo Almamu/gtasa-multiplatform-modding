@@ -56,18 +56,18 @@ using UiGuard = int (*)(void (*fn)(void *), void *arg, unsigned long *code);
 int default_guard(void (*fn)(void *), void *arg, unsigned long *code);
 
 struct UiStats {
-  std::uint64_t menu_frames = 0; // frames the game drew its menu
-  std::uint64_t notice_frames =
-      0; // frames the notice was drawn (SC-001: = menu_frames)
-  std::uint64_t ui_frames = 0; // frames the UI was open
-  std::uint64_t total_us = 0, max_us = 0;
+  uint64_t menu_frames = 0; // frames the game drew its menu
+  uint64_t notice_frames =
+      0;                  // frames the notice was drawn (SC-001: = menu_frames)
+  uint64_t ui_frames = 0; // frames the UI was open
+  uint64_t total_us = 0, max_us = 0;
 };
 
 class Ui {
 public:
   using Log = std::function<void(LogLevel, const char *event,
                                  const std::string &message)>;
-  using Clock = std::function<std::uint64_t()>; // microseconds, monotonic
+  using Clock = std::function<uint64_t()>; // microseconds, monotonic
   using Draw = std::function<void()>;
 
   Ui();
@@ -93,7 +93,7 @@ public:
                          int screen_w, int screen_h);
   // Right after drawMenu, inside the camera update: draws the notice (and the
   // UI when open) when the game drew its menu.
-  void after_draw_menu(bool menu_active, std::uint32_t game_state);
+  void after_draw_menu(bool menu_active, uint32_t game_state);
   // 006: right after CHud::Draw, each frame in play (retail: an after-hook;
   // sa_modern: gtasamf_embed_after_hud_draw): draws the overlay (the mods'
   // notifications) when the menu didn't draw this frame. A no-op without an
@@ -138,8 +138,8 @@ private:
   void draw_panels();
   void draw_window_list();
   void draw_overlay(bool in_menu);
-  void begin_frame(std::uint64_t t0);
-  void end_frame(std::uint64_t t0);
+  void begin_frame(uint64_t t0);
+  void end_frame(uint64_t t0);
   bool overlay_faulted_ = false;
   void log(LogLevel level, const char *event, const std::string &message);
 
@@ -156,9 +156,9 @@ private:
   UiInputFrame frame_;
   bool have_frame_ = false;
   int screen_w_ = 640, screen_h_ = 480;
-  std::uint64_t frame_no_ = 0, menu_frame_no_ = 0;
+  uint64_t frame_no_ = 0, menu_frame_no_ = 0;
   bool menu_seen_ = false;
-  std::uint64_t last_us_ = 0;
+  uint64_t last_us_ = 0;
   UiRect notice_{0, 0, 0, 0};
   UiRect area_{0, 0, 0, 0};
   std::vector<Panel> panels_;

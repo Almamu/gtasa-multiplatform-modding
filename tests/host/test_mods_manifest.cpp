@@ -13,11 +13,11 @@ using namespace gtasamf::mods;
 
 namespace {
 
-using Bytes = std::vector<std::uint8_t>;
+using Bytes = std::vector<uint8_t>;
 
-void leb(Bytes &b, std::uint64_t v) {
+void leb(Bytes &b, uint64_t v) {
   do {
-    std::uint8_t c = v & 0x7f;
+    uint8_t c = v & 0x7f;
     v >>= 7;
     b.push_back(v ? (c | 0x80) : c);
   } while (v);
@@ -26,7 +26,7 @@ void name(Bytes &b, const std::string &s) {
   leb(b, s.size());
   b.insert(b.end(), s.begin(), s.end());
 }
-void section(Bytes &m, std::uint8_t id, const Bytes &body) {
+void section(Bytes &m, uint8_t id, const Bytes &body) {
   m.push_back(id);
   leb(m, body.size());
   m.insert(m.end(), body.begin(), body.end());
@@ -37,7 +37,7 @@ void custom(Bytes &m, const std::string &n, const std::string &payload) {
   body.insert(body.end(), payload.begin(), payload.end());
   section(m, 0, body);
 }
-std::string u32(std::uint32_t v) {
+std::string u32(uint32_t v) {
   std::string s(4, '\0');
   for (int i = 0; i < 4; ++i)
     s[i] = static_cast<char>(v >> (8 * i));
@@ -47,21 +47,21 @@ std::string u32(std::uint32_t v) {
 // A module builder: types, function imports, a memory, a code section, custom
 // sections.
 struct Mod {
-  std::vector<std::pair<std::vector<std::uint8_t>, std::vector<std::uint8_t>>>
+  std::vector<std::pair<std::vector<uint8_t>, std::vector<uint8_t>>>
       types; // params, results
   struct Imp {
     std::string module, name;
-    std::uint32_t type;
+    uint32_t type;
   };
   std::vector<Imp> imports;
-  std::optional<std::uint32_t> memory_min;
+  std::optional<uint32_t> memory_min;
   bool code = true;
   bool tags = false;
   std::vector<std::pair<std::string, std::string>> customs;
 
-  std::uint32_t type(std::vector<std::uint8_t> p, std::vector<std::uint8_t> r) {
+  uint32_t type(std::vector<uint8_t> p, std::vector<uint8_t> r) {
     types.push_back({std::move(p), std::move(r)});
-    return static_cast<std::uint32_t>(types.size() - 1);
+    return static_cast<uint32_t>(types.size() - 1);
   }
   Bytes build() const {
     Bytes m = {0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00};
@@ -121,7 +121,7 @@ struct Mod {
   }
 };
 
-constexpr std::uint8_t I32 = 0x7f, F32 = 0x7d, I64 = 0x7e;
+constexpr uint8_t I32 = 0x7f, F32 = 0x7d, I64 = 0x7e;
 
 ImportLookup table() {
   return [](std::string_view n) -> std::optional<std::string> {
@@ -156,10 +156,10 @@ Mod good_mod() {
 
 std::string
 files_section(const std::vector<std::pair<std::string, std::string>> &files) {
-  std::string s = u32(static_cast<std::uint32_t>(files.size()));
+  std::string s = u32(static_cast<uint32_t>(files.size()));
   for (auto &[p, b] : files)
-    s += u32(static_cast<std::uint32_t>(p.size())) + p +
-         u32(static_cast<std::uint32_t>(b.size())) + b;
+    s += u32(static_cast<uint32_t>(p.size())) + p +
+         u32(static_cast<uint32_t>(b.size())) + b;
   return s;
 }
 

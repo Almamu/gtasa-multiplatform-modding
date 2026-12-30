@@ -19,7 +19,7 @@ std::optional<std::string> ansi(const std::filesystem::path &p) {
                                     int(w.size()), nullptr, 0, nullptr, &lossy);
   if (n <= 0 || lossy)
     return std::nullopt;
-  std::string out(std::size_t(n), '\0');
+  std::string out(size_t(n), '\0');
   WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, w.data(), int(w.size()),
                       out.data(), n, nullptr, &lossy);
   if (lossy)

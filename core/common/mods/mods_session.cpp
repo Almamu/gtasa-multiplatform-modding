@@ -104,7 +104,7 @@ void frame() {
   if (s.counters) {
     s.counters->running = true;
     ++s.counters->frames;
-    s.counters->time_ms += static_cast<std::int64_t>(dt * 1000.0f);
+    s.counters->time_ms += static_cast<int64_t>(dt * 1000.0f);
   }
   s.manager->frame(dt);
   resources_follow(); // 008: a mod that faulted this frame drops its resources/

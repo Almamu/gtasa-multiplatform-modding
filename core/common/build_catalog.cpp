@@ -14,9 +14,9 @@ constexpr std::string_view kHeader =
 
 std::vector<std::string_view> split(std::string_view s, char sep) {
   std::vector<std::string_view> out;
-  std::size_t start = 0;
+  size_t start = 0;
   for (;;) {
-    std::size_t pos = s.find(sep, start);
+    size_t pos = s.find(sep, start);
     out.push_back(
         s.substr(start, pos == std::string_view::npos ? pos : pos - start));
     if (pos == std::string_view::npos)
@@ -102,7 +102,7 @@ ParsedCatalog parse_catalog_tsv(std::string_view text) {
       int hi = hex_value(cols[0][2 * i]), lo = hex_value(cols[0][2 * i + 1]);
       if (hi < 0 || lo < 0)
         return fail("sha256 must be 64 lowercase hex characters");
-      entry.sha256[i] = std::uint8_t(hi * 16 + lo);
+      entry.sha256[i] = uint8_t(hi * 16 + lo);
     }
     for (const CatalogEntry &prev : result.entries)
       if (prev.sha256 == entry.sha256)

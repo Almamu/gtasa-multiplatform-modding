@@ -67,7 +67,7 @@ struct ModsFixture {
     game.running = true;
     for (int i = 0; i < n; ++i) {
       ++game.frames;
-      game.time_ms += static_cast<std::int64_t>(dt * 1000);
+      game.time_ms += static_cast<int64_t>(dt * 1000);
       manager.frame(dt);
     }
   }
@@ -96,7 +96,7 @@ struct ModsFixture {
   }
   // The index of the first line with this event and text, or -1.
   int index_of(const std::string &event, const std::string &part = "") const {
-    for (std::size_t i = 0; i < lines.size(); ++i)
+    for (size_t i = 0; i < lines.size(); ++i)
       if (lines[i].event == event &&
           lines[i].message.find(part) != std::string::npos)
         return static_cast<int>(i);

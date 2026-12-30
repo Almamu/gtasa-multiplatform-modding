@@ -27,7 +27,7 @@ std::vector<ListItem> load_list(const std::filesystem::path &ini) {
     if (section != "[order]")
       continue;
     // "<position> = <id>, on|off"
-    std::size_t eq = line.find('='), comma = line.rfind(',');
+    size_t eq = line.find('='), comma = line.rfind(',');
     if (eq == std::string::npos || comma == std::string::npos || comma < eq)
       continue;
     long pos = std::strtol(line.substr(0, eq).c_str(), nullptr, 10);

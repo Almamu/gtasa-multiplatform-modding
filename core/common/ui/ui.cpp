@@ -326,14 +326,14 @@ void Ui::draw_panels() {
   }
 }
 
-void Ui::after_draw_menu(bool menu_active, std::uint32_t game_state) {
+void Ui::after_draw_menu(bool menu_active, uint32_t game_state) {
   (void)game_state; // logged by the platform; both menus behave the same
   if (!available_ || !menu_active)
     return;
   menu_seen_ = true;
   menu_frame_no_ = frame_no_;
   ++stats_.menu_frames;
-  const std::uint64_t t0 = clock_ ? clock_() : 0;
+  const uint64_t t0 = clock_ ? clock_() : 0;
   begin_frame(t0);
   ImGui::GetIO().MouseDrawCursor =
       open_; // on top of the windows, where the game's cursor is
@@ -383,7 +383,7 @@ void Ui::after_draw_menu(bool menu_active, std::uint32_t game_state) {
     ++stats_.notice_frames;
 }
 
-void Ui::begin_frame(std::uint64_t t0) {
+void Ui::begin_frame(uint64_t t0) {
   ImGui::SetCurrentContext(static_cast<ImGuiContext *>(ctx_));
   ImGuiIO &io = ImGui::GetIO();
   io.DisplaySize =
@@ -399,7 +399,7 @@ void Ui::begin_frame(std::uint64_t t0) {
   ImGui::NewFrame();
 }
 
-void Ui::end_frame(std::uint64_t t0) {
+void Ui::end_frame(uint64_t t0) {
   ImGui::Render();
   renderer_.render(ImGui::GetDrawData());
   if (!renderer_.available()) {
@@ -407,8 +407,8 @@ void Ui::end_frame(std::uint64_t t0) {
     set_open(false, "window");
     log(LogLevel::Warn, "UI", "state=unavailable reason=" + renderer_.reason());
   }
-  const std::uint64_t t1 = clock_ ? clock_() : t0;
-  const std::uint64_t us = t1 > t0 ? t1 - t0 : 0;
+  const uint64_t t1 = clock_ ? clock_() : t0;
+  const uint64_t us = t1 > t0 ? t1 - t0 : 0;
   stats_.total_us += us;
   stats_.max_us = std::max(stats_.max_us, us);
 }
@@ -457,7 +457,7 @@ void Ui::after_hud_draw(int screen_w, int screen_h) {
     screen_w_ = screen_w;
     screen_h_ = screen_h;
   }
-  const std::uint64_t t0 = clock_ ? clock_() : 0;
+  const uint64_t t0 = clock_ ? clock_() : 0;
   begin_frame(t0);
   draw_overlay(false);
   end_frame(t0);

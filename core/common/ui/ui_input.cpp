@@ -11,7 +11,7 @@ PadLayout PadLayout::pc_lineage() {
   // The decomp's src/Game/Core/Pad.h, in int16 slots: kFunc[12], kAscii[256]
   // (slot 12), then kESC (268) … kNUMPAD_ENTER (286, "0x23c") … kENTER (301,
   // "0x25a"), kLSHIFT (302) … 312 slots.
-  auto k = [](std::size_t slot) { return slot * 2; };
+  auto k = [](size_t slot) { return slot * 2; };
   PadLayout l{};
   l.kb_size = k(312);
   l.f1 = k(0);
@@ -47,19 +47,19 @@ PadLayout PadLayout::pc_lineage() {
 
 namespace {
 
-bool key(const void *kb, std::size_t off) {
-  std::int16_t v;
+bool key(const void *kb, size_t off) {
+  int16_t v;
   std::memcpy(&v, static_cast<const unsigned char *>(kb) + off, 2);
   return v != 0;
 }
 
-float f32(const void *p, std::size_t off) {
+float f32(const void *p, size_t off) {
   float v;
   std::memcpy(&v, static_cast<const unsigned char *>(p) + off, 4);
   return v;
 }
 
-bool byte(const void *p, std::size_t off) {
+bool byte(const void *p, size_t off) {
   return static_cast<const unsigned char *>(p)[off] != 0;
 }
 
@@ -92,7 +92,7 @@ UiInputFrame UiInput::read(const void *new_kb, const void *old_kb,
   last_lmb_ = f.buttons[0];
   const unsigned char *last =
       last_kb_.size() == l.kb_size ? last_kb_.data() : nullptr;
-  auto was_down = [&](std::size_t off) {
+  auto was_down = [&](size_t off) {
     return key(old_kb, off) || (last && key(last, off));
   };
   f.wheel = f32(new_mouse, l.wheel);
@@ -115,7 +115,7 @@ UiInputFrame UiInput::read(const void *new_kb, const void *old_kb,
 
   // printable keys newly down (English UI: letters follow Shift)
   for (unsigned int c = 32; c < 127; ++c) {
-    const std::size_t off = l.ascii + c * 2;
+    const size_t off = l.ascii + c * 2;
     if (!key(new_kb, off) || was_down(off))
       continue;
     unsigned int ch = c;

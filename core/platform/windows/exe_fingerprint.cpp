@@ -67,8 +67,8 @@ std::optional<Fingerprint> fingerprint_game_exe(std::string &error) {
 
   QueryPerformanceCounter(&end);
   if (freq.QuadPart > 0)
-    fp.hash_ms = static_cast<std::uint32_t>((end.QuadPart - begin.QuadPart) *
-                                            1000 / freq.QuadPart);
+    fp.hash_ms = static_cast<uint32_t>((end.QuadPart - begin.QuadPart) * 1000 /
+                                       freq.QuadPart);
 
   // PE header details of the loaded image, for the log only.
   const auto *base =

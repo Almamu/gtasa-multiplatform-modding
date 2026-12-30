@@ -16,15 +16,15 @@ int hex_value(char c) {
 }
 
 // 1..max_digits hex digits, nothing else.
-bool parse_hex(std::string_view s, std::size_t max_digits, std::uint64_t &out) {
+bool parse_hex(std::string_view s, size_t max_digits, uint64_t &out) {
   if (s.empty() || s.size() > max_digits)
     return false;
-  std::uint64_t v = 0;
+  uint64_t v = 0;
   for (char c : s) {
     int d = hex_value(c);
     if (d < 0)
       return false;
-    v = (v << 4) | static_cast<std::uint64_t>(d);
+    v = (v << 4) | static_cast<uint64_t>(d);
   }
   out = v;
   return true;
@@ -33,11 +33,11 @@ bool parse_hex(std::string_view s, std::size_t max_digits, std::uint64_t &out) {
 bool parse_sha256(std::string_view s, Sha256Digest &out) {
   if (s.size() != 64)
     return false;
-  for (std::size_t i = 0; i < 32; ++i) {
+  for (size_t i = 0; i < 32; ++i) {
     int hi = hex_value(s[2 * i]), lo = hex_value(s[2 * i + 1]);
     if (hi < 0 || lo < 0)
       return false;
-    out[i] = static_cast<std::uint8_t>((hi << 4) | lo);
+    out[i] = static_cast<uint8_t>((hi << 4) | lo);
   }
   return true;
 }
@@ -57,8 +57,8 @@ bool is_blank(std::string_view line) {
 
 // The next physical line (without LF, and without one CR before it), advancing
 // pos.
-std::string_view next_line(std::string_view bytes, std::size_t &pos) {
-  std::size_t end = bytes.find('\n', pos);
+std::string_view next_line(std::string_view bytes, size_t &pos) {
+  size_t end = bytes.find('\n', pos);
   std::string_view line = bytes.substr(
       pos, end == std::string_view::npos ? std::string_view::npos : end - pos);
   pos = end == std::string_view::npos ? bytes.size() : end + 1;
@@ -67,14 +67,14 @@ std::string_view next_line(std::string_view bytes, std::size_t &pos) {
   return line;
 }
 
-ParseError bad_build(std::uint32_t line, std::string what) {
+ParseError bad_build(uint32_t line, std::string what) {
   return {ParseErrorKind::BadBuildLine, line, "build line: " + what};
 }
 
 // "# <exe> <arch> <format>, base 0x<hex>, fixed|relocatable, sha256 <64 hex>{,
 // <key> <value>}"
 std::variant<BuildLine, ParseError> parse_build_line(std::string_view line,
-                                                     std::uint32_t n) {
+                                                     uint32_t n) {
   if (line.substr(0, 2) != "# ")
     return bad_build(n, "doesn't start with \"# \"");
   BuildLine b;
@@ -82,11 +82,11 @@ std::variant<BuildLine, ParseError> parse_build_line(std::string_view line,
 
   // split on ", "
   std::array<std::string_view, 64> fields{};
-  std::size_t count = 0;
+  size_t count = 0;
   for (std::string_view rest = b.raw;;) {
     if (count == fields.size())
       return bad_build(n, "too many fields");
-    std::size_t comma = rest.find(", ");
+    size_t comma = rest.find(", ");
     fields[count++] = rest.substr(0, comma);
     if (comma == std::string_view::npos)
       break;
@@ -98,10 +98,9 @@ std::variant<BuildLine, ParseError> parse_build_line(std::string_view line,
   // field 0: "<exe> <arch> <format>"; the exe's name may hold spaces, so split
   // from the right
   std::string_view who = fields[0];
-  std::size_t s2 = who.rfind(' ');
-  std::size_t s1 = s2 == std::string_view::npos || s2 == 0
-                       ? std::string_view::npos
-                       : who.rfind(' ', s2 - 1);
+  size_t s2 = who.rfind(' ');
+  size_t s1 = s2 == std::string_view::npos || s2 == 0 ? std::string_view::npos
+                                                      : who.rfind(' ', s2 - 1);
   if (s1 == std::string_view::npos || s1 == 0 || s2 == s1 + 1 ||
       s2 + 1 == who.size())
     return bad_build(n, "first field isn't \"<exe> <arch> <format>\"");
@@ -127,12 +126,12 @@ std::variant<BuildLine, ParseError> parse_build_line(std::string_view line,
   // further "<key> <value>" fields: revision is recorded, others are ignored,
   // none repeats
   std::array<std::string_view, 64> keys{};
-  std::size_t nkeys = 0;
+  size_t nkeys = 0;
   keys[nkeys++] = "base";
   keys[nkeys++] = "sha256";
-  for (std::size_t i = 4; i < count; ++i) {
+  for (size_t i = 4; i < count; ++i) {
     std::string_view f = fields[i];
-    std::size_t sp = f.find(' ');
+    size_t sp = f.find(' ');
     if (sp == std::string_view::npos || sp == 0 || sp + 1 == f.size())
       return bad_build(n, "field isn't \"<key> <value>\"");
     std::string_view key = f.substr(0, sp), value = f.substr(sp + 1);
@@ -140,7 +139,7 @@ std::variant<BuildLine, ParseError> parse_build_line(std::string_view line,
         value.find(',') != std::string_view::npos)
       return bad_build(n, "field \"" + std::string(key) +
                               "\" has a space or comma in its value");
-    for (std::size_t k = 0; k < nkeys; ++k)
+    for (size_t k = 0; k < nkeys; ++k)
       if (keys[k] == key)
         return bad_build(n, "field \"" + std::string(key) + "\" given twice");
     keys[nkeys++] = key;
@@ -150,7 +149,7 @@ std::variant<BuildLine, ParseError> parse_build_line(std::string_view line,
   return b;
 }
 
-ParseError bad_line(std::uint32_t n, const char *what) {
+ParseError bad_line(uint32_t n, const char *what) {
   return {ParseErrorKind::BadLine, n, what};
 }
 
@@ -164,8 +163,8 @@ parse_symbols_file(std::string_view bytes) {
     bytes.remove_prefix(3);
 
   SymbolsFile file;
-  std::size_t pos = 0;
-  std::uint32_t n = 0;
+  size_t pos = 0;
+  uint32_t n = 0;
 
   // the first non-empty line is the build line
   bool have_build = false;
@@ -192,14 +191,14 @@ parse_symbols_file(std::string_view bytes) {
 
     // address SP name { HTAB field }; a field `key:<key>` is the symbol's key,
     // the others (the readable form) are ignored
-    std::size_t sp = line.find(' ');
+    size_t sp = line.find(' ');
     if (sp == std::string_view::npos)
       return bad_line(n, "symbol line isn't \"<address> <name>\"");
     ParsedSymbol s;
     if (!parse_hex(line.substr(0, sp), 16, s.address))
       return bad_line(n, "address isn't 1 to 16 hex digits");
     std::string_view rest = line.substr(sp + 1);
-    std::size_t tab = rest.find('\t');
+    size_t tab = rest.find('\t');
     std::string_view name = rest.substr(0, tab);
     if (name.empty())
       return bad_line(n, "no name");
@@ -209,7 +208,7 @@ parse_symbols_file(std::string_view bytes) {
       if (!is_name_byte(c))
         return bad_line(n, "name has a space or control byte");
     while (tab != std::string_view::npos) {
-      std::size_t next = rest.find('\t', tab + 1);
+      size_t next = rest.find('\t', tab + 1);
       std::string_view field = rest.substr(
           tab + 1, next == std::string_view::npos ? std::string_view::npos
                                                   : next - tab - 1);

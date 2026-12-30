@@ -13,18 +13,18 @@
 namespace gtasamf::resources {
 
 struct Pcm {
-  std::uint32_t rate = 0;
-  int channels = 0;                  // 1 or 2
-  std::vector<std::int16_t> samples; // interleaved
-  long loop_start = -1;              // in frames; -1 for none
-  std::size_t frames() const {
-    return channels ? samples.size() / std::size_t(channels) : 0;
+  uint32_t rate = 0;
+  int channels = 0;             // 1 or 2
+  std::vector<int16_t> samples; // interleaved
+  long loop_start = -1;         // in frames; -1 for none
+  size_t frames() const {
+    return channels ? samples.size() / size_t(channels) : 0;
   }
 };
 
 // Any of the formats above, from memory; nothing (with the reason) for anything
 // else.
-std::optional<Pcm> decode_audio(const std::vector<std::uint8_t> &bytes,
+std::optional<Pcm> decode_audio(const std::vector<uint8_t> &bytes,
                                 std::string *error);
 std::optional<Pcm> decode_audio_file(const std::filesystem::path &file,
                                      std::string *error);
@@ -34,6 +34,6 @@ Pcm to_stereo(const Pcm &pcm);
 
 // A 16-bit PCM WAV file's bytes (for the track cache: the game's WAV decoder
 // reads them).
-std::vector<std::uint8_t> encode_wav(const Pcm &pcm);
+std::vector<uint8_t> encode_wav(const Pcm &pcm);
 
 } // namespace gtasamf::resources

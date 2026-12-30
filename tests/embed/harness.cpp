@@ -68,7 +68,7 @@ int count(const std::vector<std::string> &ev, const std::string &prefix) {
 // Each prefix appears, in this order.
 void expect_order(const std::vector<std::string> &ev,
                   const std::vector<std::string> &prefixes) {
-  std::size_t at = 0;
+  size_t at = 0;
   for (auto &p : prefixes) {
     while (at < ev.size() && ev[at].rfind(p, 0) != 0)
       ++at;
@@ -232,7 +232,7 @@ int run_host_log() {
   h.log_user = &user;
   check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "start returns ready");
   gtasamf_embed_stop();
-  std::size_t n = g_host_lines.size();
+  size_t n = g_host_lines.size();
   gtasamf_embed_stop();
   check(g_host_lines.size() == n, "nothing after stop");
   auto file = raw_lines(g_log_dir + "/session.log");
@@ -368,7 +368,7 @@ std::vector<unsigned char> g_pixels;
 int g_draws = 0, g_rasters = 0;
 void *fake_create(int w, int h, int, int) {
   ++g_rasters;
-  g_pixels.assign(static_cast<std::size_t>(w) * h * 4, 0);
+  g_pixels.assign(static_cast<size_t>(w) * h * 4, 0);
   return &g_pixels;
 }
 unsigned char *fake_lock(void *, int, int) { return g_pixels.data(); }

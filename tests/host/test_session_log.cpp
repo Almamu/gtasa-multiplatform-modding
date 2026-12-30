@@ -117,7 +117,7 @@ TEST_CASE(
   std::string joined;
   const int levels[] = {GTASAMF_LOG_DEBUG, GTASAMF_LOG_INFO, GTASAMF_LOG_WARN,
                         GTASAMF_LOG_ERROR};
-  for (std::size_t i = 0; i < 4; ++i) {
+  for (size_t i = 0; i < 4; ++i) {
     CHECK(h.lines[i].first == levels[i]);
     CHECK(h.lines[i].second.find('\r') == std::string::npos);
     CHECK(h.lines[i].second.find('\n') == std::string::npos);
@@ -175,7 +175,7 @@ TEST_CASE("after go_async, a slow disk never holds the logging thread") {
 TEST_CASE(
     "a full queue drops lines, counts them, and the file says LOG_DROPPED") {
   auto r = std::make_shared<FileRecord>();
-  std::size_t one = line(LogLevel::Info, "TICK", "0").size();
+  size_t one = line(LogLevel::Info, "TICK", "0").size();
   SessionLog log(&fixed_time, one * 4); // room for four lines
   log.open(file_for(r), {});
   log.go_async();
@@ -238,7 +238,7 @@ TEST_CASE("lines from several threads all arrive, each thread's in its order") {
     host_text += l.second + "\r\n";
   CHECK(host_text == r->text()); // the host's order is the file's
   int next[4] = {0, 0, 0, 0};
-  std::size_t at = 0;
+  size_t at = 0;
   std::string text = r->text();
   int lines = 0;
   while ((at = text.find("] T: ", at)) != std::string::npos) {

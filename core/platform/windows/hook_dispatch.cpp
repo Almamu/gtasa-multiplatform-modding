@@ -9,10 +9,10 @@ DispatchContext *g_ctx = nullptr;
 thread_local bool t_in_dispatch =
     false; // a hooked function called from the framework's own code
 bool g_have_first = false;
-std::uint32_t g_first = 0, g_last = 0;
+uint32_t g_first = 0, g_last = 0;
 
 // C++ exceptions: false when the work threw.
-bool run_cpp(DispatchContext *ctx, HookPointId point, std::size_t target) {
+bool run_cpp(DispatchContext *ctx, HookPointId point, size_t target) {
   try {
     ctx->work(point, target, ctx->user);
     return true;
@@ -23,7 +23,7 @@ bool run_cpp(DispatchContext *ctx, HookPointId point, std::size_t target) {
 
 // SEH faults, in a frame without C++ objects as __try requires: 0 ok, 1 threw,
 // 2 faulted.
-int run_guarded(DispatchContext *ctx, HookPointId point, std::size_t target,
+int run_guarded(DispatchContext *ctx, HookPointId point, size_t target,
                 unsigned long *code) {
   __try {
     return run_cpp(ctx, point, target) ? 0 : 1;
@@ -33,12 +33,12 @@ int run_guarded(DispatchContext *ctx, HookPointId point, std::size_t target,
   }
 }
 
-std::uint64_t micros_since(const LARGE_INTEGER &t0) {
+uint64_t micros_since(const LARGE_INTEGER &t0) {
   LARGE_INTEGER t1, f;
   QueryPerformanceCounter(&t1);
   QueryPerformanceFrequency(&f);
-  return static_cast<std::uint64_t>((t1.QuadPart - t0.QuadPart) * 1000000 /
-                                    f.QuadPart);
+  return static_cast<uint64_t>((t1.QuadPart - t0.QuadPart) * 1000000 /
+                               f.QuadPart);
 }
 
 } // namespace
@@ -49,7 +49,7 @@ void set_dispatch(DispatchContext *ctx) {
   g_first = g_last = 0;
 }
 
-void dispatch(std::size_t target) {
+void dispatch(size_t target) {
   DispatchContext *ctx = g_ctx;
   if (!ctx || !ctx->registry || t_in_dispatch)
     return;
@@ -61,7 +61,7 @@ void dispatch(std::size_t target) {
 
   const HookPointId point = ctx->registry->targets()[target].point;
   if (point == HookPointId::PerFrame && ctx->frame_counter) {
-    const std::uint32_t v = *ctx->frame_counter;
+    const uint32_t v = *ctx->frame_counter;
     if (!g_have_first) {
       g_first = v;
       g_have_first = true;

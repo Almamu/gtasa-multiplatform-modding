@@ -26,7 +26,7 @@ struct Fake {
 
 void *create(int w, int h, int, int) {
   ++f.created;
-  f.pixels.assign(static_cast<std::size_t>(w) * h * 4, 0);
+  f.pixels.assign(static_cast<size_t>(w) * h * 4, 0);
   return &f.pixels;
 }
 unsigned char *lock(void *, int, int) { return f.pixels.data(); }
@@ -39,7 +39,7 @@ int draw(int, void *, int, unsigned short *, int) {
   return 1;
 }
 float one() { return 1.0f; }
-void write(void *, float, float, float, float, std::uint32_t, float, float) {}
+void write(void *, float, float, float, float, uint32_t, float, float) {}
 
 UiRwApi api() {
   UiRwApi a;
@@ -62,7 +62,7 @@ const PadLayout L = PadLayout::pc_lineage();
 struct Session {
   Ui ui;
   std::vector<std::string> log;
-  std::uint64_t now = 0;
+  uint64_t now = 0;
   std::vector<unsigned char> new_kb, old_kb, new_mouse, old_mouse;
   std::vector<unsigned char> last_kb,
       last_mouse; // what the game saw last frame
@@ -82,8 +82,8 @@ struct Session {
   }
   ~Session() { ui.shutdown(); }
 
-  void key(std::size_t off, bool down) {
-    std::int16_t v = down ? 255 : 0;
+  void key(size_t off, bool down) {
+    int16_t v = down ? 255 : 0;
     std::memcpy(new_kb.data() + off, &v, 2);
   }
   // One game frame: UpdatePads (the old state is last frame's new), then the

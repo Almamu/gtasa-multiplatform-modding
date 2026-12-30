@@ -49,7 +49,7 @@ std::string escape(std::string_view v) {
 
 std::string unescape(std::string_view v) {
   std::string out;
-  for (std::size_t i = 0; i < v.size(); ++i) {
+  for (size_t i = 0; i < v.size(); ++i) {
     if (v[i] == '\\' && i + 1 < v.size()) {
       char n = v[++i];
       out += n == 'n' ? '\n' : n == 'r' ? '\r' : n;
@@ -60,15 +60,15 @@ std::string unescape(std::string_view v) {
   return out;
 }
 
-void put_u32(std::string &s, std::uint32_t v) {
+void put_u32(std::string &s, uint32_t v) {
   for (int i = 0; i < 4; ++i)
     s += static_cast<char>(v >> (8 * i));
 }
 
-std::uint32_t get_u32(std::string_view s, std::size_t at) {
-  std::uint32_t v = 0;
+uint32_t get_u32(std::string_view s, size_t at) {
+  uint32_t v = 0;
   for (int i = 0; i < 4; ++i)
-    v |= static_cast<std::uint32_t>(static_cast<unsigned char>(s[at + i]))
+    v |= static_cast<uint32_t>(static_cast<unsigned char>(s[at + i]))
          << (8 * i);
   return v;
 }
@@ -193,8 +193,8 @@ Settings::Set Settings::set(std::string_view name, std::string_view value) {
   return Set::Ok;
 }
 
-std::uint32_t crc32(std::string_view bytes) {
-  std::uint32_t c = 0xFFFFFFFFu;
+uint32_t crc32(std::string_view bytes) {
+  uint32_t c = 0xFFFFFFFFu;
   for (unsigned char b : bytes) {
     c ^= b;
     for (int k = 0; k < 8; ++k)
@@ -203,7 +203,7 @@ std::uint32_t crc32(std::string_view bytes) {
   return ~c;
 }
 
-DataResult read_data(const fs::path &file, std::uint64_t now_unix) {
+DataResult read_data(const fs::path &file, uint64_t now_unix) {
   DataResult r;
   auto raw = slurp(file);
   if (!raw)
@@ -212,7 +212,7 @@ DataResult read_data(const fs::path &file, std::uint64_t now_unix) {
   bool good =
       s.size() >= 16 && s.compare(0, 4, "GSMD") == 0 && get_u32(s, 4) == 1;
   if (good) {
-    std::uint32_t len = get_u32(s, 8);
+    uint32_t len = get_u32(s, 8);
     good = len <= kMaxSavedData && s.size() == 16u + len &&
            get_u32(s, 12) == crc32(std::string_view(s).substr(16));
   }
@@ -236,7 +236,7 @@ bool write_data(const fs::path &file, std::string_view payload) {
     return false;
   std::string s = "GSMD";
   put_u32(s, 1);
-  put_u32(s, static_cast<std::uint32_t>(payload.size()));
+  put_u32(s, static_cast<uint32_t>(payload.size()));
   put_u32(s, crc32(payload));
   s.append(payload);
   return atomic_write(file, s);

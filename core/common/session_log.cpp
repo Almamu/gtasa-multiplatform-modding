@@ -15,7 +15,7 @@ constexpr std::chrono::milliseconds kWriteWait{2000};
 struct SessionLog::State {
   std::unique_ptr<LogFile> file;
   SessionLog::Clock clock = nullptr;
-  std::size_t cap = 0;
+  size_t cap = 0;
 
   std::timed_mutex
       write_lock; // held while bytes go to the file; taken before queue_lock
@@ -24,8 +24,8 @@ struct SessionLog::State {
   std::condition_variable stopped; // the closer: the writer has left its loop
   std::string queue;               // whole lines waiting, in order
   std::string spare;               // the batch being written (under write_lock)
-  std::uint64_t dropped_pending = 0; // dropped since the last LOG_DROPPED line
-  std::uint64_t dropped_total = 0;
+  uint64_t dropped_pending = 0;    // dropped since the last LOG_DROPPED line
+  uint64_t dropped_total = 0;
   bool stop = false;
   bool loop_done = false;
 };
@@ -52,7 +52,7 @@ gtasamf_i32 to_level(LogLevel level) {
 // dropped after it. The caller holds write_lock.
 void drain(State &s) noexcept {
   try {
-    std::uint64_t dropped = 0;
+    uint64_t dropped = 0;
     {
       std::lock_guard<std::mutex> lk(s.queue_lock);
       s.spare.swap(s.queue); // the queue keeps the spare's capacity: no
@@ -107,7 +107,7 @@ HostLog host_log_from(const gtasamf_loader_info &info) noexcept {
   return {info.host_log, info.host_log_user};
 }
 
-SessionLog::SessionLog(Clock clock, std::size_t queue_bytes) noexcept
+SessionLog::SessionLog(Clock clock, size_t queue_bytes) noexcept
     : clock_(clock), queue_bytes_(queue_bytes) {}
 
 SessionLog::~SessionLog() {
@@ -241,7 +241,7 @@ void SessionLog::close(CloseMode mode) noexcept {
     s->file.reset();
 }
 
-std::uint64_t SessionLog::dropped() const noexcept {
+uint64_t SessionLog::dropped() const noexcept {
   std::lock_guard<std::mutex> order(order_);
   State *s = state_.get();
   if (!s)

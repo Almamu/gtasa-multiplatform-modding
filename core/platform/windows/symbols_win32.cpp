@@ -15,18 +15,18 @@ std::string utf8(const std::wstring &w) {
                               nullptr, 0, nullptr, nullptr);
   if (n <= 0)
     return {};
-  std::string s(static_cast<std::size_t>(n), '\0');
+  std::string s(static_cast<size_t>(n), '\0');
   WideCharToMultiByte(CP_UTF8, 0, w.c_str(), static_cast<int>(w.size()),
                       s.data(), n, nullptr, nullptr);
   return s;
 }
 
-std::uint32_t elapsed_ms(const LARGE_INTEGER &start) {
+uint32_t elapsed_ms(const LARGE_INTEGER &start) {
   LARGE_INTEGER now, freq;
   QueryPerformanceCounter(&now);
   QueryPerformanceFrequency(&freq);
-  return static_cast<std::uint32_t>((now.QuadPart - start.QuadPart) * 1000 /
-                                    freq.QuadPart);
+  return static_cast<uint32_t>((now.QuadPart - start.QuadPart) * 1000 /
+                               freq.QuadPart);
 }
 
 class Handle {
@@ -59,8 +59,8 @@ std::wstring symbols_path_for_exe() {
     }
     path.resize(path.size() * 2); // truncated: a long path
   }
-  std::size_t slash = path.find_last_of(L"\\/");
-  std::size_t dot = path.find_last_of(L'.');
+  size_t slash = path.find_last_of(L"\\/");
+  size_t dot = path.find_last_of(L'.');
   if (dot != std::wstring::npos && (slash == std::wstring::npos || dot > slash))
     path.resize(dot);
   return path + L".symbols.txt";
@@ -79,8 +79,7 @@ ImageRange main_image_range() {
       reinterpret_cast<const IMAGE_NT_HEADERS *>(base + dos->e_lfanew);
   if (nt->Signature != IMAGE_NT_SIGNATURE)
     return {};
-  return {reinterpret_cast<std::uintptr_t>(base),
-          nt->OptionalHeader.SizeOfImage};
+  return {reinterpret_cast<uintptr_t>(base), nt->OptionalHeader.SizeOfImage};
 }
 
 SymbolsLoad load_symbols_file_win32(const std::wstring &path, ImageRange image,
@@ -118,8 +117,8 @@ SymbolsLoad load_symbols_file_win32(const std::wstring &path, ImageRange image,
     return finish(
         SymbolTable::unavailable(SymbolsReason::Damaged, "larger than 16 MiB"));
 
-  std::string bytes(static_cast<std::size_t>(size.QuadPart), '\0');
-  std::size_t got = 0;
+  std::string bytes(static_cast<size_t>(size.QuadPart), '\0');
+  size_t got = 0;
   while (got < bytes.size()) {
     DWORD n = 0;
     if (!ReadFile(file.get(), bytes.data() + got,

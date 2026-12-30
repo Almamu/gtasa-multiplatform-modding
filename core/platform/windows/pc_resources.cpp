@@ -89,24 +89,24 @@ constexpr int kRwStreamFileName = 2,
 
 #pragma pack(push, 1)
 struct StreamingInfo { // CStreamingInfo
-  std::int16_t next, prev, next_on_cd;
-  std::uint8_t flags, image;
-  std::uint32_t posn, size;
-  std::uint8_t status;
-  std::uint8_t pad[3];
+  int16_t next, prev, next_on_cd;
+  uint8_t flags, image;
+  uint32_t posn, size;
+  uint8_t status;
+  uint8_t pad[3];
 };
 #pragma pack(pop)
 static_assert(sizeof(StreamingInfo) == 0x14, "CStreamingInfo is 0x14 bytes");
 struct StreamingFile { // CStreamingFile
   char name[40];
   bool reg;
-  std::int32_t lsn;
+  int32_t lsn;
 };
 static_assert(sizeof(StreamingFile) == 48, "CStreamingFile is 48 bytes");
 
 StreamingInfo *g_info = nullptr;
 StreamingFile *g_files = nullptr;
-std::int32_t *g_buffer_size = nullptr;
+int32_t *g_buffer_size = nullptr;
 char **g_buffer = nullptr;
 using GetModelInfoFn = void *(__cdecl *)(const char *name, int *index);
 using FindTxdSlotFn = int(__cdecl *)(const char *name);
@@ -134,35 +134,34 @@ public:
         c = '/';
     return g_root / n;
   }
-  std::uint32_t archive_handle(int i) const override {
-    return static_cast<std::uint32_t>(g_files[i].lsn) >> 24;
+  uint32_t archive_handle(int i) const override {
+    return static_cast<uint32_t>(g_files[i].lsn) >> 24;
   }
   int slot_count() const override { return kSlots; }
   resources::StreamingSlot slot(int i) const override {
     const StreamingInfo &s = g_info[i];
     return {s.image, s.posn, s.size, s.status, s.next_on_cd};
   }
-  void set_slot(int i, int image, std::uint32_t posn,
-                std::uint32_t size) override {
-    g_info[i].image = static_cast<std::uint8_t>(image);
+  void set_slot(int i, int image, uint32_t posn, uint32_t size) override {
+    g_info[i].image = static_cast<uint8_t>(image);
     g_info[i].posn = posn;
     g_info[i].size = size;
   }
   void set_next_on_cd(int i, int next) override {
-    g_info[i].next_on_cd = static_cast<std::int16_t>(next);
+    g_info[i].next_on_cd = static_cast<int16_t>(next);
   }
-  std::uint32_t buffer_sectors() const override {
-    return static_cast<std::uint32_t>(*g_buffer_size);
+  uint32_t buffer_sectors() const override {
+    return static_cast<uint32_t>(*g_buffer_size);
   }
-  bool grow_buffer(std::uint32_t sectors) override {
+  bool grow_buffer(uint32_t sectors) override {
     if (g_buffer[0] != nullptr)
       return false; // allocated (CStreaming::Init2): only at the next start
-    if (static_cast<std::int32_t>(sectors) > *g_buffer_size)
-      *g_buffer_size = static_cast<std::int32_t>(sectors);
+    if (static_cast<int32_t>(sectors) > *g_buffer_size)
+      *g_buffer_size = static_cast<int32_t>(sectors);
     return true;
   }
   int slot_for_name(std::string_view entry) const override {
-    const std::size_t dot = entry.rfind('.');
+    const size_t dot = entry.rfind('.');
     if (dot == std::string_view::npos)
       return -1;
     const std::string stem(entry.substr(0, dot));
@@ -239,8 +238,8 @@ int __cdecl cd_stream_sync_detour(int channel) {
 void __cdecl request_file_detour(int index, int posn, int size, int image,
                                  int flags) {
   if (resources::StreamingOverrides *o = rs::streaming())
-    if (std::optional<std::uint32_t> s =
-            o->request_file_size(static_cast<std::uint32_t>(posn), image))
+    if (std::optional<uint32_t> s =
+            o->request_file_size(static_cast<uint32_t>(posn), image))
       size = static_cast<int>(*s);
   g_request_file(index, posn, size, image, flags);
 }
@@ -266,13 +265,12 @@ void *__cdecl open_file_detour(const char *path, const char *mode) {
 // --- sounds: the game's bank slot (tBankSlot, Audio/AEBankLoader.h: Bank at
 // 16, 4820 bytes; the loader has no vtable, m_pBankSlotData first) names the
 // bank; a pack's sound is handed over as 16-bit mono PCM -----------
-constexpr std::size_t kBankSlotBytes = 20 + 400 * 12, kBankSlotBank = 16;
-constexpr std::size_t kDataStreamBytes =
+constexpr size_t kBankSlotBytes = 20 + 400 * 12, kBankSlotBank = 16;
+constexpr size_t kDataStreamBytes =
     0x28; // CAEDataStream (Audio/AEDataStream.h)
-using GetSoundBufferFn = void *(__thiscall *)(void *, std::uint16_t,
-                                              std::int16_t, std::uint32_t *,
-                                              std::uint16_t *);
-using GetLoopOffsetFn = int(__thiscall *)(void *, std::uint16_t, std::int16_t);
+using GetSoundBufferFn = void *(__thiscall *)(void *, uint16_t, int16_t,
+                                              uint32_t *, uint16_t *);
+using GetLoopOffsetFn = int(__thiscall *)(void *, uint16_t, int16_t);
 using GetDataStreamFn = void *(__thiscall *)(void *, unsigned int);
 using DataStreamCtorFn = void *(__thiscall *)(void *, int, char *, int, int,
                                               bool);
@@ -285,36 +283,34 @@ DataStreamCtorFn g_data_stream_ctor = nullptr;
 DataStreamInitFn g_data_stream_init = nullptr;
 NewFn g_new = nullptr, g_new_array = nullptr;
 
-const resources::Pcm *replacement(void *loader, std::uint16_t sound,
-                                  std::int16_t slot) {
+const resources::Pcm *replacement(void *loader, uint16_t sound, int16_t slot) {
   resources::AudioOverrides *a = rs::audio();
   if (!a || slot < 0)
     return nullptr;
-  const std::uint8_t *slots = *static_cast<std::uint8_t *const *>(loader);
+  const uint8_t *slots = *static_cast<uint8_t *const *>(loader);
   if (!slots)
     return nullptr;
-  const std::int16_t bank = *reinterpret_cast<const std::int16_t *>(
-      slots + std::size_t(slot) * kBankSlotBytes + kBankSlotBank);
+  const int16_t bank = *reinterpret_cast<const int16_t *>(
+      slots + size_t(slot) * kBankSlotBytes + kBankSlotBank);
   return a->sound(rs::index(), bank, sound);
 }
 
 // after: the game found its sound; a pack's replaces it
 void *__fastcall get_sound_buffer_detour(void *self, void * /*edx*/,
-                                         std::uint16_t sound, std::int16_t slot,
-                                         std::uint32_t *bytes,
-                                         std::uint16_t *freq) {
+                                         uint16_t sound, int16_t slot,
+                                         uint32_t *bytes, uint16_t *freq) {
   void *buffer = g_get_sound_buffer(self, sound, slot, bytes, freq);
   if (!buffer)
     return buffer;
   if (const resources::Pcm *p = replacement(self, sound, slot)) {
-    *bytes = static_cast<std::uint32_t>(p->samples.size() * 2);
-    *freq = static_cast<std::uint16_t>(p->rate);
-    return const_cast<std::int16_t *>(p->samples.data());
+    *bytes = static_cast<uint32_t>(p->samples.size() * 2);
+    *freq = static_cast<uint16_t>(p->rate);
+    return const_cast<int16_t *>(p->samples.data());
   }
   return buffer;
 }
 int __fastcall get_loop_offset_detour(void *self, void * /*edx*/,
-                                      std::uint16_t sound, std::int16_t slot) {
+                                      uint16_t sound, int16_t slot) {
   const int original = g_get_loop_offset(self, sound, slot);
   if (const resources::Pcm *p = replacement(self, sound, slot))
     return resources::AudioOverrides::loop_start(*p, original);
@@ -355,7 +351,7 @@ void *__fastcall get_data_stream_detour(void *self, void * /*edx*/,
 template <typename T> T *data_at(const SymbolTable &t, const char *name) {
   LookupResult r = t.lookup(name);
   return r.status == LookupStatus::Found
-             ? reinterpret_cast<T *>(static_cast<std::uintptr_t>(r.address))
+             ? reinterpret_cast<T *>(static_cast<uintptr_t>(r.address))
              : nullptr;
 }
 
@@ -380,7 +376,7 @@ void PcResources::install(CodePatcher &patcher, const SymbolTable &table,
 
   g_info = data_at<StreamingInfo>(table, kInfoForModel);
   g_files = data_at<StreamingFile>(table, kFiles);
-  g_buffer_size = data_at<std::int32_t>(table, kBufferSize);
+  g_buffer_size = data_at<int32_t>(table, kBufferSize);
   g_buffer = data_at<char *>(table, kBuffer);
   g_get_model_info =
       reinterpret_cast<GetModelInfoFn>(data_at<void>(table, kGetModelInfo));

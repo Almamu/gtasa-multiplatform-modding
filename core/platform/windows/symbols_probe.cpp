@@ -19,10 +19,10 @@ std::string fmt_float(float v) {
 }
 
 void probe_floats(const SymbolTable &table, PlatformServices &log,
-                  const char *name, const float *expected, std::size_t count) {
+                  const char *name, const float *expected, size_t count) {
   LookupResult r = table.lookup(name);
   std::string want;
-  for (std::size_t i = 0; i < count; ++i)
+  for (size_t i = 0; i < count; ++i)
     want += (i ? "," : "") + fmt_float(expected[i]);
   if (r.status != LookupStatus::Found) {
     log.write(LogLevel::Error, "SYMBOLS_PROBE",
@@ -31,10 +31,10 @@ void probe_floats(const SymbolTable &table, PlatformServices &log,
     return;
   }
   const auto *p =
-      reinterpret_cast<const float *>(static_cast<std::uintptr_t>(r.address));
+      reinterpret_cast<const float *>(static_cast<uintptr_t>(r.address));
   std::string got;
   bool ok = true;
-  for (std::size_t i = 0; i < count; ++i) {
+  for (size_t i = 0; i < count; ++i) {
     float v;
     std::memcpy(&v, p + i, sizeof(v));
     got += (i ? "," : "") + fmt_float(v);
@@ -56,10 +56,9 @@ void probe_int(const SymbolTable &table, PlatformServices &log,
     return;
   }
   int v;
-  std::memcpy(
-      &v,
-      reinterpret_cast<const void *>(static_cast<std::uintptr_t>(r.address)),
-      sizeof(v));
+  std::memcpy(&v,
+              reinterpret_cast<const void *>(static_cast<uintptr_t>(r.address)),
+              sizeof(v));
   log.write(v == expected ? LogLevel::Info : LogLevel::Error, "SYMBOLS_PROBE",
             std::string(symbol_display(name)) + "=" + std::to_string(v) +
                 " expected=" + want + (v == expected ? " ok" : " mismatch"));

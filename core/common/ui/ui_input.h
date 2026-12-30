@@ -19,17 +19,17 @@ namespace gtasamf::ui {
 // game lineage (Android, PS2) gives its own.
 struct PadLayout {
   // CKeyboardState: int16 a key, non-zero = down
-  std::size_t kb_size;
-  std::size_t f1;    // kFunc[0]; F10 = f1 + 9 keys
-  std::size_t ascii; // kAscii[0]
-  std::size_t esc, del, home, end, up, down, left, right, backspace, tab, enter,
+  size_t kb_size;
+  size_t f1;    // kFunc[0]; F10 = f1 + 9 keys
+  size_t ascii; // kAscii[0]
+  size_t esc, del, home, end, up, down, left, right, backspace, tab, enter,
       numpad_enter;
-  std::size_t lshift, rshift, lctrl, rctrl, lalt, ralt;
+  size_t lshift, rshift, lctrl, rctrl, lalt, ralt;
   // CMouseControllerState
-  std::size_t mouse_size;
-  std::size_t lmb, rmb, mmb;  // bool8
-  std::size_t wheel;          // float
-  std::size_t move_x, move_y; // float, this frame's movement
+  size_t mouse_size;
+  size_t lmb, rmb, mmb;  // bool8
+  size_t wheel;          // float
+  size_t move_x, move_y; // float, this frame's movement
 
   static PadLayout pc_lineage();
 };

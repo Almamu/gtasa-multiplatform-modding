@@ -29,8 +29,7 @@ void StreamingOverrides::stop() {
     reader_.join();
 }
 
-std::uint32_t StreamingOverrides::read_position(int image,
-                                                std::uint32_t posn) const {
+uint32_t StreamingOverrides::read_position(int image, uint32_t posn) const {
   return (access_.archive_handle(image) << 24) | (posn & 0xffffffu);
 }
 
@@ -47,11 +46,11 @@ const ImgDirectory *StreamingOverrides::directory(int image) {
 
 void StreamingOverrides::build_predecessors() {
   const int count = access_.slot_count();
-  pred_.assign(std::size_t(count), -1);
+  pred_.assign(size_t(count), -1);
   for (int i = 0; i < count; ++i) {
     const int next = access_.slot(i).next_on_cd;
     if (next >= 0 && next < count)
-      pred_[std::size_t(next)] = i;
+      pred_[size_t(next)] = i;
   }
 }
 
@@ -59,13 +58,13 @@ void StreamingOverrides::unchain(int slot) {
   // a batched read spans a chain of entries assumed to sit one after another:
   // an overridden entry must be in none, so the link into it and the link out
   // of it both go
-  if (std::size_t(slot) < pred_.size() && pred_[std::size_t(slot)] >= 0) {
-    access_.set_next_on_cd(pred_[std::size_t(slot)], -1);
-    pred_[std::size_t(slot)] = -1;
+  if (size_t(slot) < pred_.size() && pred_[size_t(slot)] >= 0) {
+    access_.set_next_on_cd(pred_[size_t(slot)], -1);
+    pred_[size_t(slot)] = -1;
   }
   const int next = access_.slot(slot).next_on_cd;
-  if (next >= 0 && std::size_t(next) < pred_.size())
-    pred_[std::size_t(next)] = -1;
+  if (next >= 0 && size_t(next) < pred_.size())
+    pred_[size_t(next)] = -1;
   access_.set_next_on_cd(slot, -1);
 }
 
@@ -94,10 +93,10 @@ namespace {
 struct Wanted {
   int slot = -1;
   int image = 0;
-  std::uint32_t posn = 0, sectors = 0;
+  uint32_t posn = 0, sectors = 0;
   std::filesystem::path file;
   std::string key;
-  std::uint64_t offset = 0;
+  uint64_t offset = 0;
 };
 
 } // namespace
@@ -112,7 +111,7 @@ void StreamingOverrides::directory_loaded(const Index *index, int image) {
     by_name.emplace(e.name, &e);
   // the slots this archive's entries went to (the first archive to register a
   // name keeps it)
-  std::unordered_map<std::uint32_t, int> slot_at;
+  std::unordered_map<uint32_t, int> slot_at;
   const int count = access_.slot_count();
   for (int i = 0; i < count; ++i) {
     StreamingSlot s = access_.slot(i);
@@ -149,7 +148,7 @@ void StreamingOverrides::directories_done(const Index *index) {
   build_predecessors();
   const int archives = access_.archive_count();
   for (const auto &[key, f] : index->files) {
-    const std::uint32_t sectors = sectors_of(f.file->size);
+    const uint32_t sectors = sectors_of(f.file->size);
     if (f.file->kind == AssetKind::Archive) {
       // an archive the game keeps apart: cuts.img never streams; player.img is
       // registered later (CClothes::Init), so its entries are matched when the
@@ -170,8 +169,7 @@ void StreamingOverrides::directories_done(const Index *index) {
         archives > 0 ? directory(0) : nullptr; // added to the first archive
     if (!dir)
       continue;
-    std::uint32_t &next =
-        next_added_.try_emplace(0, dir->end_sector).first->second;
+    uint32_t &next = next_added_.try_emplace(0, dir->end_sector).first->second;
     Record r{slot, 0, next, sectors, f.file->path, key, f.file->offset};
     next += sectors;
     ++added_;
@@ -189,19 +187,18 @@ int StreamingOverrides::remap(const Index *index) {
   kept_index_ = index;
   // what the new index wants for every slot of every directory read so far
   std::unordered_map<int, Wanted> want;
-  std::unordered_map<std::uint32_t, Record>
-      positional; // player.img-style entries
+  std::unordered_map<uint32_t, Record> positional; // player.img-style entries
   if (index) {
     std::set<std::string>
         chosen; // named keys given a slot: the first archive (by index) wins
     for (auto &[image, dir] : directories_) {
       std::string archive = normalise_path(access_.archive_name(image));
-      if (std::size_t slash = archive.rfind('/'); slash != std::string::npos)
+      if (size_t slash = archive.rfind('/'); slash != std::string::npos)
         archive.erase(0, slash + 1);
       std::unordered_map<std::string, const ImgEntry *> by_name;
       for (const ImgEntry &e : dir.entries)
         by_name.emplace(e.name, &e);
-      std::unordered_map<std::uint32_t, int> slot_at;
+      std::unordered_map<uint32_t, int> slot_at;
       for (const auto &[slot, o] : originals_)
         if (o.image == image && o.size)
           slot_at.emplace(o.posn, slot);
@@ -221,7 +218,7 @@ int StreamingOverrides::remap(const Index *index) {
         if (e == by_name.end())
           continue;
         auto s = slot_at.find(e->second->posn);
-        const std::uint32_t sectors = sectors_of(f.file->size);
+        const uint32_t sectors = sectors_of(f.file->size);
         if (named) {
           if (s == slot_at.end())
             continue; // not where the game streams this name from
@@ -252,7 +249,7 @@ int StreamingOverrides::remap(const Index *index) {
   int waiting = 0;
   // slots overridden now that the new index doesn't want, or wants with another
   // file
-  std::vector<std::uint32_t> drop;
+  std::vector<uint32_t> drop;
   for (auto &[at, r] : records_) {
     if (r.slot < 0) {
       drop.push_back(at);
@@ -276,7 +273,7 @@ int StreamingOverrides::remap(const Index *index) {
       drop.push_back(at);
     }
   }
-  for (std::uint32_t at : drop)
+  for (uint32_t at : drop)
     records_.erase(at);
   for (auto &[slot, w] : want) {
     const int status = access_.slot(slot).status;
@@ -300,8 +297,8 @@ int StreamingOverrides::remap(const Index *index) {
   return waiting;
 }
 
-bool StreamingOverrides::read(int channel, void *buffer, std::uint32_t posn,
-                              std::uint32_t sectors) {
+bool StreamingOverrides::read(int channel, void *buffer, uint32_t posn,
+                              uint32_t sectors) {
   auto it = records_.find(posn);
   if (it == records_.end()) {
     // a read past an archive's end, where only added entries are: one the
@@ -369,7 +366,7 @@ std::optional<int> StreamingOverrides::sync(int channel) {
 // A read of `sectors` fits the game's streaming buffer, growing it while that's
 // still possible: a record must never ask the game to read more than its buffer
 // holds.
-bool StreamingOverrides::fits(std::uint32_t sectors) {
+bool StreamingOverrides::fits(uint32_t sectors) {
   return sectors <= access_.buffer_sectors() || access_.grow_buffer(sectors);
 }
 
@@ -378,7 +375,7 @@ void StreamingOverrides::kept_apart(int image) {
       !kept_checked_.insert(image).second)
     return;
   std::string name = normalise_path(access_.archive_name(image));
-  if (std::size_t slash = name.rfind('/'); slash != std::string::npos)
+  if (size_t slash = name.rfind('/'); slash != std::string::npos)
     name.erase(0, slash + 1);
   if (name != "player.img")
     return;
@@ -403,7 +400,7 @@ void StreamingOverrides::kept_apart(int image) {
       problems_.push_back({key, "too-big-until-restart"});
       continue;
     }
-    const std::uint32_t at = read_position(image, e->second->posn);
+    const uint32_t at = read_position(image, e->second->posn);
     if (!records_.count(at))
       records_[at] =
           Record{-1,           image, e->second->posn, sectors_of(f.file->size),
@@ -411,8 +408,8 @@ void StreamingOverrides::kept_apart(int image) {
   }
 }
 
-std::optional<std::uint32_t>
-StreamingOverrides::request_file_size(std::uint32_t posn, int image) {
+std::optional<uint32_t> StreamingOverrides::request_file_size(uint32_t posn,
+                                                              int image) {
   kept_apart(image);
   auto it = records_.find(read_position(image, posn));
   if (it == records_.end())
@@ -431,7 +428,7 @@ void StreamingOverrides::reader_main() {
       job = std::move(jobs_.front());
       jobs_.pop_front();
     }
-    const std::size_t capacity = std::size_t(job.sectors) * kSectorBytes;
+    const size_t capacity = size_t(job.sectors) * kSectorBytes;
     bool ok = false;
     std::ifstream f(job.file, std::ios::binary);
     if (f && job.offset)
@@ -439,7 +436,7 @@ void StreamingOverrides::reader_main() {
     if (f) {
       f.read(static_cast<char *>(job.buffer),
              static_cast<std::streamsize>(capacity));
-      const std::size_t got = static_cast<std::size_t>(f.gcount());
+      const size_t got = static_cast<size_t>(f.gcount());
       std::memset(static_cast<char *>(job.buffer) + got, 0,
                   capacity - got); // whole sectors
       ok = got > 0;

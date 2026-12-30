@@ -64,8 +64,7 @@ public:
 
   // CdStreamRead(channel, buffer, posn, sectors): true if it was a recorded
   // position (queued to the reader); false: the game's own read.
-  bool read(int channel, void *buffer, std::uint32_t posn,
-            std::uint32_t sectors);
+  bool read(int channel, void *buffer, uint32_t posn, uint32_t sectors);
   // CdStreamGetStatus / CdStreamSync for a channel the core is reading for;
   // nothing otherwise.
   std::optional<int> status(int channel);
@@ -77,11 +76,11 @@ public:
   // CStreaming::RequestFile(index, posn, size, image, flags): the recorded size
   // for a player.img entry. (The first request for an archive the game
   // registered late, player.img, matches the packs' entries of it.)
-  std::optional<std::uint32_t> request_file_size(std::uint32_t posn, int image);
+  std::optional<uint32_t> request_file_size(uint32_t posn, int image);
 
   const std::vector<StreamingProblem> &problems() const { return problems_; }
-  std::size_t overridden_count() const { return records_.size(); }
-  std::size_t added_count() const {
+  size_t overridden_count() const { return records_.size(); }
+  size_t added_count() const {
     return added_;
   } // names no archive has, placed past an archive's end
 
@@ -92,23 +91,23 @@ private:
     int slot =
         -1; // -1: not a streaming slot (player.img's are read by position)
     int image = 0;
-    std::uint32_t posn = 0, sectors = 0;
+    uint32_t posn = 0, sectors = 0;
     std::filesystem::path file;
     std::string key;
-    std::uint64_t offset =
+    uint64_t offset =
         0; // the first byte in `file` (an entry of an archive in a pack)
   };
   struct Original {
     int image = 0;
-    std::uint32_t posn = 0, size = 0;
+    uint32_t posn = 0, size = 0;
     int next_on_cd = -1;
   };
   struct Job {
     int channel;
     void *buffer;
     std::filesystem::path file;
-    std::uint32_t sectors;
-    std::uint64_t offset;
+    uint32_t sectors;
+    uint64_t offset;
     std::string key;
   };
   enum class Channel { Idle, Busy, Done, Failed };
@@ -121,24 +120,24 @@ private:
   void reader_main();
   void kept_apart(int image); // the index's entries of a kept-apart archive, by
                               // position, once per archive
-  bool fits(std::uint32_t sectors);
-  static std::uint32_t sectors_of(std::uint64_t bytes) {
-    return std::uint32_t((bytes + kSectorBytes - 1) / kSectorBytes);
+  bool fits(uint32_t sectors);
+  static uint32_t sectors_of(uint64_t bytes) {
+    return uint32_t((bytes + kSectorBytes - 1) / kSectorBytes);
   }
-  std::uint32_t read_position(int image, std::uint32_t posn) const;
+  uint32_t read_position(int image, uint32_t posn) const;
 
   StreamingAccess &access_;
   std::map<int, ImgDirectory> directories_; // by image
-  std::unordered_map<std::uint32_t, Record>
+  std::unordered_map<uint32_t, Record>
       records_; // by read position (handle << 24 | posn)
   std::unordered_map<int, Original>
       originals_; // slots the core changed: the game's own values
-  std::map<int, std::uint32_t>
+  std::map<int, uint32_t>
       next_added_;        // per image: the next free sector past its end
   std::vector<int> pred_; // per slot: the slot whose next on CD it is, or -1
   std::vector<StreamingProblem> problems_;
   std::set<std::string> matched_; // named keys applied to an archive's slot
-  std::size_t added_ = 0;
+  size_t added_ = 0;
   std::function<void(const std::string &)> read_failed_;
   std::function<void(const std::string &)> served_;
   std::set<std::string> served_keys_; // keys reported once

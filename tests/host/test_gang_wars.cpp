@@ -46,12 +46,12 @@ World g_world;
 gtasamf_bool8 on_mission() { return g_world.on_mission; }
 void init_sequence(gtasamf_i32 n) {
   // CCarCtrl's is random: a fixed shuffle per world here
-  g_world.sequence.resize(static_cast<std::size_t>(n));
+  g_world.sequence.resize(static_cast<size_t>(n));
   for (int i = 0; i < n; ++i)
-    g_world.sequence[static_cast<std::size_t>(i)] = (i * 7 + 3) % n;
+    g_world.sequence[static_cast<size_t>(i)] = (i * 7 + 3) % n;
 }
 gtasamf_i32 sequence(gtasamf_i32 e) {
-  return g_world.sequence[static_cast<std::size_t>(e)];
+  return g_world.sequence[static_cast<size_t>(e)];
 }
 float distance(CZone *a, CZone *b) {
   const float ax = (a->x1 + a->x2) * 0.5f, ay = (a->y1 + a->y2) * 0.5f;
@@ -136,26 +136,26 @@ void random_world(std::mt19937 &rng) {
     z = CZone{};
     // around the Families' home (2500, -1666), so the home test both passes and
     // fails
-    z.x1 = static_cast<std::int16_t>(r(1800, 3000));
-    z.x2 = static_cast<std::int16_t>(z.x1 + r(50, 700));
-    z.y1 = static_cast<std::int16_t>(r(-2300, -1300));
-    z.y2 = static_cast<std::int16_t>(z.y1 + r(50, 700));
+    z.x1 = static_cast<int16_t>(r(1800, 3000));
+    z.x2 = static_cast<int16_t>(z.x1 + r(50, 700));
+    z.y1 = static_cast<int16_t>(r(-2300, -1300));
+    z.y2 = static_cast<int16_t>(z.y1 + r(50, 700));
     z.ZoneInfoIndex =
-        static_cast<std::uint16_t>(r(0, 3) == 0 ? 0 : r(1, kInfos - 1));
+        static_cast<uint16_t>(r(0, 3) == 0 ? 0 : r(1, kInfos - 1));
   }
   for (int i = 0; i < kInfos; ++i) {
     CZoneInfo &info = w.infos[i];
     std::memset(&info, 0, sizeof info);
     for (auto &s : info.aGangStrengths)
-      s = static_cast<std::uint8_t>(r(0, 2) == 0 ? 0 : r(0, 40));
-    info.ZonePopulationType = static_cast<std::uint8_t>(r(0, 31));
-    info.bNoCops = static_cast<std::uint8_t>(r(0, 1));
+      s = static_cast<uint8_t>(r(0, 2) == 0 ? 0 : r(0, 40));
+    info.ZonePopulationType = static_cast<uint8_t>(r(0, 31));
+    info.bNoCops = static_cast<uint8_t>(r(0, 1));
     w.can_start[i] = r(0, 3) != 0;
   }
   for (int g = 0; g < 10; ++g) {
-    w.colour_r[g] = static_cast<std::uint8_t>(r(0, 255));
-    w.colour_g[g] = static_cast<std::uint8_t>(r(0, 255));
-    w.colour_b[g] = static_cast<std::uint8_t>(r(0, 255));
+    w.colour_r[g] = static_cast<uint8_t>(r(0, 255));
+    w.colour_g[g] = static_cast<uint8_t>(r(0, 255));
+    w.colour_b[g] = static_cast<uint8_t>(r(0, 255));
   }
   w.player = CVector{static_cast<float>(r(1800, 3500)),
                      static_cast<float>(r(-2300, -1000)), 10.0f};
@@ -299,16 +299,13 @@ void game_fill_zones_with_gang_colours(bool bSwitchOff) {
     else
       w.infos[I].RadarMode = 0;
     w.infos[I].RadarAlpha =
-        static_cast<std::uint8_t>(std::min(120, TotalGangStrength * 3));
+        static_cast<uint8_t>(std::min(120, TotalGangStrength * 3));
     if (TotalGangStrength)
-      w.infos[I].RadarAlpha = std::max<std::uint8_t>(w.infos[I].RadarAlpha, 55);
+      w.infos[I].RadarAlpha = std::max<uint8_t>(w.infos[I].RadarAlpha, 55);
     TotalGangStrength = std::max(TotalGangStrength, 1);
-    w.infos[I].RadarRed =
-        static_cast<std::uint8_t>(ResultR / TotalGangStrength);
-    w.infos[I].RadarGreen =
-        static_cast<std::uint8_t>(ResultG / TotalGangStrength);
-    w.infos[I].RadarBlue =
-        static_cast<std::uint8_t>(ResultB / TotalGangStrength);
+    w.infos[I].RadarRed = static_cast<uint8_t>(ResultR / TotalGangStrength);
+    w.infos[I].RadarGreen = static_cast<uint8_t>(ResultG / TotalGangStrength);
+    w.infos[I].RadarBlue = static_cast<uint8_t>(ResultB / TotalGangStrength);
   }
 }
 
@@ -318,7 +315,7 @@ struct Outcome {
   gtasamf_i32 gang1, ratings[3], strength[3];
   long info_to_fight, zone_to_fight;
   std::map<int, float> stats;
-  std::vector<std::uint8_t> infos;
+  std::vector<uint8_t> infos;
   bool picked;
   bool operator==(const Outcome &o) const {
     return provocation == o.provocation && territory == o.territory &&
@@ -346,7 +343,7 @@ Outcome outcome(bool picked) {
   o.zone_to_fight =
       w.zone_to_fight ? static_cast<long>(w.zone_to_fight - w.zones) : -1;
   o.stats = w.stats;
-  const auto *bytes = reinterpret_cast<const std::uint8_t *>(w.infos);
+  const auto *bytes = reinterpret_cast<const uint8_t *>(w.infos);
   o.infos.assign(bytes, bytes + sizeof w.infos);
   o.picked = picked;
   return o;

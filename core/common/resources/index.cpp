@@ -9,8 +9,8 @@ namespace gtasamf::resources {
 std::shared_ptr<const Index> build_index(std::vector<Entry> entries,
                                          const std::vector<ListItem> &order) {
   auto idx = std::make_shared<Index>();
-  std::map<std::string, std::size_t> by_id;
-  for (std::size_t i = 0; i < entries.size(); ++i)
+  std::map<std::string, size_t> by_id;
+  for (size_t i = 0; i < entries.size(); ++i)
     by_id[entries[i].id] = i;
   std::vector<bool> enabled;
   for (const ListItem &item : order) {
@@ -23,7 +23,7 @@ std::shared_ptr<const Index> build_index(std::vector<Entry> entries,
   }
   idx->state.resize(idx->entries.size());
   std::map<std::string, Conflict> conflicts;
-  for (std::size_t e = 0; e < idx->entries.size(); ++e) {
+  for (size_t e = 0; e < idx->entries.size(); ++e) {
     EntryState &st = idx->state[e];
     st.enabled = enabled[e];
     st.files = idx->entries[e].files.size();

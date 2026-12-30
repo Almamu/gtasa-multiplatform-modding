@@ -20,11 +20,11 @@ struct DebugRow {
   mods::Handle handle = 0;
   mods::DebugKind kind = mods::DebugKind::I32;
   std::string name;
-  std::int32_t i = 0, imin = 0, imax = 0; // an integer, or a toggle (0 or 1)
+  int32_t i = 0, imin = 0, imax = 0; // an integer, or a toggle (0 or 1)
   float f = 0, fmin = 0, fmax = 0;
   std::string text;
-  std::uint32_t capacity = 0; // a text's buffer, with its terminating NUL
-  std::int32_t action = 0;
+  uint32_t capacity = 0; // a text's buffer, with its terminating NUL
+  int32_t action = 0;
 };
 
 struct DebugSection {
@@ -35,8 +35,8 @@ struct DebugSection {
 
 struct FrameworkRow {
   std::string id, name, state; // state as the Mods window words it
-  std::uint64_t frames = 0, avg_us = 0, max_us = 0;
-  std::uint32_t faults = 0;
+  uint64_t frames = 0, avg_us = 0, max_us = 0;
+  uint32_t faults = 0;
 };
 
 // The running mods that registered entries, with each entry's current value
@@ -50,7 +50,7 @@ std::vector<FrameworkRow> framework_rows(const mods::ModManager &manager);
 // the buffer (always NUL-terminated). False when the entry is gone or its mod
 // isn't running.
 bool debug_set_i32(mods::ModManager &manager, mods::OwnerId owner,
-                   mods::Handle entry, std::int32_t value);
+                   mods::Handle entry, int32_t value);
 bool debug_set_f32(mods::ModManager &manager, mods::OwnerId owner,
                    mods::Handle entry, float value);
 bool debug_set_bool(mods::ModManager &manager, mods::OwnerId owner,

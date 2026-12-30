@@ -119,7 +119,7 @@ void draw_mods_window(mods::ModManager *manager, const UiInfo &info,
     ImGui::TableSetupColumn("State and description",
                             ImGuiTableColumnFlags_WidthStretch, 2.6f);
     ImGui::TableHeadersRow();
-    for (std::size_t i = 0; i < rows.size(); ++i) {
+    for (size_t i = 0; i < rows.size(); ++i) {
       const ModRow &r = rows[i];
       ImGui::PushID(static_cast<int>(i));
       ImGui::TableNextRow();

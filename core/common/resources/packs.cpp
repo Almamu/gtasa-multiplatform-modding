@@ -69,7 +69,7 @@ int numbered(std::string_view part, std::string_view prefix) {
 }
 
 std::string stem_of(std::string_view name) {
-  std::size_t dot = name.rfind('.');
+  size_t dot = name.rfind('.');
   return std::string(dot == std::string_view::npos ? name
                                                    : name.substr(0, dot));
 }
@@ -83,7 +83,7 @@ constexpr std::string_view kStreamPaks[] = {
     "aa", "adverts", "ambience", "beats", "ch", "co", "cr", "cutscene",
     "ds", "hc",      "mh",       "mr",    "nj", "re", "rg", "tk"};
 
-template <std::size_t N>
+template <size_t N>
 bool one_of(std::string_view s, const std::string_view (&list)[N]) {
   for (std::string_view x : list)
     if (s == x)
@@ -101,8 +101,8 @@ std::optional<AssetFile> classify(const std::string &rel, std::string &problem,
   if (low == "pack.ini")
     return std::nullopt;
   std::vector<std::string> parts;
-  std::size_t start = 0;
-  for (std::size_t i = 0; i <= low.size(); ++i)
+  size_t start = 0;
+  for (size_t i = 0; i <= low.size(); ++i)
     if (i == low.size() || low[i] == '/') {
       parts.push_back(low.substr(start, i - start));
       start = i + 1;
@@ -153,7 +153,7 @@ std::optional<AssetFile> classify(const std::string &rel, std::string &problem,
   // cutscenes)
   const bool player = parent == "player.img" || parent == "player_img";
   if (player || parent == "cuts.img") {
-    std::size_t dot = name.rfind('.');
+    size_t dot = name.rfind('.');
     if (name.size() > 23 || dot > 20) {
       problem = "name-too-long";
       return std::nullopt;
@@ -174,7 +174,7 @@ std::optional<AssetFile> classify(const std::string &rel, std::string &problem,
 
 // '*' and '?' wildcards, both sides lower case
 bool wildcard(std::string_view pattern, std::string_view s) {
-  std::size_t p = 0, i = 0, star = std::string_view::npos, mark = 0;
+  size_t p = 0, i = 0, star = std::string_view::npos, mark = 0;
   while (i < s.size()) {
     if (p < pattern.size() && (pattern[p] == '?' || pattern[p] == s[i])) {
       ++p;
@@ -233,13 +233,13 @@ bool parse_pack_ini(std::string_view text, Entry &entry) {
       section = lower(trim(l.substr(1, l.size() - 2)));
       continue;
     }
-    std::size_t eq = l.find('=');
+    size_t eq = l.find('=');
     if (eq == std::string_view::npos)
       return false;
     if (section == "pack")
       kv[lower(trim(l.substr(0, eq)))] = std::string(trim(l.substr(eq + 1)));
   }
-  auto take = [&](const char *key, std::size_t limit, std::string &out) {
+  auto take = [&](const char *key, size_t limit, std::string &out) {
     auto it = kv.find(key);
     if (it != kv.end() && !it->second.empty())
       out = it->second.substr(0, limit);
@@ -253,17 +253,17 @@ bool parse_pack_ini(std::string_view text, Entry &entry) {
 
 namespace {
 
-std::string read_text(const fs::path &p, std::size_t limit) {
+std::string read_text(const fs::path &p, size_t limit) {
   std::ifstream f(p, std::ios::binary);
   std::string s(limit + 1, '\0');
   f.read(s.data(), static_cast<std::streamsize>(s.size()));
-  s.resize(static_cast<std::size_t>(f.gcount()));
+  s.resize(static_cast<size_t>(f.gcount()));
   return s.size() > limit ? std::string() : s;
 }
 
 std::string file_name_of(std::string_view path) {
   const std::string n = normalise_path(path);
-  const std::size_t slash = n.rfind('/');
+  const size_t slash = n.rfind('/');
   return slash == std::string::npos ? n : n.substr(slash + 1);
 }
 
@@ -328,7 +328,7 @@ void scan(Entry &entry) {
       return 1; // the order the game registers them in: the first keeps a name
     if (name == "gta_int.img")
       return 2;
-    for (std::size_t i = 0; i < img_lines.size(); ++i)
+    for (size_t i = 0; i < img_lines.size(); ++i)
       if (img_lines[i] == name)
         return 3 + int(i);
     return 1000;
@@ -372,7 +372,7 @@ void scan(Entry &entry) {
       c.file.key =
           "ide|" + entry.id + "|" + low; // each entry's own: they all load
       c.file.path = path;
-      c.file.size = static_cast<std::uint64_t>(fs::file_size(path, ec));
+      c.file.size = static_cast<uint64_t>(fs::file_size(path, ec));
       c.rel = rel;
       cands.push_back(std::move(c));
       continue;
@@ -396,8 +396,8 @@ void scan(Entry &entry) {
         c.file.archive = player ? "player.img" : std::string();
         c.file.key = (player ? "player.img|" : "name|") + e.name;
         c.file.path = path;
-        c.file.offset = std::uint64_t(e.posn) * 2048;
-        c.file.size = std::uint64_t(e.size) * 2048;
+        c.file.offset = uint64_t(e.posn) * 2048;
+        c.file.size = uint64_t(e.size) * 2048;
         c.file.in_archive = true;
         c.rel = rel;
         c.rank = archive_rank(name);
@@ -414,7 +414,7 @@ void scan(Entry &entry) {
     if (!warning.empty())
       entry.problems.push_back({rel, warning});
     a->path = path;
-    a->size = static_cast<std::uint64_t>(fs::file_size(path, ec));
+    a->size = static_cast<uint64_t>(fs::file_size(path, ec));
     cands.push_back({std::move(*a), rel, 0});
   }
   // loose files before archives' entries (modloader's rule), then the archives
@@ -541,7 +541,7 @@ ModloaderConfig parse_modloader_ini(std::string_view text) {
       line.erase(0, 3);
     first = false;
     std::string_view l = trim(line);
-    if (std::size_t c = l.find(';'); c != std::string_view::npos)
+    if (size_t c = l.find(';'); c != std::string_view::npos)
       l = trim(l.substr(0, c));
     if (l.empty() || l.front() == '#')
       continue;
@@ -553,7 +553,7 @@ ModloaderConfig parse_modloader_ini(std::string_view text) {
       sections.back().second.emplace_back(l);
   }
   auto kv = [](const std::string &l, std::string &k, std::string &v) {
-    std::size_t eq = l.find('=');
+    size_t eq = l.find('=');
     if (eq == std::string::npos)
       return false;
     k = lower(trim(std::string_view(l).substr(0, eq)));
@@ -596,7 +596,7 @@ ModloaderConfig parse_modloader_ini(std::string_view text) {
 
 std::string named_key(std::string_view path) {
   const std::string n = normalise_path(path);
-  const std::size_t slash = n.rfind('/');
+  const size_t slash = n.rfind('/');
   return "name|" + (slash == std::string::npos ? n : n.substr(slash + 1));
 }
 

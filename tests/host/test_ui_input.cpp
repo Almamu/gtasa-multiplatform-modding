@@ -20,7 +20,7 @@ struct Pads {
   Pads()
       : new_kb(L.kb_size), old_kb(L.kb_size), new_mouse(L.mouse_size),
         old_mouse(L.mouse_size) {}
-  void key(std::vector<unsigned char> &kb, std::size_t off, std::int16_t v) {
+  void key(std::vector<unsigned char> &kb, size_t off, int16_t v) {
     std::memcpy(kb.data() + off, &v, 2);
   }
   void move(float dx, float dy) {

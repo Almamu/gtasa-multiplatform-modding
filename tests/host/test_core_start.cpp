@@ -173,7 +173,7 @@ struct SymbolsServices : FakeServices {
     for (int i = 0; i < 32; ++i) {
       unsigned v = 0;
       std::sscanf(kShaHex + 2 * i, "%2x", &v);
-      sha[i] = static_cast<std::uint8_t>(v);
+      sha[i] = static_cast<uint8_t>(v);
     }
     l.table = SymbolTable::build(std::get<SymbolsFile>(parsed),
                                  {0x400000, 0x100000}, sha);
@@ -189,7 +189,7 @@ std::string symbols_text(const char *extra = "") {
 }
 
 SymbolsLoad unavailable(SymbolsReason reason, std::string detail = {},
-                        std::uint32_t line = 0) {
+                        uint32_t line = 0) {
   SymbolsLoad l;
   l.applicable = true;
   l.path = "C:\\Games\\gta_sa.symbols.txt";

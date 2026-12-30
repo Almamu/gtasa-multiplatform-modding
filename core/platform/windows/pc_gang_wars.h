@@ -38,8 +38,7 @@ public:
 private:
   bool available_ = false;
   gtasamf_embed_gang_wars access_{};
-  std::vector<std::pair<std::string, std::uint64_t>>
-      functions_; // the five, by name
+  std::vector<std::pair<std::string, uint64_t>> functions_; // the five, by name
   CodePatcher *patcher_ = nullptr;
   Log log_;
   std::unique_ptr<HookRegistry> registry_;

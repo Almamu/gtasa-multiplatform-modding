@@ -47,8 +47,8 @@ bool save_enabled(const std::filesystem::path &file,
 // settings.
 class Settings {
 public:
-  static constexpr std::size_t kMaxSettings = 256;
-  static constexpr std::size_t kMaxValue = 1024;
+  static constexpr size_t kMaxSettings = 256;
+  static constexpr size_t kMaxValue = 1024;
 
   enum class Set { Ok, BadName, TooLong, TooMany };
 
@@ -57,7 +57,7 @@ public:
   bool save(const std::filesystem::path &file) const;
   std::optional<std::string> get(std::string_view name) const;
   Set set(std::string_view name, std::string_view value);
-  std::size_t size() const { return values_.size(); }
+  size_t size() const { return values_.size(); }
   bool dirty() const { return dirty_; }
 
 private:
@@ -67,7 +67,7 @@ private:
 
 // data.bin: "GSMD", u32 version (1), u32 length, u32 CRC-32, then the payload
 // (≤ 1 MiB).
-inline constexpr std::size_t kMaxSavedData = 1024 * 1024;
+inline constexpr size_t kMaxSavedData = 1024 * 1024;
 
 enum class DataRead { Ok, Missing, Damaged };
 struct DataResult {
@@ -78,11 +78,11 @@ struct DataResult {
 };
 // A damaged file (bad header, length or checksum) is renamed data.bin.bad-<unix
 // time> and reads as empty.
-DataResult read_data(const std::filesystem::path &file, std::uint64_t now_unix);
+DataResult read_data(const std::filesystem::path &file, uint64_t now_unix);
 bool write_data(const std::filesystem::path &file,
                 std::string_view payload); // false over 1 MiB
 
-std::uint32_t crc32(std::string_view bytes);
+uint32_t crc32(std::string_view bytes);
 
 // Developer mode (research R16): GTASAMF_DEVMODE=1 in the environment, or
 // `dev_mode = 1` in <state_dir>/gtasamf.ini (any section). Off otherwise.

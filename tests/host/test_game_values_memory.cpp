@@ -72,11 +72,11 @@ TEST_CASE("game values: a script's memory grows only with the names it reads") {
 
 TEST_CASE("game values: a lookup is fast (SC-003: a first read under 1 ms)") {
   using clock = std::chrono::steady_clock;
-  const std::uint32_t n = gtasamf::game_values::count("models");
+  const uint32_t n = gtasamf::game_values::count("models");
   REQUIRE(n == 14832);
-  std::int64_t sum = 0;
+  int64_t sum = 0;
   const auto t0 = clock::now();
-  for (std::uint32_t i = 0; i < n; ++i) {
+  for (uint32_t i = 0; i < n; ++i) {
     auto e = gtasamf::game_values::entry_at("models", i);
     sum += *gtasamf::game_values::find("models", e->name);
   }

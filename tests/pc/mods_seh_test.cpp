@@ -25,12 +25,12 @@ void on_fault(void *env, int kind, unsigned long code) {
     inst->terminate("native fault");
 }
 
-std::int32_t host_crashes(void *, std::int32_t) {
+int32_t host_crashes(void *, int32_t) {
   volatile int *volatile p = nullptr;
   return *p; // an access violation inside a host function
 }
 
-std::int32_t host_ok(void *, std::int32_t v) { return v + 1; }
+int32_t host_ok(void *, int32_t v) { return v + 1; }
 
 NativeFunction g_natives[] = {
     {"throws", raw_native<&host_crashes>(), "(i)i", nullptr},
@@ -40,7 +40,7 @@ NativeFunction g_natives[] = {
 //         (import "t2" "ok" (func (param i32) (result i32)))
 //         (func (export "crash") (result i32) i32.const 1 call 0)
 //         (func (export "fine") (result i32) i32.const 41 call 1))
-const std::vector<std::uint8_t> kModule = {
+const std::vector<uint8_t> kModule = {
     0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x0a, 0x02, 0x60,
     0x01, 0x7f, 0x01, 0x7f, 0x60, 0x00, 0x01, 0x7f, 0x02, 0x15, 0x02, 0x02,
     0x74, 0x32, 0x06, 0x74, 0x68, 0x72, 0x6f, 0x77, 0x73, 0x00, 0x00, 0x02,

@@ -34,8 +34,7 @@ public:
   }
 
   CallResult call(const char *name, const std::vector<Value> &args,
-                  std::uint32_t num_results,
-                  std::uint64_t instruction_limit) override {
+                  uint32_t num_results, uint64_t instruction_limit) override {
     CallResult r;
     wasm_function_inst_t fn = wasm_runtime_lookup_function(inst_, name);
     if (!fn) {
@@ -43,7 +42,7 @@ public:
       return r;
     }
     std::vector<wasm_val_t> in(args.size());
-    for (std::size_t i = 0; i < args.size(); ++i) {
+    for (size_t i = 0; i < args.size(); ++i) {
       switch (args[i].kind) {
       case Value::I32:
         in[i].kind = WASM_I32;
@@ -69,7 +68,7 @@ public:
                     : static_cast<int>(instruction_limit);
     wasm_runtime_set_instruction_count_limit(env_, limit);
     bool ok = wasm_runtime_call_wasm_a(env_, fn, num_results, out.data(),
-                                       static_cast<std::uint32_t>(in.size()),
+                                       static_cast<uint32_t>(in.size()),
                                        in.empty() ? nullptr : in.data());
     if (!ok) {
       const char *ex = wasm_runtime_get_exception(inst_);
@@ -115,7 +114,7 @@ public:
   // fails. A host function answers a bad pointer with GTASAMF_E_ARG instead of
   // a trap, so the exception is cleared again, unless one was already pending
   // (terminate) before the check.
-  bool check(std::uint32_t offset, std::uint32_t len) const {
+  bool check(uint32_t offset, uint32_t len) const {
     bool pending = wasm_runtime_get_exception(inst_) != nullptr;
     bool ok = wasm_runtime_validate_app_addr(inst_, offset, len);
     if (!ok && !pending)
@@ -123,23 +122,23 @@ public:
     return ok;
   }
 
-  bool valid(std::uint32_t offset, std::uint32_t len) const override {
+  bool valid(uint32_t offset, uint32_t len) const override {
     return check(offset, len);
   }
 
-  std::uint8_t *native(std::uint32_t offset, std::uint32_t len) override {
+  uint8_t *native(uint32_t offset, uint32_t len) override {
     if (!check(offset, len))
       return nullptr;
-    return static_cast<std::uint8_t *>(
+    return static_cast<uint8_t *>(
         wasm_runtime_addr_app_to_native(inst_, offset));
   }
 
-  std::uint32_t memory_bytes() const override {
+  uint32_t memory_bytes() const override {
     wasm_memory_inst_t mem = wasm_runtime_get_default_memory(inst_);
     if (!mem)
       return 0;
-    return static_cast<std::uint32_t>(wasm_memory_get_cur_page_count(mem) *
-                                      wasm_memory_get_bytes_per_page(mem));
+    return static_cast<uint32_t>(wasm_memory_get_cur_page_count(mem) *
+                                 wasm_memory_get_bytes_per_page(mem));
   }
 
   void set_context(void *ctx) override { context_ = ctx; }
@@ -153,7 +152,7 @@ private:
 
 class WamrModule final : public Module {
 public:
-  WamrModule(wasm_module_t m, std::vector<std::uint8_t> bytes)
+  WamrModule(wasm_module_t m, std::vector<uint8_t> bytes)
       : module_(m), bytes_(std::move(bytes)) {}
   ~WamrModule() override {
     if (module_)
@@ -187,8 +186,7 @@ public:
 
 private:
   wasm_module_t module_;
-  std::vector<std::uint8_t>
-      bytes_; // WAMR may keep pointers into the loaded bytes
+  std::vector<uint8_t> bytes_; // WAMR may keep pointers into the loaded bytes
 };
 
 class WamrRuntime final : public Runtime {
@@ -202,23 +200,22 @@ public:
   }
 
   bool register_natives(const char *module_name, NativeFunction *fns,
-                        std::size_t count) override {
+                        size_t count) override {
     static_assert(sizeof(NativeFunction) == sizeof(NativeSymbol),
                   "NativeFunction mirrors WAMR's NativeSymbol");
     auto *syms = reinterpret_cast<NativeSymbol *>(fns);
     if (!wasm_runtime_register_natives_raw(module_name, syms,
-                                           static_cast<std::uint32_t>(count)))
+                                           static_cast<uint32_t>(count)))
       return false;
     registered_.push_back({module_name, syms});
     return true;
   }
 
-  std::unique_ptr<Module> load(std::vector<std::uint8_t> bytes,
+  std::unique_ptr<Module> load(std::vector<uint8_t> bytes,
                                std::string *error) override {
     char err[256] = {};
     wasm_module_t m = wasm_runtime_load(
-        bytes.data(), static_cast<std::uint32_t>(bytes.size()), err,
-        sizeof err);
+        bytes.data(), static_cast<uint32_t>(bytes.size()), err, sizeof err);
     if (!m) {
       if (error)
         *error = err;
@@ -273,12 +270,11 @@ std::unique_ptr<Runtime> Runtime::create(std::string *error) {
 
 namespace {
 
-constexpr std::int32_t kWasiSuccess = 0, kWasiBadf = 8, kWasiFault = 21,
-                       kWasiInval = 28;
+constexpr int32_t kWasiSuccess = 0, kWasiBadf = 8, kWasiFault = 21,
+                  kWasiInval = 28;
 
-std::int32_t wasi_fd_write(wasm_exec_env_t env, std::int32_t fd,
-                           std::uint32_t iovs, std::uint32_t iovs_len,
-                           std::uint32_t nwritten) {
+int32_t wasi_fd_write(wasm_exec_env_t env, int32_t fd, uint32_t iovs,
+                      uint32_t iovs_len, uint32_t nwritten) {
   Instance *inst = Runtime::instance_of(env);
   if (!inst)
     return kWasiFault;
@@ -286,17 +282,17 @@ std::int32_t wasi_fd_write(wasm_exec_env_t env, std::int32_t fd,
     return kWasiBadf;
   if (iovs_len > 1024)
     return kWasiInval;
-  std::uint8_t *vec = inst->native(iovs, iovs_len * 8);
-  std::uint8_t *out = inst->native(nwritten, 4);
+  uint8_t *vec = inst->native(iovs, iovs_len * 8);
+  uint8_t *out = inst->native(nwritten, 4);
   if ((!vec && iovs_len) || !out)
     return kWasiFault;
   std::string text;
-  std::uint32_t total = 0;
-  for (std::uint32_t i = 0; i < iovs_len; ++i) {
-    std::uint32_t buf, len;
+  uint32_t total = 0;
+  for (uint32_t i = 0; i < iovs_len; ++i) {
+    uint32_t buf, len;
     std::memcpy(&buf, vec + i * 8, 4);
     std::memcpy(&len, vec + i * 8 + 4, 4);
-    std::uint8_t *p = inst->native(buf, len);
+    uint8_t *p = inst->native(buf, len);
     if (!p && len)
       return kWasiFault;
     if (len)
@@ -304,12 +300,12 @@ std::int32_t wasi_fd_write(wasm_exec_env_t env, std::int32_t fd,
     total += len;
   }
   if (auto *sink = static_cast<WasiSink *>(Runtime::context_of(env))) {
-    std::size_t at = 0;
+    size_t at = 0;
     while (
         at <
         text.size()) { // one call per line; a partial last line is written too
-      std::size_t nl = text.find('\n', at);
-      std::size_t end = nl == std::string::npos ? text.size() : nl;
+      size_t nl = text.find('\n', at);
+      size_t end = nl == std::string::npos ? text.size() : nl;
       sink->write_line(fd, std::string_view(text).substr(at, end - at));
       at = nl == std::string::npos ? text.size() : nl + 1;
     }
@@ -318,48 +314,45 @@ std::int32_t wasi_fd_write(wasm_exec_env_t env, std::int32_t fd,
   return kWasiSuccess;
 }
 
-std::int32_t wasi_clock_time_get(wasm_exec_env_t env, std::int32_t clock,
-                                 std::int64_t, std::uint32_t out) {
+int32_t wasi_clock_time_get(wasm_exec_env_t env, int32_t clock, int64_t,
+                            uint32_t out) {
   Instance *inst = Runtime::instance_of(env);
-  std::uint8_t *p = inst ? inst->native(out, 8) : nullptr;
+  uint8_t *p = inst ? inst->native(out, 8) : nullptr;
   if (!p)
     return kWasiFault;
   using namespace std::chrono;
-  std::uint64_t ns = clock == 0
-                         ? static_cast<std::uint64_t>(
-                               duration_cast<nanoseconds>(
-                                   system_clock::now().time_since_epoch())
-                                   .count())
-                         : static_cast<std::uint64_t>(
-                               duration_cast<nanoseconds>(
-                                   steady_clock::now().time_since_epoch())
-                                   .count());
+  uint64_t ns =
+      clock == 0
+          ? static_cast<uint64_t>(duration_cast<nanoseconds>(
+                                      system_clock::now().time_since_epoch())
+                                      .count())
+          : static_cast<uint64_t>(duration_cast<nanoseconds>(
+                                      steady_clock::now().time_since_epoch())
+                                      .count());
   std::memcpy(p, &ns, 8);
   return kWasiSuccess;
 }
 
-std::int32_t wasi_random_get(wasm_exec_env_t env, std::uint32_t buf,
-                             std::uint32_t len) {
+int32_t wasi_random_get(wasm_exec_env_t env, uint32_t buf, uint32_t len) {
   Instance *inst = Runtime::instance_of(env);
-  std::uint8_t *p = inst ? inst->native(buf, len) : nullptr;
+  uint8_t *p = inst ? inst->native(buf, len) : nullptr;
   if (!p && len)
     return kWasiFault;
   static thread_local std::mt19937_64 rng{std::random_device{}()};
-  for (std::uint32_t i = 0; i < len; ++i)
-    p[i] = static_cast<std::uint8_t>(rng());
+  for (uint32_t i = 0; i < len; ++i)
+    p[i] = static_cast<uint8_t>(rng());
   return kWasiSuccess;
 }
 
-void wasi_proc_exit(wasm_exec_env_t env, std::int32_t code) {
+void wasi_proc_exit(wasm_exec_env_t env, int32_t code) {
   if (Instance *inst = Runtime::instance_of(env))
     inst->terminate("proc_exit(" + std::to_string(code) + ")");
 }
 
-std::int32_t wasi_sizes_get(wasm_exec_env_t env, std::uint32_t count,
-                            std::uint32_t size) {
+int32_t wasi_sizes_get(wasm_exec_env_t env, uint32_t count, uint32_t size) {
   Instance *inst = Runtime::instance_of(env);
-  std::uint8_t *c = inst ? inst->native(count, 4) : nullptr;
-  std::uint8_t *s = inst ? inst->native(size, 4) : nullptr;
+  uint8_t *c = inst ? inst->native(count, 4) : nullptr;
+  uint8_t *s = inst ? inst->native(size, 4) : nullptr;
   if (!c || !s)
     return kWasiFault;
   std::memset(c, 0, 4);
@@ -367,43 +360,37 @@ std::int32_t wasi_sizes_get(wasm_exec_env_t env, std::uint32_t count,
   return kWasiSuccess;
 }
 
-std::int32_t wasi_get_empty(wasm_exec_env_t, std::uint32_t, std::uint32_t) {
+int32_t wasi_get_empty(wasm_exec_env_t, uint32_t, uint32_t) {
   return kWasiSuccess;
 }
 // What a libc may also import: fail cleanly rather than fail instantiation.
-std::int32_t wasi_fd_close(wasm_exec_env_t, std::int32_t) { return kWasiBadf; }
-std::int32_t wasi_fd_seek(wasm_exec_env_t, std::int32_t, std::int64_t,
-                          std::int32_t, std::uint32_t) {
+int32_t wasi_fd_close(wasm_exec_env_t, int32_t) { return kWasiBadf; }
+int32_t wasi_fd_seek(wasm_exec_env_t, int32_t, int64_t, int32_t, uint32_t) {
   return kWasiBadf;
 }
-std::int32_t wasi_fd_fdstat_get(wasm_exec_env_t, std::int32_t, std::uint32_t) {
+int32_t wasi_fd_fdstat_get(wasm_exec_env_t, int32_t, uint32_t) {
   return kWasiBadf;
 }
 // Files: wasi-libc's start-up and stdio ask for these; there are none (no
 // preopens, nothing to open).
-constexpr std::int32_t kWasiNotCapable = 76;
-std::int32_t wasi_fd_fdstat_set_flags(wasm_exec_env_t, std::int32_t,
-                                      std::int32_t) {
+constexpr int32_t kWasiNotCapable = 76;
+int32_t wasi_fd_fdstat_set_flags(wasm_exec_env_t, int32_t, int32_t) {
   return kWasiBadf;
 }
-std::int32_t wasi_fd_prestat_get(wasm_exec_env_t, std::int32_t, std::uint32_t) {
+int32_t wasi_fd_prestat_get(wasm_exec_env_t, int32_t, uint32_t) {
   return kWasiBadf;
 }
-std::int32_t wasi_fd_prestat_dir_name(wasm_exec_env_t, std::int32_t,
-                                      std::uint32_t, std::uint32_t) {
+int32_t wasi_fd_prestat_dir_name(wasm_exec_env_t, int32_t, uint32_t, uint32_t) {
   return kWasiBadf;
 }
-std::int32_t wasi_fd_read(wasm_exec_env_t, std::int32_t, std::uint32_t,
-                          std::uint32_t, std::uint32_t) {
+int32_t wasi_fd_read(wasm_exec_env_t, int32_t, uint32_t, uint32_t, uint32_t) {
   return kWasiBadf;
 }
-std::int32_t wasi_fd_renumber(wasm_exec_env_t, std::int32_t, std::int32_t) {
+int32_t wasi_fd_renumber(wasm_exec_env_t, int32_t, int32_t) {
   return kWasiBadf;
 }
-std::int32_t wasi_path_open(wasm_exec_env_t, std::int32_t, std::int32_t,
-                            std::uint32_t, std::uint32_t, std::int32_t,
-                            std::int64_t, std::int64_t, std::int32_t,
-                            std::uint32_t) {
+int32_t wasi_path_open(wasm_exec_env_t, int32_t, int32_t, uint32_t, uint32_t,
+                       int32_t, int64_t, int64_t, int32_t, uint32_t) {
   return kWasiNotCapable;
 }
 

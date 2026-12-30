@@ -85,7 +85,7 @@ std::string HookRegistry::check(const HookTargetSpec &spec, HookTarget &t,
     return "outside-code";
 
   // research R3: a leading jmp or int3 means another tool already changed it
-  const std::uint8_t first = t.original[0];
+  const uint8_t first = t.original[0];
   if (first == 0xE9 || first == 0xEB || first == 0xCC) {
     char buf[32];
     std::snprintf(buf, sizeof(buf), "already-patched %02x", first);
@@ -127,7 +127,7 @@ void HookRegistry::remove_all() {
       t.reason = err;
       continue;
     }
-    std::array<std::uint8_t, kHookOriginalBytes> back{};
+    std::array<uint8_t, kHookOriginalBytes> back{};
     if (!patcher_.read(t.address, back.data(), back.size()) ||
         back != t.original) {
       t.state = TargetState::RestoreFailed;
@@ -138,7 +138,7 @@ void HookRegistry::remove_all() {
   }
 }
 
-void HookRegistry::fired(std::size_t target, std::uint64_t micros) {
+void HookRegistry::fired(size_t target, uint64_t micros) {
   if (target >= targets_.size())
     return;
   HookTarget &t = targets_[target];
@@ -149,7 +149,7 @@ void HookRegistry::fired(std::size_t target, std::uint64_t micros) {
 }
 
 PointState HookRegistry::point_state(HookPointId point) const {
-  std::size_t all = 0, installed = 0;
+  size_t all = 0, installed = 0;
   for (const HookTarget &t : targets_) {
     if (t.point != point)
       continue;
@@ -164,7 +164,7 @@ PointState HookRegistry::point_state(HookPointId point) const {
 
 namespace {
 
-std::string hex_address(std::uint64_t a) {
+std::string hex_address(uint64_t a) {
   char buf[24];
   std::snprintf(buf, sizeof(buf), "0x%08llx",
                 static_cast<unsigned long long>(a));

@@ -38,7 +38,7 @@ TEST_CASE("a reused slot gets a new generation: stale handles stay dead") {
 TEST_CASE(
     "limits are per mod: blips 64, textures 32, page 1, debug entries 128") {
   struct L {
-    std::size_t limit;
+    size_t limit;
   } limits[] = {{kMaxBlips}, {kMaxTextures}, {kMaxPages}, {kMaxDebugEntries}};
   CHECK(kMaxBlips == 64);
   CHECK(kMaxTextures == 32);
@@ -46,7 +46,7 @@ TEST_CASE(
   CHECK(kMaxDebugEntries == 128);
   for (const L &l : limits) {
     HandleTable<int> t(l.limit);
-    for (std::size_t i = 0; i < l.limit; ++i)
+    for (size_t i = 0; i < l.limit; ++i)
       REQUIRE(t.create(1, 0));
     CHECK_FALSE(t.create(1, 0)); // mod 1 is full
     CHECK(t.create(2, 0));       // mod 2 isn't

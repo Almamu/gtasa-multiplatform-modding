@@ -216,13 +216,13 @@ TEST_CASE("index: the highest enabled entry wins; conflicts; counts") {
   REQUIRE(idx->entries.size() == 3);
   const IndexedFile *inf = idx->find("name|infernus.txd");
   REQUIRE(inf);
-  CHECK(idx->entries[std::size_t(inf->entry)].id == "high");
+  CHECK(idx->entries[size_t(inf->entry)].id == "high");
   CHECK(idx->find("name|vehicle.txd")->file->size == 3);
-  CHECK(idx->entries[std::size_t(idx->find("name|bmx.txd")->entry)].id ==
+  CHECK(idx->entries[size_t(idx->find("name|bmx.txd")->entry)].id ==
         "low"); // "off" is off
   REQUIRE(idx->conflicts.size() == 1);
   CHECK(idx->conflicts[0].key == "name|infernus.txd");
-  CHECK(idx->entries[std::size_t(idx->conflicts[0].winner)].id == "high");
+  CHECK(idx->entries[size_t(idx->conflicts[0].winner)].id == "high");
   CHECK(idx->state[2].files == 3);
   CHECK(idx->state[2].in_use == 2);
   REQUIRE(idx->state[2].overridden.size() == 1);
@@ -233,12 +233,12 @@ TEST_CASE("index: the highest enabled entry wins; conflicts; counts") {
 TEST_CASE("index: 10,000 files build fast; readers never see a torn index") {
   std::vector<Entry> entries(10);
   for (int e = 0; e < 10; ++e) {
-    entries[std::size_t(e)].id = "p" + std::to_string(e);
+    entries[size_t(e)].id = "p" + std::to_string(e);
     for (int i = 0; i < 1000; ++i) {
       AssetFile f;
       f.entry = "e" + std::to_string(e * 1000 + i) + ".txd";
       f.key = "name|" + f.entry;
-      entries[std::size_t(e)].files.push_back(f);
+      entries[size_t(e)].files.push_back(f);
     }
   }
   std::vector<ListItem> order;
@@ -362,9 +362,9 @@ TEST_CASE("packs: a real modloader folder (GTASAMF_REAL_MODLOADER_DIR)") {
                         .count();
   MESSAGE("discovered and indexed in " << ms << " ms; " << idx->files.size()
                                        << " keys");
-  for (std::size_t i = 0; i < found.size(); ++i) {
+  for (size_t i = 0; i < found.size(); ++i) {
     const Entry &e = found[i];
-    std::size_t named = 0, archive = 0, sounds = 0, ides = 0, in_img = 0;
+    size_t named = 0, archive = 0, sounds = 0, ides = 0, in_img = 0;
     for (const AssetFile &f : e.files) {
       named += f.kind == AssetKind::Named;
       archive += f.kind == AssetKind::Archive;
@@ -380,10 +380,10 @@ TEST_CASE("packs: a real modloader folder (GTASAMF_REAL_MODLOADER_DIR)") {
                  << " shadowed_in_archives=" << e.archive_shadowed
                  << " not_served=" << e.not_served
                  << " problems=" << e.problems.size());
-    for (std::size_t p = 0; p < e.problems.size() && p < 10; ++p)
+    for (size_t p = 0; p < e.problems.size() && p < 10; ++p)
       MESSAGE("  " << e.problems[p].file << ": " << e.problems[p].problem);
   }
-  for (std::size_t c = 0; c < idx->conflicts.size() && c < 5; ++c)
+  for (size_t c = 0; c < idx->conflicts.size() && c < 5; ++c)
     MESSAGE("conflict " << idx->conflicts[c].key);
   MESSAGE(idx->conflicts.size() << " keys in more than one entry");
 }

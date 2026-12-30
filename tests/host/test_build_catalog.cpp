@@ -22,7 +22,7 @@ std::string read_file(const std::string &path) {
 Sha256Digest digest_of(char hex_digit) {
   int v = hex_digit - '0';
   Sha256Digest d;
-  d.fill(static_cast<std::uint8_t>(v * 16 + v));
+  d.fill(static_cast<uint8_t>(v * 16 + v));
   return d;
 }
 
@@ -77,7 +77,7 @@ TEST_CASE("built-in PC catalog supports the gtasa-pc-matching compact exe") {
   const char *hex =
       "23343eaae1b8ec1091477333cd21c0f59ffcb25fc0e617403c89406379362419";
   for (int i = 0; i < 32; ++i)
-    compact[i] = static_cast<std::uint8_t>(
+    compact[i] = static_cast<uint8_t>(
         std::stoi(std::string(hex + 2 * i, 2), nullptr, 16));
   BuildMatch m = classify(compact, Platform::PcWin32X86, builtin_catalog());
   CHECK(m.kind == BuildMatch::Supported);

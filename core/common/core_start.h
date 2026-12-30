@@ -44,9 +44,9 @@ struct SymbolsLoad {
   bool applicable =
       false; // false: this backend has no symbols (nothing is logged)
   SymbolTable table;
-  std::string path;           // UTF-8, as logged
-  std::uint32_t os_error = 0; // the system error, for reason=unreadable
-  std::uint32_t load_ms = 0;
+  std::string path;      // UTF-8, as logged
+  uint32_t os_error = 0; // the system error, for reason=unreadable
+  uint32_t load_ms = 0;
 };
 
 // The SYMBOLS event's level and message for a load

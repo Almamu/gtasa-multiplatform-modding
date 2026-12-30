@@ -80,7 +80,7 @@ void collect_mod_textures(mods::ModManager *manager) {
 
 void update_toasts(mods::ModManager &manager) {
   auto &q = manager.notifications();
-  const std::int64_t now = manager.now_ms();
+  const int64_t now = manager.now_ms();
   for (auto it = q.begin(); it != q.end();)
     if (it->until_ms != 0 && it->until_ms <= now)
       it = q.erase(it);
@@ -91,7 +91,7 @@ void update_toasts(mods::ModManager &manager) {
     if (showing >= kVisibleToasts)
       break;
     if (n.until_ms == 0)
-      n.until_ms = now + static_cast<std::int64_t>(n.seconds * 1000.0f);
+      n.until_ms = now + static_cast<int64_t>(n.seconds * 1000.0f);
     ++showing;
   }
 }

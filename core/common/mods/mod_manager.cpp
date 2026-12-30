@@ -132,7 +132,7 @@ ModManager::ModManager(GameBackend &backend, ModLogSink log)
 
 ModManager::~ModManager() { stop(); }
 
-std::int64_t ModManager::now_ms() const {
+int64_t ModManager::now_ms() const {
   return std::chrono::duration_cast<std::chrono::milliseconds>(
              std::chrono::steady_clock::now() - epoch_)
       .count();
@@ -148,7 +148,7 @@ ModRecord *ModManager::find(std::string_view id) {
 ModRecord *ModManager::record(OwnerId owner) {
   if (owner < 0 || owner >= static_cast<OwnerId>(mods_.size()))
     return nullptr;
-  return mods_[static_cast<std::size_t>(owner)].get();
+  return mods_[static_cast<size_t>(owner)].get();
 }
 
 bool ModManager::start(const ModManagerConfig &config) {
@@ -242,10 +242,10 @@ void ModManager::discover() {
       if (f.wasm_size <= kMaxModuleBytes) {
         auto bytes = read_text(wasm, kMaxModuleBytes);
         if (bytes)
-          f.wasm = std::vector<std::uint8_t>(bytes->begin(), bytes->end());
+          f.wasm = std::vector<uint8_t>(bytes->begin(), bytes->end());
       } else {
-        f.wasm = std::vector<std::uint8_t>{}; // present but too big: check_mod
-                                              // reports the size
+        f.wasm = std::vector<uint8_t>{}; // present but too big: check_mod
+                                         // reports the size
       }
     }
     if (config_.dev_mode)
@@ -299,7 +299,7 @@ void ModManager::load(ModRecord &m) {
     return fail("the module doesn't instantiate: " + err);
 
   OwnerId owner = -1;
-  for (std::size_t i = 0; i < mods_.size(); ++i)
+  for (size_t i = 0; i < mods_.size(); ++i)
     if (mods_[i].get() == &m)
       owner = static_cast<OwnerId>(i);
   m.context = std::make_unique<ModContext>();
@@ -320,7 +320,7 @@ void ModManager::load(ModRecord &m) {
   if (script) {
     // the runtime's C library, then the interpreter and the entry script
     // (research R14)
-    const std::uint64_t limit = kStartInstructions * kScriptMultiplier;
+    const uint64_t limit = kStartInstructions * kScriptMultiplier;
     if (m.instance->has_export("_initialize") &&
         !invoke(m, "_initialize", {}, limit, PhaseLoading, nullptr))
       return;
@@ -346,9 +346,9 @@ bool ModManager::call(ModRecord &m, Event e, const std::vector<Value> &args,
   int ei = static_cast<int>(e);
   if (!m.exports[ei])
     return true;
-  std::uint64_t limit = (e == Event::Loaded || e == Event::GameStart)
-                            ? kStartInstructions
-                            : kEventInstructions;
+  uint64_t limit = (e == Event::Loaded || e == Event::GameStart)
+                       ? kStartInstructions
+                       : kEventInstructions;
   if (m.manifest.kind != ModKind::Compiled)
     limit *= kScriptMultiplier;
   return invoke(m, export_name(e), args, limit, phase, &m.stats[ei]);
@@ -366,9 +366,9 @@ Module *ModManager::script_runtime(ModKind kind, std::string *error) {
     return nullptr;
   }
   const unsigned char *bytes = lua ? kLuaRuntime : kJsRuntime;
-  std::size_t size = lua ? kLuaRuntime_size : kJsRuntime_size;
+  size_t size = lua ? kLuaRuntime_size : kJsRuntime_size;
   std::string err;
-  slot = runtime_->load(std::vector<std::uint8_t>(bytes, bytes + size), &err);
+  slot = runtime_->load(std::vector<uint8_t>(bytes, bytes + size), &err);
   if (!slot)
     *error =
         std::string("the ") + to_string(kind) + " runtime doesn't load: " + err;
@@ -376,7 +376,7 @@ Module *ModManager::script_runtime(ModKind kind, std::string *error) {
 }
 
 bool ModManager::invoke(ModRecord &m, const char *name,
-                        const std::vector<Value> &args, std::uint64_t limit,
+                        const std::vector<Value> &args, uint64_t limit,
                         Phase phase, CallStats *stats) {
   if (m.state != ModState::Running || !m.instance)
     return false;
@@ -392,7 +392,7 @@ bool ModManager::invoke(ModRecord &m, const char *name,
                 std::chrono::steady_clock::now() - t0)
                 .count();
   if (stats)
-    stats->add(static_cast<std::uint64_t>(us));
+    stats->add(static_cast<uint64_t>(us));
   ctx.phase =
       game_running_ ? PhaseGame : PhaseMenu; // between calls (the UI, a toggle)
   ctx.current = nullptr;
@@ -437,7 +437,7 @@ void ModManager::on_fault(ModRecord &m, const char *in,
 
 void ModManager::release_handles(OwnerId owner) {
   blips_.remove_owner(
-      owner, [&](std::int32_t &game_blip) { backend_.blip_remove(game_blip); });
+      owner, [&](int32_t &game_blip) { backend_.blip_remove(game_blip); });
   textures_.remove_owner(owner);
   pages_.remove_owner(owner);
   debug_.remove_owner(owner);
@@ -512,12 +512,12 @@ void ModManager::game_end() {
     if (m->context)
       m->context->phase = PhaseMenu;
   // data-model.md "Handles": blips go with the game
-  for (std::size_t i = 0; i < mods_.size(); ++i)
+  for (size_t i = 0; i < mods_.size(); ++i)
     blips_.remove_owner(static_cast<OwnerId>(i),
-                        [&](std::int32_t &b) { backend_.blip_remove(b); });
+                        [&](int32_t &b) { backend_.blip_remove(b); });
 }
 
-void ModManager::debug_action(OwnerId owner, std::int32_t id) {
+void ModManager::debug_action(OwnerId owner, int32_t id) {
   ModRecord *m = record(owner);
   if (!m || m->state != ModState::Running)
     return;
@@ -528,8 +528,8 @@ void ModManager::debug_action(OwnerId owner, std::int32_t id) {
 namespace {
 
 // Where a debug entry's value lives in its mod's memory, or nullptr
-std::uint8_t *debug_bytes(ModManager &m, OwnerId owner, Handle entry,
-                          std::uint32_t size) {
+uint8_t *debug_bytes(ModManager &m, OwnerId owner, Handle entry,
+                     uint32_t size) {
   const DebugEntry *e = m.debug_entries().get(owner, entry);
   ModRecord *r = m.record(owner);
   if (!e || e->kind == DebugKind::Action || !r ||
@@ -543,8 +543,8 @@ std::uint8_t *debug_bytes(ModManager &m, OwnerId owner, Handle entry,
 } // namespace
 
 bool ModManager::debug_read(OwnerId owner, Handle entry, void *out,
-                            std::uint32_t size) {
-  const std::uint8_t *p = debug_bytes(*this, owner, entry, size);
+                            uint32_t size) {
+  const uint8_t *p = debug_bytes(*this, owner, entry, size);
   if (!p)
     return false;
   std::memcpy(out, p, size);
@@ -552,8 +552,8 @@ bool ModManager::debug_read(OwnerId owner, Handle entry, void *out,
 }
 
 bool ModManager::debug_write(OwnerId owner, Handle entry, const void *in,
-                             std::uint32_t size) {
-  std::uint8_t *p = debug_bytes(*this, owner, entry, size);
+                             uint32_t size) {
+  uint8_t *p = debug_bytes(*this, owner, entry, size);
   if (!p)
     return false;
   std::memcpy(p, in, size);
@@ -639,7 +639,7 @@ bool ModManager::set_enabled(std::string_view id, bool on, std::string *why) {
 
 // --- the gang-war policy ---
 
-std::int32_t ModManager::set_policy(OwnerId owner, int field, int value) {
+int32_t ModManager::set_policy(OwnerId owner, int field, int value) {
   auto &sets = policy_sets_[field];
   bool overridden =
       std::any_of(sets.begin(), sets.end(), [&](const PolicySet &s) {
@@ -665,7 +665,7 @@ void ModManager::recompute_policy() {
   };
   for (int g = 0; g < kGangCount; ++g)
     if (const PolicySet *s = latest(field_of_gang(g)))
-      p.fightable[static_cast<std::size_t>(g)] = s->value != 0;
+      p.fightable[static_cast<size_t>(g)] = s->value != 0;
   if (const PolicySet *s = latest(kFieldDefensive))
     p.defensive_wars_anywhere = s->value != 0;
   if (const PolicySet *s = latest(kFieldColour))
@@ -676,14 +676,13 @@ void ModManager::recompute_policy() {
   }
 }
 
-std::int32_t ModManager::set_policy_fightable(OwnerId owner, int gang,
-                                              bool on) {
+int32_t ModManager::set_policy_fightable(OwnerId owner, int gang, bool on) {
   return set_policy(owner, field_of_gang(gang), on ? 1 : 0);
 }
-std::int32_t ModManager::set_policy_defensive(OwnerId owner, bool on) {
+int32_t ModManager::set_policy_defensive(OwnerId owner, bool on) {
   return set_policy(owner, kFieldDefensive, on ? 1 : 0);
 }
-std::int32_t ModManager::set_policy_colour(OwnerId owner, int mode) {
+int32_t ModManager::set_policy_colour(OwnerId owner, int mode) {
   return set_policy(owner, kFieldColour, mode);
 }
 

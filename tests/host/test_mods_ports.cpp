@@ -56,7 +56,7 @@ TEST_CASE("ExGangWars (C++): every gang but the Families, defensive wars "
 
   GangPolicy want;
   for (int g = 0; g < kGangCount; ++g)
-    want.fightable[static_cast<std::size_t>(g)] = g != 1;
+    want.fightable[static_cast<size_t>(g)] = g != 1;
   want.defensive_wars_anywhere = true;
   want.zone_colour_mode = 1;
   CHECK(f.game.policy == want);
@@ -127,7 +127,7 @@ TEST_CASE("ExGangWars (C++): without the gangs capability it says so and "
 
 namespace {
 
-int count_blips(const FakeGameBackend &g, std::uint32_t rgba, bool always) {
+int count_blips(const FakeGameBackend &g, uint32_t rgba, bool always) {
   int n = 0;
   for (const auto &[id, b] : g.blips)
     n += b.rgba == rgba && b.always_visible == always;
@@ -158,7 +158,7 @@ TEST_CASE("Collectibles on Radar (Lua): blips near the player, the nearest of "
   REQUIRE(f.has("MOD_LOADED", "id=collectibles-on-radar"));
   f.run_frames(12); // loading the positions, then a scan (one kind a frame)
 
-  const std::uint32_t tag = 0x55FF55FF, oyster = 0xFFFF99FF, usj = 0xCC99FFFF;
+  const uint32_t tag = 0x55FF55FF, oyster = 0xFFFF99FF, usj = 0xCC99FFFF;
   CHECK(count_blips(f.game, tag, false) ==
         1); // the uncollected tag 10 m away, not the collected one
   CHECK(count_blips(f.game, oyster, true) ==

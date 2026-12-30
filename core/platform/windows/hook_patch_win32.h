@@ -20,12 +20,11 @@ public:
   Win32CodePatcher(const Win32CodePatcher &) = delete;
   Win32CodePatcher &operator=(const Win32CodePatcher &) = delete;
 
-  bool read(std::uint64_t addr, std::uint8_t *out, std::size_t n) override;
-  bool is_code(std::uint64_t addr) override;
+  bool read(uint64_t addr, uint8_t *out, size_t n) override;
+  bool is_code(uint64_t addr) override;
   bool on_main_thread() override;
-  std::string hook(std::uint64_t addr, void *detour,
-                   void **trampoline) override;
-  std::string unhook(std::uint64_t addr) override;
+  std::string hook(uint64_t addr, void *detour, void **trampoline) override;
+  std::string unhook(uint64_t addr) override;
 
   // Releases MinHook once no hook is left (also from the destructor).
   void shutdown();

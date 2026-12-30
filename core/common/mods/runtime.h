@@ -46,7 +46,7 @@ void set_native_fault_handler(
 int guarded_native(void (*fn)(void *), void *arg, void *exec_env);
 
 namespace detail {
-template <typename T> T from_slot(const std::uint64_t &slot) {
+template <typename T> T from_slot(const uint64_t &slot) {
   T v;
   std::memcpy(
       &v, &slot,
@@ -56,8 +56,8 @@ template <typename T> T from_slot(const std::uint64_t &slot) {
 template <auto F> struct RawThunk;
 template <typename R, typename E, typename... A, R (*F)(E, A...)>
 struct RawThunk<F> {
-  template <std::size_t... I>
-  static void call(void *env, std::uint64_t *args, std::index_sequence<I...>) {
+  template <size_t... I>
+  static void call(void *env, uint64_t *args, std::index_sequence<I...>) {
     if constexpr (std::is_void_v<R>) {
       F(static_cast<E>(env), from_slot<A>(args[I])...);
     } else {
@@ -67,13 +67,13 @@ struct RawThunk<F> {
   }
   struct Call {
     void *env;
-    std::uint64_t *args;
+    uint64_t *args;
   };
   static void run(void *p) {
     auto *c = static_cast<Call *>(p);
     call(c->env, c->args, std::index_sequence_for<A...>{});
   }
-  static void entry(void *env, std::uint64_t *args) {
+  static void entry(void *env, uint64_t *args) {
     Call c{env, args};
     if (guarded_native(&run, &c, env) != 0)
       std::memset(&args[0], 0, sizeof args[0]); // ends as a fault
@@ -86,15 +86,15 @@ template <auto F> void *raw_native() {
 }
 
 struct Value {
-  enum Kind : std::uint8_t { I32, I64, F32, F64 } kind = I32;
+  enum Kind : uint8_t { I32, I64, F32, F64 } kind = I32;
   union {
-    std::int32_t i32;
-    std::int64_t i64;
+    int32_t i32;
+    int64_t i64;
     float f32;
     double f64;
   };
   Value() : i64(0) {}
-  static Value from_i32(std::int32_t v) {
+  static Value from_i32(int32_t v) {
     Value x;
     x.kind = I32;
     x.i32 = v;
@@ -116,8 +116,8 @@ struct CallResult {
 };
 
 struct InstanceLimits {
-  std::uint32_t max_memory_pages = 256; // 16 MiB
-  std::uint32_t stack_size = 64 * 1024;
+  uint32_t max_memory_pages = 256; // 16 MiB
+  uint32_t stack_size = 64 * 1024;
 };
 
 class Instance {
@@ -127,17 +127,16 @@ public:
   // Calls an export with at most `instruction_limit` instructions (0 = no
   // limit).
   virtual CallResult call(const char *name, const std::vector<Value> &args,
-                          std::uint32_t num_results,
-                          std::uint64_t instruction_limit) = 0;
+                          uint32_t num_results, uint64_t instruction_limit) = 0;
   // Ends a running call as if it trapped (from a host function, or another
   // thread).
   virtual void terminate(std::string_view why) = 0;
   // The mod's memory: is [offset, offset+len) inside it, and where it lives in
   // the host.
-  virtual bool valid(std::uint32_t offset, std::uint32_t len) const = 0;
-  virtual std::uint8_t *native(std::uint32_t offset,
-                               std::uint32_t len) = 0; // nullptr when invalid
-  virtual std::uint32_t memory_bytes() const = 0;
+  virtual bool valid(uint32_t offset, uint32_t len) const = 0;
+  virtual uint8_t *native(uint32_t offset,
+                          uint32_t len) = 0; // nullptr when invalid
+  virtual uint32_t memory_bytes() const = 0;
   // Context for host functions: what Runtime::context_of() returns inside a
   // call.
   virtual void set_context(void *ctx) = 0;
@@ -156,8 +155,8 @@ public:
   // Registers the functions modules may import from `module_name`. The array
   // must stay alive as long as the runtime (it isn't copied by the engine).
   virtual bool register_natives(const char *module_name, NativeFunction *fns,
-                                std::size_t count) = 0;
-  virtual std::unique_ptr<Module> load(std::vector<std::uint8_t> bytes,
+                                size_t count) = 0;
+  virtual std::unique_ptr<Module> load(std::vector<uint8_t> bytes,
                                        std::string *error) = 0;
 
   // Inside a host function: the calling instance's context (set_context), and
@@ -173,15 +172,15 @@ using ModEngine = Runtime; // tasks.md's name for the engine interface
 
 // Instruction limits (research R2): per event, for on_loaded/on_game_start, ×10
 // for script mods.
-inline constexpr std::uint64_t kEventInstructions = 5'000'000;
-inline constexpr std::uint64_t kStartInstructions = 50'000'000;
-inline constexpr std::uint64_t kScriptMultiplier = 10;
-inline constexpr std::uint32_t kCompiledMemoryPages = 256; // 16 MiB
-inline constexpr std::uint32_t kScriptMemoryPages = 512;   // 32 MiB
+inline constexpr uint64_t kEventInstructions = 5'000'000;
+inline constexpr uint64_t kStartInstructions = 50'000'000;
+inline constexpr uint64_t kScriptMultiplier = 10;
+inline constexpr uint32_t kCompiledMemoryPages = 256; // 16 MiB
+inline constexpr uint32_t kScriptMemoryPages = 512;   // 32 MiB
 // WAMR's own stack for a call (operand and frame stack, not the module's
 // linear-memory stack)
-inline constexpr std::uint32_t kCompiledStackBytes = 64 * 1024;
-inline constexpr std::uint32_t kScriptStackBytes = 1024 * 1024;
+inline constexpr uint32_t kCompiledStackBytes = 64 * 1024;
+inline constexpr uint32_t kScriptStackBytes = 1024 * 1024;
 
 // The internal WASI subset of research R14, for gtasamf's own language-runtime
 // modules only: fd_write (stdout/stderr go to `write_line`, one call per line),

@@ -13,9 +13,9 @@ namespace gtasamf::pc {
 struct Fingerprint {
   Platform platform = Platform::PcWin32X86;
   Sha256Digest sha256{};
-  std::uint32_t pe_timestamp = 0; // log detail only, never used to classify
-  std::uint32_t image_size = 0;   // log detail only, never used to classify
-  std::uint32_t hash_ms = 0;
+  uint32_t pe_timestamp = 0; // log detail only, never used to classify
+  uint32_t image_size = 0;   // log detail only, never used to classify
+  uint32_t hash_ms = 0;
   std::wstring exe_path;
 };
 

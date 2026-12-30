@@ -16,31 +16,31 @@ using resources_test::Scratch;
 
 namespace {
 
-Pcm tone(int channels, std::uint32_t rate, std::size_t frames) {
+Pcm tone(int channels, uint32_t rate, size_t frames) {
   Pcm p;
   p.rate = rate;
   p.channels = channels;
-  for (std::size_t i = 0; i < frames * std::size_t(channels); ++i)
-    p.samples.push_back(std::int16_t(i * 37));
+  for (size_t i = 0; i < frames * size_t(channels); ++i)
+    p.samples.push_back(int16_t(i * 37));
   return p;
 }
 
-void put32(std::vector<std::uint8_t> &b, std::uint32_t v) {
+void put32(std::vector<uint8_t> &b, uint32_t v) {
   for (int i = 0; i < 4; ++i)
-    b.push_back(std::uint8_t(v >> (8 * i)));
+    b.push_back(uint8_t(v >> (8 * i)));
 }
 
-std::vector<std::uint8_t> name(const char *n, std::size_t stride) {
-  std::vector<std::uint8_t> b(stride, 0);
+std::vector<uint8_t> name(const char *n, size_t stride) {
+  std::vector<uint8_t> b(stride, 0);
   std::memcpy(b.data(), n, std::strlen(n));
   return b;
 }
 
-std::vector<std::uint8_t>
-lookup(std::initializer_list<std::pair<int, std::uint32_t>> items) {
-  std::vector<std::uint8_t> b;
+std::vector<uint8_t>
+lookup(std::initializer_list<std::pair<int, uint32_t>> items) {
+  std::vector<uint8_t> b;
   for (auto [pak, off] : items) {
-    b.push_back(std::uint8_t(pak));
+    b.push_back(uint8_t(pak));
     b.insert(b.end(), 3, 0);
     put32(b, off);
     put32(b, 100);
@@ -64,8 +64,8 @@ TEST_CASE(
   CHECK(to_stereo(to_mono(*back)).samples.size() == 200);
 
   // 8-bit mono with a smpl chunk looping at frame 40
-  std::vector<std::uint8_t> w = {'R', 'I', 'F', 'F', 0,   0,   0,   0,
-                                 'W', 'A', 'V', 'E', 'f', 'm', 't', ' '};
+  std::vector<uint8_t> w = {'R', 'I', 'F', 'F', 0,   0,   0,   0,
+                            'W', 'A', 'V', 'E', 'f', 'm', 't', ' '};
   put32(w, 16);
   w.insert(w.end(), {1, 0, 1, 0});
   put32(w, 8000);
@@ -103,12 +103,12 @@ TEST_CASE(
 
 TEST_CASE("audio: the game's lookup files name sounds and tracks by pak and "
           "file order") {
-  std::vector<std::uint8_t> paks = name("GENRL", 52), more = name("SPC_EA", 52);
+  std::vector<uint8_t> paks = name("GENRL", 52), more = name("SPC_EA", 52);
   paks.insert(paks.end(), more.begin(), more.end());
   // banks 0..3: genrl@200, spc_ea@0, genrl@0, genrl@100 → genrl 3, spc_ea 1,
   // genrl 1, genrl 2
   auto banks = lookup({{0, 200}, {1, 0}, {0, 0}, {0, 100}});
-  std::vector<std::uint8_t> strm = name("CH", 16);
+  std::vector<uint8_t> strm = name("CH", 16);
   auto tracks = lookup({{0, 500}, {0, 0}});
   AudioKeys k;
   k.load_bytes(paks, banks, strm, tracks);

@@ -19,28 +19,28 @@
 // Core/zones.h), which embed.h only points to. Both builds keep them: retail is
 // PC, and sa_modern keeps PC's layouts (its saves).
 struct gtasamf_czone {
-  std::uint64_t InfoLabel; // the zone's name, 8 characters
-  std::uint64_t TextLabel;
-  std::int16_t x1, y1, z1, x2, y2, z2;
-  std::uint16_t ZoneInfoIndex;
-  std::uint8_t ZoneType;
-  std::uint8_t Level;
+  uint64_t InfoLabel; // the zone's name, 8 characters
+  uint64_t TextLabel;
+  int16_t x1, y1, z1, x2, y2, z2;
+  uint16_t ZoneInfoIndex;
+  uint8_t ZoneType;
+  uint8_t Level;
 };
 static_assert(sizeof(gtasamf_czone) == 0x20 &&
               offsetof(gtasamf_czone, x1) == 0x10 &&
               offsetof(gtasamf_czone, ZoneInfoIndex) == 0x1c);
 
 struct gtasamf_czone_info {
-  std::uint8_t aGangStrengths[10]; // NUM_GANGS
-  std::uint8_t DealerStrength;
-  std::uint8_t RadarRed;
-  std::uint8_t RadarGreen;
-  std::uint8_t RadarBlue;
-  std::uint8_t RadarAlpha;
-  std::uint8_t ZonePopulationType : 5;
-  std::uint8_t RadarMode : 2; // RADARMODE_OFF, _ON, _FLASHING
-  std::uint8_t bNoCops : 1;
-  std::uint8_t ZonePopulationRace : 4;
+  uint8_t aGangStrengths[10]; // NUM_GANGS
+  uint8_t DealerStrength;
+  uint8_t RadarRed;
+  uint8_t RadarGreen;
+  uint8_t RadarBlue;
+  uint8_t RadarAlpha;
+  uint8_t ZonePopulationType : 5;
+  uint8_t RadarMode : 2; // RADARMODE_OFF, _ON, _FLASHING
+  uint8_t bNoCops : 1;
+  uint8_t ZonePopulationRace : 4;
 };
 static_assert(sizeof(gtasamf_czone_info) == 0x11 &&
               offsetof(gtasamf_czone_info, RadarRed) == 11);
@@ -60,7 +60,7 @@ const GangPolicy &policy();
 // again).
 void set_policy_override(const GangPolicy *policy);
 
-void add_kill_to_provocation(std::int32_t ped_type);
+void add_kill_to_provocation(int32_t ped_type);
 bool pick_zone_to_attack();
 void start_offensive_gang_war();
 void update_territory_under_control_percentage();

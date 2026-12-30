@@ -17,9 +17,9 @@
 namespace gtasamf {
 
 // research R6: a larger file is damaged and isn't parsed
-inline constexpr std::size_t kSymbolsFileMaxBytes = 16u * 1024u * 1024u;
+inline constexpr size_t kSymbolsFileMaxBytes = 16u * 1024u * 1024u;
 // contracts/symbols-file-format.md: name = 1*1024 name-byte
-inline constexpr std::size_t kSymbolNameMaxBytes = 1024;
+inline constexpr size_t kSymbolNameMaxBytes = 1024;
 
 enum class Placement { Fixed, Relocatable };
 
@@ -27,7 +27,7 @@ enum class Placement { Fixed, Relocatable };
 // parsed bytes.
 struct BuildLine {
   std::string_view exe, arch, format; // logged only (research R3)
-  std::uint64_t base = 0;
+  uint64_t base = 0;
   Placement placement = Placement::Fixed;
   Sha256Digest sha256{};
   std::optional<std::string_view>
@@ -39,8 +39,8 @@ struct ParsedSymbol {
   std::string_view name; // the linker's name, byte for byte
   std::string_view key;  // its stable key (the line's `key:` field), or empty
                          // (contracts/symbols-file-format.md, Keys)
-  std::uint64_t address = 0;
-  std::uint32_t line = 0; // 1-based
+  uint64_t address = 0;
+  uint32_t line = 0; // 1-based
 };
 
 struct SymbolsFile {
@@ -58,8 +58,8 @@ enum class ParseErrorKind {
 
 struct ParseError {
   ParseErrorKind kind = ParseErrorKind::BadLine;
-  std::uint32_t line = 0; // 0 when the error isn't about one line
-  std::string detail;     // for the log's detail="…"
+  uint32_t line = 0;  // 0 when the error isn't about one line
+  std::string detail; // for the log's detail="…"
 };
 
 // The result's views point into `bytes`, which must outlive it.

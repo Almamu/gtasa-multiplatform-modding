@@ -40,8 +40,8 @@ struct AssetFile {
   std::string pak; // sounds and tracks: the pak's name, lower case
   int bank = 0, sound = 0, track = 0; // 1-based, as the path spells them
   std::filesystem::path path; // the file (for an archive's entry: the archive)
-  std::uint64_t size = 0;
-  std::uint64_t offset = 0; // an archive's entry: its first byte in `path`
+  uint64_t size = 0;
+  uint64_t offset = 0; // an archive's entry: its first byte in `path`
   bool in_archive =
       false; // an entry of an .img in the pack (not a loose file of its own)
 };
@@ -56,11 +56,11 @@ struct Entry {
   std::string
       id; // the folder's name (packs), "mod:<mod id>", or "modloader:<folder>"
   bool is_mod = false;
-  bool is_modloader = false;  // a mod folder in modloader/
-  std::size_t not_served = 0; // modloader mods: files gtasamf doesn't serve
-                              // (scripts, data...), counted
-  std::size_t archives = 0;   // .img files read as containers
-  std::size_t archive_shadowed =
+  bool is_modloader = false; // a mod folder in modloader/
+  size_t not_served = 0;     // modloader mods: files gtasamf doesn't serve
+                             // (scripts, data...), counted
+  size_t archives = 0;       // .img files read as containers
+  size_t archive_shadowed =
       0; // archive entries another file of the same entry has (counted)
   int modloader_priority =
       50; // modloader.ini's (1-100), for the first time it's listed

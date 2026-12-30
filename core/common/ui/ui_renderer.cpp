@@ -34,11 +34,11 @@ std::string UiRwApi::missing() const {
   return {};
 }
 
-std::uint32_t imgui_to_argb(std::uint32_t col) {
-  const std::uint32_t r = (col >> IM_COL32_R_SHIFT) & 0xff;
-  const std::uint32_t g = (col >> IM_COL32_G_SHIFT) & 0xff;
-  const std::uint32_t b = (col >> IM_COL32_B_SHIFT) & 0xff;
-  const std::uint32_t a = (col >> IM_COL32_A_SHIFT) & 0xff;
+uint32_t imgui_to_argb(uint32_t col) {
+  const uint32_t r = (col >> IM_COL32_R_SHIFT) & 0xff;
+  const uint32_t g = (col >> IM_COL32_G_SHIFT) & 0xff;
+  const uint32_t b = (col >> IM_COL32_B_SHIFT) & 0xff;
+  const uint32_t a = (col >> IM_COL32_A_SHIFT) & 0xff;
   return (a << 24) | (r << 16) | (g << 8) | b;
 }
 
@@ -50,11 +50,11 @@ ClipVertex lerp(const ClipVertex &a, const ClipVertex &b, float t) {
   r.y = a.y + (b.y - a.y) * t;
   r.u = a.u + (b.u - a.u) * t;
   r.v = a.v + (b.v - a.v) * t;
-  std::uint32_t c = 0;
+  uint32_t c = 0;
   for (int s = 0; s < 32; s += 8) {
     const float ca = static_cast<float>((a.col >> s) & 0xff);
     const float cb = static_cast<float>((b.col >> s) & 0xff);
-    c |= static_cast<std::uint32_t>(ca + (cb - ca) * t + 0.5f) << s;
+    c |= static_cast<uint32_t>(ca + (cb - ca) * t + 0.5f) << s;
   }
   r.col = c;
   return r;
@@ -65,8 +65,8 @@ template <typename Dist>
 void clip_pass(const std::vector<ClipVertex> &in, std::vector<ClipVertex> &out,
                Dist dist) {
   out.clear();
-  const std::size_t n = in.size();
-  for (std::size_t i = 0; i < n; ++i) {
+  const size_t n = in.size();
+  for (size_t i = 0; i < n; ++i) {
     const ClipVertex &cur = in[i];
     const ClipVertex &nxt = in[(i + 1) % n];
     const float dc = dist(cur), dn = dist(nxt);
@@ -103,7 +103,7 @@ void clip_triangle(const ClipVertex &a, const ClipVertex &b,
   clip_pass(q, p, [&](const ClipVertex &v) { return rect.x2 - v.x; });
   clip_pass(p, q, [&](const ClipVertex &v) { return v.y - rect.y1; });
   clip_pass(q, p, [&](const ClipVertex &v) { return rect.y2 - v.y; });
-  for (std::size_t i = 1; i + 1 < p.size(); ++i) { // a convex polygon: a fan
+  for (size_t i = 1; i + 1 < p.size(); ++i) { // a convex polygon: a fan
     out.push_back(p[0]);
     out.push_back(p[i]);
     out.push_back(p[i + 1]);
@@ -135,18 +135,18 @@ bool UiRenderer::upload(ImTextureData *tex, void *raster) {
   const int pitch = api_.raster_stride(raster);
   const unsigned char *src = tex->Pixels;
   for (int y = 0; y < tex->Height; ++y) {
-    unsigned char *row = dst + static_cast<std::ptrdiff_t>(y) * pitch;
+    unsigned char *row = dst + static_cast<ptrdiff_t>(y) * pitch;
     for (int x = 0; x < tex->Width; ++x) {
       const unsigned char *s =
           tex->BytesPerPixel == 4
-              ? src + (static_cast<std::size_t>(y) * tex->Width + x) * 4
+              ? src + (static_cast<size_t>(y) * tex->Width + x) * 4
               : nullptr;
       unsigned char r, g, b, a;
       if (s) {
         r = s[0], g = s[1], b = s[2], a = s[3];
       } else { // Alpha8: white with alpha
         r = g = b = 255;
-        a = src[static_cast<std::size_t>(y) * tex->Width + x];
+        a = src[static_cast<size_t>(y) * tex->Width + x];
       }
       unsigned char *d = row + x * 4;
       if (api_.bgra) {
@@ -174,13 +174,13 @@ void UiRenderer::update_texture(ImTextureData *tex) {
     }
     rasters_.push_back(raster);
     tex->SetTexID(
-        static_cast<ImTextureID>(reinterpret_cast<std::uintptr_t>(raster)));
+        static_cast<ImTextureID>(reinterpret_cast<uintptr_t>(raster)));
     tex->SetStatus(ImTextureStatus_OK);
     break;
   }
   case ImTextureStatus_WantUpdates: {
     void *raster =
-        reinterpret_cast<void *>(static_cast<std::uintptr_t>(tex->GetTexID()));
+        reinterpret_cast<void *>(static_cast<uintptr_t>(tex->GetTexID()));
     if (!raster ||
         !upload(tex, raster)) { // the whole texture: updates are rare and small
       fail("atlas-failed");
@@ -191,7 +191,7 @@ void UiRenderer::update_texture(ImTextureData *tex) {
   }
   case ImTextureStatus_WantDestroy: {
     void *raster =
-        reinterpret_cast<void *>(static_cast<std::uintptr_t>(tex->GetTexID()));
+        reinterpret_cast<void *>(static_cast<uintptr_t>(tex->GetTexID()));
     if (raster) {
       api_.raster_destroy(raster);
       rasters_.erase(std::remove(rasters_.begin(), rasters_.end(), raster),
@@ -238,12 +238,12 @@ void UiRenderer::render(ImDrawData *data) {
       rw::kStateSrcBlend,          rw::kStateDestBlend,
       rw::kStateVertexAlphaEnable, rw::kStateFogEnable,
       rw::kStateCullMode};
-  std::intptr_t saved[sizeof(kStates) / sizeof(kStates[0])] = {};
+  intptr_t saved[sizeof(kStates) / sizeof(kStates[0])] = {};
   if (api_.render_state_get)
-    for (std::size_t i = 0; i < sizeof(kStates) / sizeof(kStates[0]); ++i)
+    for (size_t i = 0; i < sizeof(kStates) / sizeof(kStates[0]); ++i)
       api_.render_state_get(kStates[i], &saved[i]);
 
-  auto set = [&](int s, std::intptr_t v) {
+  auto set = [&](int s, intptr_t v) {
     api_.render_state_set(s, reinterpret_cast<void *>(v));
   };
   set(rw::kStateZTestEnable, 0);
@@ -268,7 +268,7 @@ void UiRenderer::render(ImDrawData *data) {
       if (cmd.UserCallback)
         continue;
       void *raster =
-          reinterpret_cast<void *>(static_cast<std::uintptr_t>(cmd.GetTexID()));
+          reinterpret_cast<void *>(static_cast<uintptr_t>(cmd.GetTexID()));
       const ClipRect rect{(cmd.ClipRect.x - off.x) * scale.x,
                           (cmd.ClipRect.y - off.y) * scale.y,
                           (cmd.ClipRect.z - off.x) * scale.x,
@@ -289,7 +289,7 @@ void UiRenderer::render(ImDrawData *data) {
         if (ibuf_.size() + scratch_.size() > 0xFFF0)
           flush(raster); // 16-bit indices
         for (const ClipVertex &cv : scratch_) {
-          const std::size_t at = vbuf_.size();
+          const size_t at = vbuf_.size();
           vbuf_.resize(at + api_.vertex_size);
           api_.write_vertex(vbuf_.data() + at, cv.x, cv.y, z, rhw,
                             imgui_to_argb(cv.col), cv.u, cv.v);
@@ -301,7 +301,7 @@ void UiRenderer::render(ImDrawData *data) {
   }
 
   if (api_.render_state_get)
-    for (std::size_t i = 0; i < sizeof(kStates) / sizeof(kStates[0]); ++i)
+    for (size_t i = 0; i < sizeof(kStates) / sizeof(kStates[0]); ++i)
       set(kStates[i], saved[i]);
 }
 
