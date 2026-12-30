@@ -6,8 +6,10 @@
 // part of a mod's policy changes.
 #include "doctest.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <iterator>
 #include <map>
 #include <random>
 #include <vector>
@@ -322,7 +324,8 @@ struct COutcome {
   bool operator==(const COutcome &o) const {
     return m_fProvocation == o.m_fProvocation &&
            m_fTerritory == o.m_fTerritory &&
-           std::memcmp(m_aPoint, o.m_aPoint, sizeof m_aPoint) == 0 &&
+           std::equal(std::begin(m_aPoint), std::end(m_aPoint),
+                      std::begin(o.m_aPoint)) &&
            m_Gang1 == o.m_Gang1 &&
            std::memcmp(m_aRatings, o.m_aRatings, sizeof m_aRatings) == 0 &&
            std::memcmp(m_aStrength, o.m_aStrength, sizeof m_aStrength) == 0 &&

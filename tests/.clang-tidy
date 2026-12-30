@@ -1,0 +1,4 @@
+# The repository's checks, but bugprone-unchecked-optional-access: a test reads an optional after doctest's
+# REQUIRE(x), which ends the test when x is empty; the check can't follow that through the macro.
+InheritParentConfig: true
+Checks: '-bugprone-unchecked-optional-access'

@@ -5,6 +5,7 @@
 
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "common/mods/manifest.h"
@@ -136,10 +137,10 @@ ImportLookup Table() {
 const char *kIni =
     "[mod]\nid = test-mod\nname = Test Mod\nauthor = someone\nversion = 1.0\n";
 
-CModFolder Compiled(Bytes wasm, std::string ini = kIni,
+CModFolder Compiled(Bytes wasm, const std::string &ini = kIni,
                     std::string folder = "test-mod") {
   CModFolder f;
-  f.m_FolderName = folder;
+  f.m_FolderName = std::move(folder);
   f.m_IniText = ini;
   f.m_nWasmSize = wasm.size();
   f.m_Wasm = std::move(wasm);
@@ -158,14 +159,18 @@ std::string
 FilesSection(const std::vector<std::pair<std::string, std::string>> &files) {
   std::string s = U32(static_cast<uint32_t>(files.size()));
   for (auto &[p, b] : files)
-    s += U32(static_cast<uint32_t>(p.size())) + p +
-         U32(static_cast<uint32_t>(b.size())) + b;
+    s.append(U32(static_cast<uint32_t>(p.size())))
+        .append(p)
+        .append(U32(static_cast<uint32_t>(b.size())))
+        .append(b);
   return s;
 }
 
-CModFolder Script(std::string language = "lua", std::string entry = "main.lua",
-                  std::vector<std::pair<std::string, std::string>> files = {
-                      {"main.lua", "print(1)"}}) {
+CModFolder
+Script(const std::string &language = "lua",
+       const std::string &entry = "main.lua",
+       const std::vector<std::pair<std::string, std::string>> &files = {
+           {"main.lua", "print(1)"}}) {
   CMod m;
   m.m_bCode = false;
   m.m_Customs.push_back({"gtasamf.api", "1.0"});

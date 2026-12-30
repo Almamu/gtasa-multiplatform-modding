@@ -62,6 +62,8 @@ inline std::string MakeImg(const std::vector<CImgSpec> &entries) {
     u16(uint16_t(e.m_nSize));
     u16(0);
     char name[24] = {};
+    // name is zeroed and at most 23 bytes go in: the directory's 24 keep a
+    // terminator NOLINTNEXTLINE(bugprone-not-null-terminated-result)
     std::memcpy(name, e.m_Name.data(), std::min<size_t>(e.m_Name.size(), 23));
     out.append(name, 24);
     end = std::max(end, e.m_nPosn + e.m_nSize);

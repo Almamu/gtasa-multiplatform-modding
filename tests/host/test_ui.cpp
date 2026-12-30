@@ -68,8 +68,8 @@ struct CSession {
       m_LastMouse; // what the game saw last frame
   int m_nW = 1920, m_nH = 1080;
 
-  explicit CSession(CUiInfo info = {"0.3.0", "abc123def",
-                                    "PC 1.0 US (compact)"},
+  explicit CSession(const CUiInfo &info = {"0.3.0", "abc123def",
+                                           "PC 1.0 US (compact)"},
                     CUiRwApi a = Api())
       : m_NewKb(L.m_nKbSize), m_OldKb(L.m_nKbSize), m_NewMouse(L.m_nMouseSize),
         m_OldMouse(L.m_nMouseSize), m_LastKb(L.m_nKbSize),
@@ -101,7 +101,7 @@ struct CSession {
                              m_OldMouse.data(), m_nW, m_nH);
     m_LastKb = m_NewKb;
     m_LastMouse = m_NewMouse;
-    m_Ui.AfterDrawMenu(menu, menu ? 9u : 9u);
+    m_Ui.AfterDrawMenu(menu, 9u);
     return swallow;
   }
   void PressF10(bool menu = true) {

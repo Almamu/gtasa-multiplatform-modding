@@ -84,7 +84,7 @@ std::map<std::string, CLookupResult> Found() {
           {"?ShutDownForRestart@CGame@@SAXXZ", {LOOKUP_FOUND, 0x53c550}}};
 }
 
-SymbolLookup LookupFrom(std::map<std::string, CLookupResult> m) {
+SymbolLookup LookupFrom(const std::map<std::string, CLookupResult> &m) {
   return [m](std::string_view n) {
     auto it = m.find(std::string(n));
     return it == m.end() ? CLookupResult{LOOKUP_MISSING, 0} : it->second;

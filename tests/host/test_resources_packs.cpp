@@ -241,6 +241,7 @@ TEST_CASE("index: 10,000 files build fast; readers never see a torn index") {
     }
   }
   std::vector<CListItem> order;
+  order.reserve(10);
   for (int e = 0; e < 10; ++e)
     order.push_back({"p" + std::to_string(e), true});
   auto t0 = std::chrono::steady_clock::now();
@@ -257,6 +258,7 @@ TEST_CASE("index: 10,000 files build fast; readers never see a torn index") {
   std::atomic<bool> stop{false};
   std::atomic<long> reads{0}, bad{0};
   std::vector<std::thread> readers;
+  readers.reserve(4);
   for (int r = 0; r < 4; ++r)
     readers.emplace_back([&] {
       while (!stop) {

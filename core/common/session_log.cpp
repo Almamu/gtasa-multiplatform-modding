@@ -67,6 +67,8 @@ void Drain(State &s) noexcept {
                             " reason=\"the session log's queue was full\"");
     if (!s.m_Spare.empty() && s.m_File)
       s.m_File->Append(s.m_Spare);
+    // a log write that fails is dropped: nothing may throw out of the log
+    // NOLINTNEXTLINE(bugprone-empty-catch)
   } catch (...) {
   }
   s.m_Spare.clear();
@@ -183,6 +185,8 @@ void CSessionLog::Write(eLogLevel level, std::string_view event,
     } else if (notify) {
       s.m_Wake.notify_one();
     }
+    // a log write that fails is dropped: nothing may throw out of the log
+    // NOLINTNEXTLINE(bugprone-empty-catch)
   } catch (...) {
   }
 }

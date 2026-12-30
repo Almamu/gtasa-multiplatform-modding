@@ -129,6 +129,8 @@ void CUiRenderer::Fail(std::string why) {
 }
 
 bool CUiRenderer::Upload(ImTextureData *pTex, void *pRaster) {
+  if (!pTex->Pixels)
+    return false;
   unsigned char *pDst = m_Api.m_pRasterLock(
       pRaster, 0, rw::RASTER_LOCK_WRITE | rw::RASTER_LOCK_NO_FETCH);
   if (!pDst)

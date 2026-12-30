@@ -299,6 +299,7 @@ void CUi::DrawWindowList() {
 void CUi::DrawPanels() {
   // A panel may be (un)registered from inside a draw: walk by id.
   std::vector<int> ids;
+  ids.reserve(m_Panels.size());
   for (const CPanel &p : m_Panels)
     ids.push_back(p.m_nId);
   for (int id : ids) {

@@ -224,6 +224,7 @@ TEST_CASE("lines from several threads all arrive, each thread's in its order") {
   log.Open(FileFor(r), {&HostFn, &h});
   log.GoAsync();
   std::vector<std::thread> threads;
+  threads.reserve(4);
   for (int t = 0; t < 4; ++t)
     threads.emplace_back([&log, t] {
       for (int i = 0; i < 250; ++i)

@@ -218,6 +218,8 @@ void CCoreSession::OnInternalFault(const std::string &what) noexcept {
     if (m_State.State() == CORE_STATE_DETECTING)
       FailStart("internal fault " + what);
     m_Services.FlushLog();
+    // noexcept: the fault is already being reported; nothing may reach the game
+    // NOLINTNEXTLINE(bugprone-empty-catch)
   } catch (...) {
   }
 }
@@ -240,6 +242,8 @@ CCoreSession::StartGuarded(const gtasamf_loader_info *pInfo) noexcept {
 void CCoreSession::StopGuarded() noexcept {
   try {
     Stop();
+    // noexcept: a stop that throws stops anyway, and nothing may reach the game
+    // NOLINTNEXTLINE(bugprone-empty-catch)
   } catch (...) {
   }
 }

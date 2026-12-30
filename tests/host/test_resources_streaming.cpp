@@ -41,9 +41,11 @@ struct CWorld {
   std::shared_ptr<const CIndex> Index(const std::vector<std::string> &files,
                                       const std::string &pack = "p") {
     for (const std::string &f : files)
-      m_S.Write("packs/" + pack + "/" + f, std::string(5000, 'P'));
+      m_S.Write(std::string("packs/").append(pack).append("/").append(f),
+                std::string(5000, 'P'));
     auto found = Discover(m_S.m_Root / "packs", {});
     std::vector<CListItem> order;
+    order.reserve(found.size());
     for (auto &e : found)
       order.push_back({e.m_Id, true});
     return BuildIndex(found, order);

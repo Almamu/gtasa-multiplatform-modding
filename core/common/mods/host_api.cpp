@@ -796,12 +796,16 @@ int32_t gtasamf_host_setting_get_str(wasm_exec_env_t env, uint32_t name,
   GTASAMF_ENTER("setting_get_str");
   auto n = SettingName(c, fn_name, name, nameN);
   auto d = Text(c, fn_name, def, defN);
-  uint8_t *pBuf = n && d ? Mem(c, fn_name, out, outN) : nullptr;
+  if (!n || !d)
+    return HOST_E_ARG;
+  uint8_t *pBuf = Mem(c, fn_name, out, outN);
   if (!pBuf || !Mem(c, fn_name, outLen, 4))
     return HOST_E_ARG;
   if (n->empty())
     return HOST_E_ARG;
   std::string v = S(c).Get(*n).value_or(*d);
+  // a mod's buffer, with its length given apart (HOST_E_LIMIT when it's cut):
+  // no terminator NOLINTNEXTLINE(bugprone-not-null-terminated-result)
   std::memcpy(pBuf, v.data(), std::min<size_t>(v.size(), outN));
   Put(c, fn_name, outLen, static_cast<int32_t>(v.size()));
   return v.size() <= outN ? HOST_OK : HOST_E_LIMIT;
@@ -853,6 +857,8 @@ int32_t gtasamf_host_data_read(wasm_exec_env_t env, uint32_t buffer,
     return HOST_E_ARG;
   CDataResult r = ReadSaved(c);
   size_t n = std::min<size_t>(r.m_Bytes.size(), bufferN);
+  // a mod's buffer, with its length given apart (HOST_E_LIMIT when it's cut):
+  // no terminator NOLINTNEXTLINE(bugprone-not-null-terminated-result)
   std::memcpy(pBuf, r.m_Bytes.data(), n);
   Put(c, fn_name, outRead, static_cast<int32_t>(n));
   return r.m_Bytes.size() <= bufferN ? HOST_OK : HOST_E_LIMIT;
@@ -983,6 +989,8 @@ int32_t rt_file_info(wasm_exec_env_t pEnv, int32_t index, uint32_t name,
   if (index < 0 || static_cast<size_t>(index) >= pF->size())
     return HOST_E_NOT_FOUND;
   const CScriptFile &s = (*pF)[static_cast<size_t>(index)];
+  // a mod's buffer, with its length given apart (HOST_E_LIMIT when it's cut):
+  // no terminator NOLINTNEXTLINE(bugprone-not-null-terminated-result)
   std::memcpy(pBuf, s.m_Path.data(), std::min<size_t>(s.m_Path.size(), cap));
   Put(pC, "gtasamf_rt.file_info", nameLen,
       static_cast<int32_t>(s.m_Path.size()));
@@ -1003,6 +1011,8 @@ int32_t rt_file_read(wasm_exec_env_t pEnv, int32_t index, uint32_t buffer,
     return HOST_E_NOT_FOUND;
   const std::string &b = (*pF)[static_cast<size_t>(index)].m_Bytes;
   size_t n = std::min<size_t>(b.size(), cap);
+  // a mod's buffer, with its length given apart (HOST_E_LIMIT when it's cut):
+  // no terminator NOLINTNEXTLINE(bugprone-not-null-terminated-result)
   std::memcpy(pBuf, b.data(), n);
   return static_cast<int32_t>(n);
 }
@@ -1015,6 +1025,8 @@ int32_t rt_entry(wasm_exec_env_t pEnv, uint32_t buffer, uint32_t cap) {
   if (!pBuf)
     return HOST_E_ARG;
   const std::string &e = pC->m_pRecord->m_Manifest.m_Entry;
+  // a mod's buffer, with its length given apart (HOST_E_LIMIT when it's cut):
+  // no terminator NOLINTNEXTLINE(bugprone-not-null-terminated-result)
   std::memcpy(pBuf, e.data(), std::min<size_t>(e.size(), cap));
   return static_cast<int32_t>(e.size());
 }

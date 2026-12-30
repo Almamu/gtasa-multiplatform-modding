@@ -133,7 +133,7 @@ fs::path CTrackCache::CachedName(const fs::path &source) const {
 }
 
 std::optional<fs::path> CTrackCache::Get(const fs::path &source) {
-  const fs::path cached = CachedName(source);
+  fs::path cached = CachedName(source); // not const: returned by move
   std::error_code ec;
   if (fs::exists(cached, ec)) {
     fs::last_write_time(cached, fs::file_time_type::clock::now(),

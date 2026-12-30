@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <memory>
 
 // stb_vorbis, compiled here once (third_party/stb/README.md): from memory only
 #define STB_VORBIS_NO_STDIO
@@ -19,6 +20,8 @@
 #pragma GCC diagnostic ignored "-Wall"
 #pragma GCC diagnostic ignored "-Wextra"
 #endif
+// stb_vorbis ships as one .c file, built into this unit
+// (third_party/stb/README.md) NOLINTNEXTLINE(bugprone-suspicious-include)
 #include "stb_vorbis.c"
 #if defined(_MSC_VER)
 #pragma warning(pop)
@@ -112,6 +115,8 @@ std::optional<CPcm> DecodeOgg(const std::vector<uint8_t> &b,
   short *pOut = nullptr;
   const int frames = stb_vorbis_decode_memory(
       b.data(), static_cast<int>(b.size()), &channels, &rate, &pOut);
+  // stb_vorbis mallocs the samples; freed on every path, a failed decode's too
+  const std::unique_ptr<short, decltype(&std::free)> owned(pOut, &std::free);
   if (frames <= 0 || !pOut) {
     if (pError)
       *pError = "Ogg Vorbis couldn't be decoded";
@@ -130,7 +135,6 @@ std::optional<CPcm> DecodeOgg(const std::vector<uint8_t> &b,
     pcm.m_nChannels = channels;
     pcm.m_Samples.assign(pOut, pOut + size_t(frames) * size_t(channels));
   }
-  std::free(pOut);
   if (pcm.m_Samples.size() > MAX_SAMPLES) {
     if (pError)
       *pError = "Ogg Vorbis too long";

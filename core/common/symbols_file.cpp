@@ -67,7 +67,7 @@ std::string_view NextLine(std::string_view bytes, size_t &pos) {
   return line;
 }
 
-CParseError BadBuild(uint32_t line, std::string what) {
+CParseError BadBuild(uint32_t line, const std::string &what) {
   return {PARSE_ERROR_BAD_BUILD_LINE, line, "build line: " + what};
 }
 

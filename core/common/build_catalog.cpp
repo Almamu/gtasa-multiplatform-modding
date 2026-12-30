@@ -74,7 +74,7 @@ CParsedCatalog ParseCatalogTsv(std::string_view text) {
   CParsedCatalog result;
   bool headerSeen = false;
   int lineNo = 0;
-  auto fail = [&](std::string reason) {
+  auto fail = [&](const std::string &reason) {
     result.m_bOk = false;
     result.m_Error = "line " + std::to_string(lineNo) + ": " + reason;
     result.m_Entries.clear();
