@@ -159,3 +159,17 @@ TEST_CASE("resource session: a pack's IDE files load once, lowest priority first
     CHECK(log.has("PACK_IDE", "id=high file=\"high.ide\" loaded=1"));
     session::stop();
 }
+
+TEST_CASE("resource session: the game opening the pack file it was handed isn't served again")
+{
+    Scratch s;
+    s.write("game/resourcepacks/p/hud.txd", "hud");
+    session::Kinds kinds;
+    kinds.loose = true;
+    Logged log;
+    session::start({s.root / "game/resourcepacks", s.root / "game/gtasamf", s.root / "game"}, kinds, {}, {}, log.sink());
+    auto p = session::open_path("models\\hud.txd", "rb");
+    REQUIRE(p);
+    CHECK_FALSE(session::open_path(p->string(), "rb"));
+    session::stop();
+}

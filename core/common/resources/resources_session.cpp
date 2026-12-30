@@ -228,6 +228,8 @@ std::optional<fs::path> open_path(std::string_view path, std::string_view mode)
     if (ec || loose_key(".", g->paths.game_root, cwd).empty() && cwd.lexically_normal() != g->paths.game_root.lexically_normal())
         cwd = g->paths.game_root;
     auto sub = loose_substitute(g->holder.current(), path, mode, g->paths.game_root, cwd);
+    // the game opening a pack file we handed it (RwStreamOpen opens our path through fopen): already ours
+    if (sub && fs::path(path).lexically_normal() == sub->lexically_normal()) return std::nullopt;
     if (sub) write(LogLevel::Debug, "PACK_SERVED", "key=" + qstr(loose_key(path, g->paths.game_root, cwd)) + " kind=loose");
     return sub;
 }

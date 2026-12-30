@@ -219,3 +219,26 @@ TEST_CASE("streaming: an entry of an archive in a pack is read from inside it")
     CHECK(o.sync(0) == 0);
     CHECK(buf[0] == 'a');
 }
+
+TEST_CASE("streaming: player.img's entries are matched when the game registers it late and asks for one")
+{
+    Scratch s;
+    FakeStreaming game;
+    auto gta3 = s.write("game/models/gta3.img", resources_test::make_img({{"a.txd", 1, 1}}));
+    auto player = s.write("game/models/player.img", resources_test::make_img({{"torso.dff", 1, 1}}));
+    game.archives = {{"MODELS\\GTA3.IMG", gta3, 3}};
+    game.slots.resize(1);
+    game.slots[0] = {0, 1, 1, 0, -1};
+    s.write("packs/p/player.img/torso.dff", std::string(5000, 'T'));
+    auto idx = build_index(discover(s.root / "packs", {}), {{"p", true}});
+    StreamingOverrides o(game);
+    o.directory_loaded(idx.get(), 0);
+    o.directories_done(idx.get());
+    CHECK(o.problems().empty()); // not unknown: player.img isn't registered yet
+    game.archives.push_back({"MODELS\\PLAYER.IMG", player, 4}); // CClothes::Init
+    CHECK(o.request_file_size(1, 1) == 3u);
+    std::vector<char> buf(3 * 2048);
+    CHECK(o.read(0, buf.data(), (4u << 24) | 1u, 3));
+    CHECK(o.sync(0) == 0);
+    CHECK(buf[0] == 'T');
+}

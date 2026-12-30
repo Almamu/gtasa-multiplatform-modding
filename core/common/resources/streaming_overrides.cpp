@@ -129,36 +129,15 @@ void StreamingOverrides::directory_loaded(const Index* index, int image)
 void StreamingOverrides::directories_done(const Index* index)
 {
     if (!index) return;
+    kept_index_ = index;
     build_predecessors();
     const int archives = access_.archive_count();
-    std::unordered_map<std::string, int> image_of; // by file name: "player.img"
-    for (int i = 0; i < archives; ++i) {
-        const std::string n = normalise_path(access_.archive_name(i));
-        image_of.emplace(n.substr(n.rfind('/') == std::string::npos ? 0 : n.rfind('/') + 1), i);
-    }
     for (const auto& [key, f] : index->files) {
         const std::uint32_t sectors = sectors_of(f.file->size);
         if (f.file->kind == AssetKind::Archive) {
-            // an archive the game keeps apart (player.img: the clothes code reads it by position)
-            auto img = image_of.find(f.file->archive);
-            if (img == image_of.end()) {
-                problems_.push_back({key, "unknown-archive"}); // cuts.img: not a streaming archive
-                continue;
-            }
-            const ImgDirectory* dir = directory(img->second);
-            if (!dir) continue;
-            const ImgEntry* entry = nullptr;
-            for (const ImgEntry& e : dir->entries)
-                if (e.name == f.file->entry) {
-                    entry = &e;
-                    break;
-                }
-            if (!entry) {
-                problems_.push_back({key, "added-unused"}); // new clothes need the clothes' own data
-                continue;
-            }
-            const std::uint32_t at = read_position(img->second, entry->posn);
-            if (!records_.count(at)) records_[at] = Record{-1, img->second, entry->posn, sectors, f.file->path, key, f.file->offset};
+            // an archive the game keeps apart: cuts.img never streams; player.img is registered later
+            // (CClothes::Init), so its entries are matched when the game first asks for one (kept_apart)
+            if (f.file->archive != "player.img") problems_.push_back({key, "unknown-archive"});
             continue;
         }
         if (f.file->kind != AssetKind::Named || matched_.count(key)) continue;
@@ -180,6 +159,7 @@ void StreamingOverrides::directories_done(const Index* index)
 
 int StreamingOverrides::remap(const Index* index)
 {
+    kept_index_ = index;
     // what the new index wants for every slot of every directory read so far
     std::unordered_map<int, Wanted> want;
     std::unordered_map<std::uint32_t, Record> positional; // player.img-style entries
@@ -307,8 +287,32 @@ std::optional<int> StreamingOverrides::sync(int channel)
     return r;
 }
 
-std::optional<std::uint32_t> StreamingOverrides::request_file_size(std::uint32_t posn, int image) const
+void StreamingOverrides::kept_apart(int image)
 {
+    if (!kept_index_ || image < 0 || image >= access_.archive_count() || !kept_checked_.insert(image).second) return;
+    std::string name = normalise_path(access_.archive_name(image));
+    if (std::size_t slash = name.rfind('/'); slash != std::string::npos) name.erase(0, slash + 1);
+    if (name != "player.img") return;
+    const ImgDirectory* dir = directory(image);
+    if (!dir) return;
+    std::unordered_map<std::string, const ImgEntry*> by_name;
+    for (const ImgEntry& e : dir->entries) by_name.emplace(e.name, &e);
+    for (const auto& [key, f] : kept_index_->files) {
+        if (f.file->kind != AssetKind::Archive || f.file->archive != name) continue;
+        auto e = by_name.find(f.file->entry);
+        if (e == by_name.end()) {
+            problems_.push_back({key, "added-unused"}); // new clothes need the clothes' own data
+            continue;
+        }
+        const std::uint32_t at = read_position(image, e->second->posn);
+        if (!records_.count(at))
+            records_[at] = Record{-1, image, e->second->posn, sectors_of(f.file->size), f.file->path, key, f.file->offset};
+    }
+}
+
+std::optional<std::uint32_t> StreamingOverrides::request_file_size(std::uint32_t posn, int image)
+{
+    kept_apart(image);
     auto it = records_.find(read_position(image, posn));
     if (it == records_.end()) return std::nullopt;
     return it->second.sectors;

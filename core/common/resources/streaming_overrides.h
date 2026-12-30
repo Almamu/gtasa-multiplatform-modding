@@ -53,7 +53,8 @@ public:
     std::optional<int> status(int channel);
     std::optional<int> sync(int channel);
     // CStreaming::RequestFile(index, posn, size, image, flags): the recorded size for a player.img entry.
-    std::optional<std::uint32_t> request_file_size(std::uint32_t posn, int image) const;
+    // (The first request for an archive the game registered late, player.img, matches the packs' entries of it.)
+    std::optional<std::uint32_t> request_file_size(std::uint32_t posn, int image);
 
     const std::vector<StreamingProblem>& problems() const { return problems_; }
     std::size_t overridden_count() const { return records_.size(); }
@@ -89,6 +90,7 @@ private:
     void apply(int slot, const Record& r);
     void restore(int slot);
     void reader_main();
+    void kept_apart(int image); // the index's entries of a kept-apart archive, by position, once per archive
     static std::uint32_t sectors_of(std::uint64_t bytes) { return std::uint32_t((bytes + kSectorBytes - 1) / kSectorBytes); }
     std::uint32_t read_position(int image, std::uint32_t posn) const;
 
@@ -100,6 +102,8 @@ private:
     std::vector<int> pred_;                         // per slot: the slot whose next on CD it is, or -1
     std::vector<StreamingProblem> problems_;
     std::set<std::string> matched_; // named keys applied to an archive's slot
+    const Index* kept_index_ = nullptr; // the latest index (snapshots live until the session stops)
+    std::set<int> kept_checked_;         // archives kept_apart has looked at
 
     std::mutex mutex_;
     std::condition_variable cv_, done_cv_;
