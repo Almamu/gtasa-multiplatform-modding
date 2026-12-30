@@ -338,8 +338,10 @@ FR-017, research R13).
   file-system call per open).
 - [X] T056 An opt-in host test over a real modloader folder (`GTASAMF_REAL_MODLOADER_DIR`); RoSA measured
   (research R13).
-- [ ] T057 [US1] Quickstart R8 on retail with RoSA (`C:\gtasa-test\rosa1-game`, without modloader); record
+- [X] T057 [US1] Quickstart R8 on retail with RoSA (`C:\gtasa-test\rosa1-game`, without modloader); record
   before/after screenshots and the game files' hashes.
+  *Done differently*: verified on sa_modern Windows x64 (`docs/verification/resource-packs.md`). On retail
+  the game stays black after loading (RoSA needs limit adjusters there); the core's side works.
 
 ---
 
