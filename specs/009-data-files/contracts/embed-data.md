@@ -18,6 +18,9 @@ gtasamf_i32 (*check_entry)(const char *folder, const char *const *files, gtasamf
 ```
 
 - `folder` is the entry's folder, absolute, UTF-8 (`<user dir>/resourcepacks/PS2 (your disc)`).
+- `reason` is UTF-8, at most `cap` bytes with its NUL (the core passes 256); a longer one is cut at a character's
+  boundary. The window shows it next to the entry, as the host wrote it, for the whole session (it's that start's
+  verdict); the session log has it on the entry's `PACK_REFUSED` line.
 - A refused entry contributes nothing that start: no assets, no data files. It stays enabled in the saved list.
 - The host may read the files (sa_modern hashes the disc's).
 
@@ -35,7 +38,9 @@ typedef struct gtasamf_embed_entry {
 } gtasamf_embed_entry;
 gtasamf_u32 GTASAMF_CDECL gtasamf_embed_entries(gtasamf_embed_entry *out, gtasamf_u32 cap);
 
-/* Where the data file named file (a file name, "LAn.ide", without regard to case) in effect came from:
+/* Where the data file file in effect came from: a file name ("LAn.ide") or the game's relative path as gta.dat or
+ * the game writes it ("DATA\MAPS\LA\LAn.ide", "DATA\GTA.DAT"); either way its file name is looked up, without
+ * regard to case:
  *   0: the game's; 1: one entry's (ids[0]); 2: a merge (ids: the entries merged, highest first).
  * -1 when no data file of that name is known. Writes up to cap ids, the core's strings. */
 gtasamf_i32 GTASAMF_CDECL gtasamf_embed_data_source(const char *file, const char **ids, gtasamf_u32 cap,
@@ -46,12 +51,21 @@ gtasamf_i32 GTASAMF_CDECL gtasamf_embed_data_source(const char *file, const char
 - Callable any time after `gtasamf_embed_start` returns; before it, or with the resources unavailable, they answer
   0 and -1.
 
+## Paths
+
+The path the host passes to `gtasamf_embed_open_path` is the game's own, relative to `game_dir`, as `gta.dat` or the
+game's code writes it (`DATA\MAPS\LA\LAn.ide`, `DATA\GTA.DAT`), with either separator and any case. The core
+matches data files by its file name (contracts/data-files.md). sa_modern's PS2 code that renames gta.dat's lines to
+`PS2:` names goes away when the PS2 set is a pack.
+
 ## What sa_modern does with them (its side, for reference)
 
 - `check_entry`: its SHA-1 identity checks of the PS2 disc's files; a mixed PC and PS2 set is refused with its
   message.
 - `gtasamf_embed_data_source("gta.dat", ...)` and the map's IDEs: its save translation knows the map in effect.
-- `slot_for_name` answers `.ipl` names (`CIplStore::FindIplSlot`), for the streamed IPLs (research R2).
+- `slot_for_name` answers `.ipl` names (`CIplStore::FindIplSlot` + `RESOURCE_ID_IPL`, the dynamic IPL slots of
+  Almamu/sa_modern#6065 included), for the streamed IPLs (research R2).
+- `load_ide` is no longer called from 0.6; sa_modern drops its implementation when it moves to 0.6.
 
 ## Versioning
 
