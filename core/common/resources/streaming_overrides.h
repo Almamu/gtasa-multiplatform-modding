@@ -94,6 +94,7 @@ private:
     void restore(int slot);
     void reader_main();
     void kept_apart(int image); // the index's entries of a kept-apart archive, by position, once per archive
+    bool fits(std::uint32_t sectors);
     static std::uint32_t sectors_of(std::uint64_t bytes) { return std::uint32_t((bytes + kSectorBytes - 1) / kSectorBytes); }
     std::uint32_t read_position(int image, std::uint32_t posn) const;
 

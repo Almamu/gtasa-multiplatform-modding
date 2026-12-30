@@ -119,7 +119,10 @@ void StreamingOverrides::directory_loaded(const Index* index, int image)
         auto s = slot_at.find(e->second->posn);
         if (s == slot_at.end()) continue; // an earlier archive's name, or not a streaming slot's
         Record r{s->second, image, e->second->posn, sectors_of(f.file->size), f.file->path, key, f.file->offset};
-        if (r.sectors > access_.buffer_sectors()) access_.grow_buffer(r.sectors);
+        if (!fits(r.sectors)) {
+            problems_.push_back({key, "too-big-until-restart"});
+            continue;
+        }
         apply(r.slot, r);
         records_[read_position(image, r.posn)] = r;
         matched_.insert(key);
@@ -150,7 +153,10 @@ void StreamingOverrides::directories_done(const Index* index)
         std::uint32_t& next = next_added_.try_emplace(0, dir->end_sector).first->second;
         Record r{slot, 0, next, sectors, f.file->path, key, f.file->offset};
         next += sectors;
-        if (r.sectors > access_.buffer_sectors()) access_.grow_buffer(r.sectors);
+        if (!fits(r.sectors)) {
+            problems_.push_back({key, "too-big-until-restart"});
+            continue;
+        }
         apply(slot, r);
         records_[read_position(r.image, r.posn)] = r;
         matched_.insert(key);
@@ -237,7 +243,7 @@ int StreamingOverrides::remap(const Index* index)
             ++waiting;
             continue;
         }
-        if (w.sectors > access_.buffer_sectors() && !access_.grow_buffer(w.sectors)) {
+        if (!fits(w.sectors)) {
             problems_.push_back({w.key, "too-big-until-restart"});
             continue;
         }
@@ -295,6 +301,13 @@ std::optional<int> StreamingOverrides::sync(int channel)
     return r;
 }
 
+// A read of `sectors` fits the game's streaming buffer, growing it while that's still possible: a record must
+// never ask the game to read more than its buffer holds.
+bool StreamingOverrides::fits(std::uint32_t sectors)
+{
+    return sectors <= access_.buffer_sectors() || access_.grow_buffer(sectors);
+}
+
 void StreamingOverrides::kept_apart(int image)
 {
     if (!kept_index_ || image < 0 || image >= access_.archive_count() || !kept_checked_.insert(image).second) return;
@@ -310,6 +323,11 @@ void StreamingOverrides::kept_apart(int image)
         auto e = by_name.find(f.file->entry);
         if (e == by_name.end()) {
             problems_.push_back({key, "added-unused"}); // new clothes need the clothes' own data
+            continue;
+        }
+        // the game reads it into its streaming buffer: never more than that holds (the buffer exists by now)
+        if (!fits(sectors_of(f.file->size))) {
+            problems_.push_back({key, "too-big-until-restart"});
             continue;
         }
         const std::uint32_t at = read_position(image, e->second->posn);

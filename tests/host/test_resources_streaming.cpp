@@ -242,3 +242,26 @@ TEST_CASE("streaming: player.img's entries are matched when the game registers i
     CHECK(o.sync(0) == 0);
     CHECK(buf[0] == 'T');
 }
+
+TEST_CASE("streaming: a late player.img entry bigger than the allocated buffer is refused, never overrun")
+{
+    Scratch s;
+    FakeStreaming game;
+    auto gta3 = s.write("game/models/gta3.img", resources_test::make_img({{"a.txd", 1, 1}}));
+    auto player = s.write("game/models/player.img", resources_test::make_img({{"torso.dff", 1, 1}}));
+    game.archives = {{"MODELS\\GTA3.IMG", gta3, 3}};
+    game.slots.resize(1);
+    game.slots[0] = {0, 1, 1, 0, -1};
+    s.write("packs/p/player.img/torso.dff", std::string(100 * 2048, 'T'));
+    auto idx = build_index(discover(s.root / "packs", {}), {{"p", true}});
+    StreamingOverrides o(game);
+    o.directory_loaded(idx.get(), 0);
+    o.directories_done(idx.get());
+    game.can_grow = false; // the game allocated its buffer (CStreaming::Init2) before CClothes::Init
+    game.archives.push_back({"MODELS\\PLAYER.IMG", player, 4});
+    CHECK_FALSE(o.request_file_size(1, 1).has_value()); // the game's own size and file
+    std::vector<char> buf(2048);
+    CHECK_FALSE(o.read(0, buf.data(), (4u << 24) | 1u, 1));
+    REQUIRE(o.problems().size() == 1);
+    CHECK(o.problems()[0].problem == "too-big-until-restart");
+}
