@@ -5,6 +5,7 @@
 typedef unsigned char gtasamf_u8;
 typedef unsigned short gtasamf_u16;
 typedef unsigned int gtasamf_u32;
+typedef signed short gtasamf_i16;
 typedef signed int gtasamf_i32;
 #if defined(_MSC_VER)
 typedef unsigned __int64 gtasamf_u64;

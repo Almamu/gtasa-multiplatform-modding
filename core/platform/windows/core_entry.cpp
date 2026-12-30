@@ -10,6 +10,7 @@
 // boundary.
 
 #include <cstdio>
+#include <filesystem>
 #include <string>
 #include <windows.h>
 
@@ -30,6 +31,7 @@
 #include "hook_patch_win32.h"
 #include "pc_game_backend.h"
 #include "pc_ui.h"
+#include "pc_resources.h"
 #endif
 
 #ifndef GTASAMF_CORE_VERSION
@@ -89,6 +91,16 @@ Identification identify_exe(std::optional<Sha256Digest>& exe_sha, std::string& b
 SessionLog::CloseMode g_close_mode = SessionLog::CloseMode::Join;
 #else
 SessionLog::CloseMode g_close_mode = SessionLog::CloseMode::Detach;
+#endif
+
+#if !defined(GTASAMF_EMBEDDED)
+// 008: the game's folder (the exe's), where its relative paths and archives start
+std::filesystem::path exe_folder()
+{
+    wchar_t buf[MAX_PATH];
+    const DWORD n = GetModuleFileNameW(nullptr, buf, MAX_PATH);
+    return n ? std::filesystem::path(std::wstring(buf, n)).parent_path() : std::filesystem::current_path();
+}
 #endif
 
 class Win32Services final : public PlatformServices {
@@ -159,6 +171,8 @@ public:
                                [&table](std::string_view n) { return table.lookup(n); });
         std::vector<HookLogLine> lines;
         for (const HookTarget& t : registry_->targets()) lines.push_back(format_hook_line(t));
+        // 008: the resource packs' hooks (contracts/embed-resources.md), each kind on its own
+        resources_.install(*patcher_, table, exe_folder(), [&lines](const HookLogLine& l) { lines.push_back(l); });
         // 005: the UI, once both of its after-hooks are in
         std::string refused;
         for (HookPointId p : {HookPointId::Menu, HookPointId::Input})
@@ -168,10 +182,14 @@ public:
         return lines;
     }
     mods::GameBackend* game_backend() override { return have_backend_ ? &backend_ : nullptr; }
+    resources::session::Kinds resource_kinds() override { return resources_.kinds(); }
+    resources::StreamingAccess* resource_streaming() override { return resources_.streaming(); }
     std::vector<HookLogLine> remove_hooks() override
     {
         if (!registry_) return {};
         backend_.gang_wars().remove(); // 006: the gang-war replace hooks, if a policy still had them in
+        std::vector<HookLogLine> resource_lines;
+        resources_.remove([&resource_lines](const HookLogLine& l) { resource_lines.push_back(l); }); // 008
         registry_->remove_all();
         const long long frames = game_frames();
         set_dispatch(nullptr);
@@ -181,6 +199,7 @@ public:
         for (const HookTarget& t : registry_->targets())
             if (t.state == TargetState::Removed || t.state == TargetState::RestoreFailed)
                 lines.push_back(format_hook_removed(t, frames));
+        lines.insert(lines.end(), resource_lines.begin(), resource_lines.end());
         return lines;
     }
 #endif
@@ -200,6 +219,7 @@ private:
         if (point == HookPointId::GameShutdown && target == 2) self->ui_.shutdown(true);
         if (point == HookPointId::PerFrame) {
             mods::session::frame(); // 006: the start of CGame::Process
+            resources::session::frame(); // 008: a pending pack change, live
             if (self->per_frame_seen_) return;
             self->per_frame_seen_ = true;
             self->write(LogLevel::Info, "PHASE", "point=per-frame first");
@@ -226,6 +246,7 @@ private:
     PcUi ui_;
     PcGameBackend backend_;
     bool have_backend_ = false;
+    PcResources resources_; // 008
 #endif
 };
 

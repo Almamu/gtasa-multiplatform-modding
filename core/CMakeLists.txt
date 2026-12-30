@@ -60,6 +60,7 @@ set(GTASAMF_CORE_MODS
   common/mods/storage.cpp
   common/mods/mods_session.cpp
   common/ui/ui_mods_window.cpp
+  common/ui/ui_resource_packs.cpp
   common/ui/ui_debug_menu.cpp
   common/ui/ui_notifications.cpp
   common/mods/handles.cpp
@@ -67,12 +68,24 @@ set(GTASAMF_CORE_MODS
   common/mods/host_api.cpp
   common/mods/gang_wars.cpp
   common/mods/game_values.cpp
+  common/resources/packs.cpp
+  common/resources/path_text.cpp
+  common/resources/priority_list.cpp
+  common/resources/index.cpp
+  common/resources/img_directory.cpp
+  common/resources/streaming_overrides.cpp
+  common/resources/loose_files.cpp
+  common/resources/resources_session.cpp
+  common/resources/audio_decode.cpp
+  common/resources/audio_overrides.cpp
   "${_gen}/mods/runtimes_data.inc")
 set(GTASAMF_CORE_MODS_PC
   platform/windows/pc_game_backend.cpp
-  platform/windows/pc_gang_wars.cpp)
+  platform/windows/pc_gang_wars.cpp
+  platform/windows/pc_resources.cpp)
 set(GTASAMF_CORE_UI_EMBED
-  common/ui/ui_embed.cpp)
+  common/ui/ui_embed.cpp
+  common/resources/embed_resource_backend.cpp) # 008: the host's resources table
 if(WIN32)
   list(APPEND GTASAMF_CORE_UI_EMBED platform/windows/ui_guard_win32.cpp) # SEH for panels (T023)
 endif()

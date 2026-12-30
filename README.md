@@ -11,7 +11,9 @@ The framework starts, identifies the game and either becomes ready or refuses sa
 game's symbols it hooks the game's lifecycle (spec 004), shows its menu notice and window (spec 005),
 and runs **WebAssembly mods** ([spec 006](specs/006-wasm-mod-runtime/spec.md)): compiled ones
 (C, C++, Rust) and scripts (Lua 5.5, JavaScript), against a versioned host interface
-([reference](docs/api/host-interface-v1.md)). Supported builds:
+([reference](docs/api/host-interface-v1.md)). **Resource packs** ([spec 008](specs/008-resource-packs/spec.md),
+[guide](docs/modding/resource-packs.md)) replace or add the game's models, textures, sounds and radio
+tracks without code, in a priority order set in the window. Supported builds:
 [docs/support-matrix.md](docs/support-matrix.md).
 
 - **PC (retail 1.0)** ([spec 001](specs/001-pc-bootstrap/spec.md)): an ASI loader starts the core

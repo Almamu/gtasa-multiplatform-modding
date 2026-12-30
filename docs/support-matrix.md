@@ -51,6 +51,20 @@ sa_modern. PS2's differences are reported for when PS2 is supported
 | sa_modern, Linux x86-64 | supported (verified 2026-12-29: G6, G7 in game) |
 | retail PC 1.0, sa_modern Windows and macOS | pending (G7 in game) |
 
+## Resource packs (spec 008)
+
+Packs in `resourcepacks/`, mods' `resources/` and modloader's mod folders (`modloader/`, unless modloader is installed) ([guide](modding/resource-packs.md)), per kind of asset; files are matched by name.
+A kind is available only when every game point it needs resolves; the `PACKS` log line names those
+that aren't.
+
+| Target | archives (`.img` entries) | loose files | sounds | tracks |
+|---|---|---|---|---|
+| host tests (Linux x86-64) | supported (the core's logic: index, remap, reads; 2026-12-29) | supported (2026-12-29) | supported (decode, keys; 2026-12-29) | supported (decode, cache; 2026-12-29) |
+| retail PC 1.0 | built (MSVC x86, 2026-12-29), R1 pending | built, R1 pending | built, R4 pending | built (Ogg only), R4 pending |
+| sa_modern | pending (T037–T039) | pending | pending | pending |
+
+Verification: [verification/resource-packs.md](verification/resource-packs.md) (quickstart R1–R7).
+
 ## sa_modern (embedded)
 
 | Target | bootstrap | UI | mods | How it was verified |

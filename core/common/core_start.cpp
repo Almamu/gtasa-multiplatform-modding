@@ -13,6 +13,7 @@
 #endif
 
 #if defined(GTASAMF_EMBEDDED)
+#include "common/resources/embed_resource_backend.h"
 #include "common/ui/ui_embed.h"
 #endif
 
@@ -125,9 +126,27 @@ gtasamf_i32 CoreSession::start(const gtasamf_loader_info* info)
 #endif
     };
     if (id.decision.outcome == CoreOutcome::Ready)
-        if (auto paths = services_.mod_paths(*info))
+        if (auto paths = services_.mod_paths(*info)) {
             mods::session::start(*paths, mods::dev_mode_requested(paths->state_dir), mods_backend(),
                                  [this](LogLevel l, const char* e, const std::string& m) { services_.write(l, e, m); });
+            // 008: the resource packs, after the mods (their resources/ folders)
+            std::error_code ec;
+#if defined(GTASAMF_EMBEDDED)
+            const resources::session::Kinds kinds = resources::embed::kinds(); // the host's resources table
+            resources::StreamingAccess* streaming = resources::embed::streaming();
+            const std::filesystem::path game_root = resources::embed::game_dir().value_or(std::filesystem::current_path(ec));
+#else
+            const resources::session::Kinds kinds = services_.resource_kinds(); // the PC hooks that went in
+            resources::StreamingAccess* streaming = services_.resource_streaming();
+            const std::filesystem::path game_root = std::filesystem::current_path(ec);
+#endif
+            resources::session::Paths rp{paths->mods_dir.parent_path() / "resourcepacks", paths->state_dir, game_root};
+            rp.modloader_dir = paths->mods_dir.parent_path() / "modloader"; // next to mods/, as modloader keeps it
+            resources::session::start(rp, kinds, mods::session::mod_resources(),
+                                      mods::session::active_mod_ids(),
+                                      [this](LogLevel l, const char* e, const std::string& m) { services_.write(l, e, m); });
+            resources::session::set_streaming(streaming);
+        }
     if (id.decision.outcome == CoreOutcome::Ready)
         services_.write(LogLevel::Info, "STARTUP_OUTCOME", "ready");
     else
@@ -144,6 +163,7 @@ void CoreSession::stop()
     shutdown_done_ = true;
     if (state_.state() == CoreState::Loaded) return; // never started: nothing was opened
     services_.log_sync(); // the lines queued so far, then SHUTDOWN, written before stop returns
+    resources::session::stop(); // 008: the reader thread joined before the hooks go
     mods::session::stop(); // 006: on_unloading, MOD_UNLOADED, MOD_STATS before the hooks go
 #if !defined(GTASAMF_EMBEDDED)
     // 004: every hook removed (and checked) before SHUTDOWN
