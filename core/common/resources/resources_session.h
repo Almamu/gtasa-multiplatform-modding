@@ -33,11 +33,16 @@ struct Paths {
     std::filesystem::path modloader_dir;
 };
 
+// The build's call into the game's IDE loader (CFileLoader::LoadObjectTypes); false if it couldn't.
+using IdeLoader = std::function<bool(const std::filesystem::path& file)>;
+
 // What this build can serve (research R9); a kind left out is logged unavailable with its reason.
 struct Kinds {
     bool archives = false, loose = false, sounds = false, tracks = false;
     bool tracks_as_wav = false; // the build plays replacement tracks only as WAV (the track cache, Android)
     bool tracks_ogg_only = false; // the build streams replacement tracks only as Ogg Vorbis (retail PC)
+    bool ide = false;  // the build can load a pack's IDE files with the game's loader
+    IdeLoader load_ide; // that loader (with ide)
     std::string unavailable; // "kind:reason,..."
 };
 
@@ -54,6 +59,7 @@ const Index* index();
 void set_streaming(StreamingAccess* access); // the build's streaming table (archives kind)
 StreamingOverrides* streaming();              // nullptr without the archives kind
 void directory_loaded(int image);             // CStreaming::LoadCdDirectory(char const*,int), after
+void directories_begin();                     // CStreaming::LoadCdDirectory(), before: the packs' IDE files
 void directories_done();                      // CStreaming::LoadCdDirectory(), after
 // RwStreamOpen / CFileMgr::OpenFile, before: the pack file to open instead, or nothing.
 std::optional<std::filesystem::path> open_path(std::string_view path, std::string_view mode);

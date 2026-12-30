@@ -104,10 +104,30 @@ On retail PC, a track must be **Ogg Vorbis**. A WAV track is reported in the log
 track plays. sa_modern takes both. A replaced track keeps the original's beat data, which the dance
 and lowrider minigames score by.
 
+### Archives (`.img`) in your pack
+
+You can also ship your files inside `.img` archives, as big texture packs do. gtasamf reads the
+archive's entries by name, the same as loose files. Your loose files win over your archives' entries.
+Among your archives, one named `gta3.img` comes first, then `gta_int.img`, then the others. An archive
+named `player.img` holds clothes. No game file is replaced: the game's own archives stay as they are.
+
+A `.txt` file in your pack can order your archives and add an IDE file, with modloader's lines:
+
+```text
+IMG DATA/MAPS/my_textures.img
+IDE DATA/MAPS/txdp.ide
+```
+
+Only the file names matter, so `my_textures.img` and `txdp.ide` can sit anywhere in your pack. `IMG`
+lines put your archives in that order, after `gta3.img` and `gta_int.img`. An `IDE` line makes the game
+read that IDE file as one of its own, at start, before it reads its archives. Texture packs use this for
+their texture-parent (`txdp`) lists.
+
 ### What isn't read
 
-Data files (`.dat`, `.ide`, `.ipl`, `.cfg`, `.scm`, ...) aren't supported yet. The log lists them,
-and the game uses its own. Other files are listed as unknown.
+Other data files (`.dat`, `.ipl`, `.cfg`, `.scm`, and `.ide` files no `IDE` line names) aren't supported
+yet. The log lists them, and the game uses its own. Other files are listed as unknown, except `.txt`
+files.
 
 ## modloader mods
 

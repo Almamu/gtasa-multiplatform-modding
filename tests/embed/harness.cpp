@@ -741,6 +741,13 @@ void cd_complete(gtasamf_i32, gtasamf_i32 error)
     ++completions;
     completion_errors += error;
 }
+int ides = 0;
+std::string last_ide;
+void load_ide(const char* path)
+{
+    ++ides;
+    last_ide = path;
+}
 
 // a VER2 archive with one entry, infernus.txd at sector 1 (one sector)
 std::string img()
@@ -775,6 +782,8 @@ int run_resources()
     std::ofstream(base / "resourcepacks" / "p" / "models" / "gta3.img" / "infernus.txd", std::ios::binary)
         << std::string(5000, 'X'); // three sectors
     std::ofstream(base / "resourcepacks" / "p" / "models" / "hud.txd", std::ios::binary) << "hud";
+    std::ofstream(base / "resourcepacks" / "p" / "loader.txt") << "IDE DATA/MAPS/extra.ide\n";
+    std::ofstream(base / "resourcepacks" / "p" / "extra.ide") << "txdp\nend\n";
     const std::string game_dir = (base / "game").string();
 
     using namespace fake_streaming;
@@ -794,6 +803,7 @@ int run_resources()
     r.buffer_grow = &buffer_grow;
     r.slot_for_name = &slot_for_name;
     r.cd_complete = &cd_complete;
+    r.load_ide = &load_ide;
     gtasamf_embed_game g;
     std::memset(&g, 0, sizeof g);
     g.struct_size = sizeof g;
@@ -804,6 +814,8 @@ int run_resources()
     char out[1024];
     check(gtasamf_embed_open_path("models\\hud.txd", "rb", out, sizeof out) == 0, "before start: nothing served");
     check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "start returns ready");
+    gtasamf_embed_cd_directories_begin();
+    check(ides == 1 && last_ide.find("extra.ide") != std::string::npos, "the pack's IDE file went to the game's loader");
     gtasamf_embed_cd_directory_loaded(0);
     gtasamf_embed_cd_directories_done();
     check(slots[2].size == 3 && slots[2].posn == 1 && slots[2].image == 0, "the entry keeps its place, three sectors");

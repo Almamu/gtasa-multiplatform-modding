@@ -24,7 +24,9 @@ const char* const kCdStreamSync = GTASAMF_SYMBOL("CdStreamSync(int)", "?CdStream
 const char* const kRequestFile =
     GTASAMF_SYMBOL("CStreaming::RequestFile(int,int,int,int,int)", "?RequestFile@CStreaming@@SAXHHHHH@Z");
 const char* const kRwStreamOpen = "RwStreamOpen";
-const char* const kOpenFile = GTASAMF_SYMBOL("CFileMgr::OpenFile(char const*,char const*)", "?OpenFile@CFileMgr@@SAHPBD0@Z");
+// the game's statically linked fopen: CFileMgr::OpenFile is `return fopen(...)`, compiled to a tail jump
+// (its first byte E9, nothing to hook there), so the opens it makes are caught where they land
+const char* const kOpenFile = "fopen";
 // data
 const char* const kInfoForModel =
     GTASAMF_SYMBOL("CStreaming::ms_aInfoForModel", "?ms_aInfoForModel@CStreaming@@2PAVCStreamingInfo@@A");
@@ -35,6 +37,8 @@ const char* const kBuffer = GTASAMF_SYMBOL("CStreaming::ms_pStreamingBuffer", "?
 const char* const kGetModelInfo =
     GTASAMF_SYMBOL("CModelInfo::GetModelInfo(char const*,int*)", "?GetModelInfo@CModelInfo@@SAPAVCBaseModelInfo@@PBDPAH@Z");
 const char* const kFindTxdSlot = GTASAMF_SYMBOL("CTxdStore::FindTxdSlot(char const*)", "?FindTxdSlot@CTxdStore@@SAHPBD@Z");
+const char* const kLoadObjectTypes =
+    GTASAMF_SYMBOL("CFileLoader::LoadObjectTypes(char const*)", "?LoadObjectTypes@CFileLoader@@SAXPBD@Z");
 // sounds (Audio/AEPCBankLoader.cpp) and tracks (Audio/AEPCTrackLoader.cpp, AEDataStream.cpp)
 const char* const kGetSoundBuffer =
     GTASAMF_SYMBOL("CAEMP3BankLoader::GetSoundBuffer(unsigned short,short,unsigned int*,unsigned short*)",
@@ -77,6 +81,8 @@ std::int32_t* g_buffer_size = nullptr;
 char** g_buffer = nullptr;
 using GetModelInfoFn = void*(__cdecl*)(const char* name, int* index);
 using FindTxdSlotFn = int(__cdecl*)(const char* name);
+using LoadObjectTypesFn = void(__cdecl*)(const char* file);
+LoadObjectTypesFn g_load_object_types = nullptr;
 GetModelInfoFn g_get_model_info = nullptr;
 FindTxdSlotFn g_find_txd_slot = nullptr;
 std::filesystem::path g_root;
@@ -144,7 +150,7 @@ using CdStreamReadFn = int(__cdecl*)(int, void*, unsigned int, unsigned int);
 using CdStreamStatusFn = int(__cdecl*)(int);
 using RequestFileFn = void(__cdecl*)(int, int, int, int, int);
 using RwStreamOpenFn = void*(__cdecl*)(int, int, const void*);
-using OpenFileFn = int(__cdecl*)(const char*, const char*);
+using OpenFileFn = void*(__cdecl*)(const char*, const char*); // FILE* fopen(const char*, const char*)
 LoadCdDirectoryFileFn g_load_cd_directory_file = nullptr;
 LoadCdDirectoryFn g_load_cd_directory = nullptr;
 CdStreamReadFn g_cd_stream_read = nullptr;
@@ -160,8 +166,11 @@ void __cdecl load_cd_directory_file_detour(const char* name, int image)
     g_load_cd_directory_file(name, image);
     rs::directory_loaded(image);
 }
+// before and after: the packs' IDE files go in first (the game read gta.dat's; the directories need their
+// texture parents), then the game reads the directories and the core adjusts the slots
 void __cdecl load_cd_directory_detour()
 {
+    rs::directories_begin();
     g_load_cd_directory();
     rs::directories_done();
 }
@@ -202,7 +211,7 @@ void* __cdecl rw_stream_open_detour(int type, int access, const void* data)
         }
     return g_rw_stream_open(type, access, data);
 }
-int __cdecl open_file_detour(const char* path, const char* mode)
+void* __cdecl open_file_detour(const char* path, const char* mode)
 {
     if (path && mode)
         if (std::optional<std::filesystem::path> p = rs::open_path(path, mode)) {
@@ -377,6 +386,17 @@ void PcResources::install(CodePatcher& patcher, const SymbolTable& table, const 
         add_unavailable("tracks:data-missing");
     }
     kinds_.tracks_ogg_only = true; // CAEStreamThread::Service plays game tracks with CAEVorbisDecoder only
+    // IDE files: the game's own loader, called before its directories are read (with the archives kind)
+    g_load_object_types = reinterpret_cast<LoadObjectTypesFn>(data_at<void>(table, kLoadObjectTypes));
+    kinds_.ide = kinds_.archives && g_load_object_types;
+    if (kinds_.ide)
+        kinds_.load_ide = [](const std::filesystem::path& file) {
+            const std::string s = file.string(); // the ANSI path CFileMgr::OpenFile takes
+            g_load_object_types(s.c_str());
+            return true;
+        };
+    else
+        add_unavailable(kinds_.archives ? "ide:no-symbol" : "ide:needs-archives");
     kinds_.unavailable = unavailable;
 
     for (HookRegistry* r : {archives_.get(), loose_.get(), sounds_.get(), tracks_.get()})

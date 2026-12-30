@@ -92,6 +92,7 @@ struct Wanted {
     std::uint32_t posn = 0, sectors = 0;
     std::filesystem::path file;
     std::string key;
+    std::uint64_t offset = 0;
 };
 
 } // namespace
@@ -117,7 +118,7 @@ void StreamingOverrides::directory_loaded(const Index* index, int image)
         if (e == by_name.end()) continue; // another archive's, added (directories_done), or a loose file
         auto s = slot_at.find(e->second->posn);
         if (s == slot_at.end()) continue; // an earlier archive's name, or not a streaming slot's
-        Record r{s->second, image, e->second->posn, sectors_of(f.file->size), f.file->path, key};
+        Record r{s->second, image, e->second->posn, sectors_of(f.file->size), f.file->path, key, f.file->offset};
         if (r.sectors > access_.buffer_sectors()) access_.grow_buffer(r.sectors);
         apply(r.slot, r);
         records_[read_position(image, r.posn)] = r;
@@ -157,7 +158,7 @@ void StreamingOverrides::directories_done(const Index* index)
                 continue;
             }
             const std::uint32_t at = read_position(img->second, entry->posn);
-            if (!records_.count(at)) records_[at] = Record{-1, img->second, entry->posn, sectors, f.file->path, key};
+            if (!records_.count(at)) records_[at] = Record{-1, img->second, entry->posn, sectors, f.file->path, key, f.file->offset};
             continue;
         }
         if (f.file->kind != AssetKind::Named || matched_.count(key)) continue;
@@ -168,7 +169,7 @@ void StreamingOverrides::directories_done(const Index* index)
         const ImgDirectory* dir = archives > 0 ? directory(0) : nullptr; // added to the first archive
         if (!dir) continue;
         std::uint32_t& next = next_added_.try_emplace(0, dir->end_sector).first->second;
-        Record r{slot, 0, next, sectors, f.file->path, key};
+        Record r{slot, 0, next, sectors, f.file->path, key, f.file->offset};
         next += sectors;
         if (r.sectors > access_.buffer_sectors()) access_.grow_buffer(r.sectors);
         apply(slot, r);
@@ -208,10 +209,10 @@ int StreamingOverrides::remap(const Index* index)
                 if (named) {
                     if (s == slot_at.end()) continue; // not where the game streams this name from
                     chosen.insert(key);
-                    want[s->second] = Wanted{s->second, image, e->second->posn, sectors, f.file->path, key};
+                    want[s->second] = Wanted{s->second, image, e->second->posn, sectors, f.file->path, key, f.file->offset};
                 } else if (s == slot_at.end()) {
                     positional[read_position(image, e->second->posn)] =
-                        Record{-1, image, e->second->posn, sectors, f.file->path, key};
+                        Record{-1, image, e->second->posn, sectors, f.file->path, key, f.file->offset};
                 }
             }
         }
@@ -220,8 +221,8 @@ int StreamingOverrides::remap(const Index* index)
         for (const auto& [at, r] : records_) {
             if (r.slot < 0 || chosen.count(r.key) || want.count(r.slot)) continue;
             const IndexedFile* f = index->find(r.key);
-            if (f && f->file->path == r.file && sectors_of(f->file->size) == r.sectors)
-                want[r.slot] = Wanted{r.slot, r.image, r.posn, r.sectors, r.file, r.key};
+            if (f && f->file->path == r.file && f->file->offset == r.offset && sectors_of(f->file->size) == r.sectors)
+                want[r.slot] = Wanted{r.slot, r.image, r.posn, r.sectors, r.file, r.key, r.offset};
         }
     }
     build_predecessors();
@@ -234,7 +235,7 @@ int StreamingOverrides::remap(const Index* index)
             continue;
         }
         auto w = want.find(r.slot);
-        if (w != want.end() && w->second.file == r.file && w->second.sectors == r.sectors) {
+        if (w != want.end() && w->second.file == r.file && w->second.offset == r.offset && w->second.sectors == r.sectors) {
             want.erase(w);
             continue;
         }
@@ -260,7 +261,7 @@ int StreamingOverrides::remap(const Index* index)
             problems_.push_back({w.key, "too-big-until-restart"});
             continue;
         }
-        Record r{slot, w.image, w.posn, w.sectors, w.file, w.key};
+        Record r{slot, w.image, w.posn, w.sectors, w.file, w.key, w.offset};
         apply(slot, r);
         records_[read_position(w.image, w.posn)] = r;
     }
@@ -277,7 +278,7 @@ bool StreamingOverrides::read(int channel, void* buffer, std::uint32_t posn, std
     {
         std::lock_guard<std::mutex> lock(mutex_);
         channels_[channel] = Channel::Busy;
-        jobs_.push_back({channel, buffer, it->second.file, sectors});
+        jobs_.push_back({channel, buffer, it->second.file, sectors, it->second.offset});
     }
     cv_.notify_all();
     return true;
@@ -327,6 +328,7 @@ void StreamingOverrides::reader_main()
         const std::size_t capacity = std::size_t(job.sectors) * kSectorBytes;
         bool ok = false;
         std::ifstream f(job.file, std::ios::binary);
+        if (f && job.offset) f.seekg(static_cast<std::streamoff>(job.offset));
         if (f) {
             f.read(static_cast<char*>(job.buffer), static_cast<std::streamsize>(capacity));
             const std::size_t got = static_cast<std::size_t>(f.gcount());

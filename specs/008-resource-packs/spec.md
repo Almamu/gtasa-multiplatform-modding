@@ -15,27 +15,27 @@ spec covers part of what #14 asks; the issue stays open for the rest.
 
 ### Session 2026-12-29
 
-- Q: Which game files can a pack replace or add? â A: **The game's assets**: the entries inside the
+- Q: Which game files can a pack replace or add? → A: **The game's assets**: the entries inside the
   game's archives (models, textures, collisions, animations) and its loose asset files (textures
   outside the archives such as the HUD, fonts and menus), and audio. (Narrowed later this session:
   data files are out for now.)
-- Q: When does a change to the packs (enabling, disabling, reordering) take effect? â A: **Live
+- Q: When does a change to the packs (enabling, disabling, reordering) take effect? → A: **Live
   where possible**: files the game reads again while it runs (textures and models as they stream
   back in) change without a restart; files the game reads only once at start (the HUD and font textures, for example) use
   the new order at the next start, and the player is told which changes wait for a restart.
-- Q: Can a mod ship files too? â A: **Yes, in the same list**: a mod folder may carry game files;
+- Q: Can a mod ship files too? → A: **Yes, in the same list**: a mod folder may carry game files;
   it appears in the priority list as a pack, is ordered with the packs, and is active only while
   its mod is enabled.
-- Q: Are data files in scope? â A: **Not for now; assets only.** Data files (`.dat`, `.ide`,
+- Q: Are data files in scope? → A: **Not for now; assets only.** Data files (`.dat`, `.ide`,
   `.ipl`, handling and the like) stay the game's own; a later spec can add them.
-- Q: Do sounds and music count as assets here? â A: **Yes**: sound effects, radio and mission audio
+- Q: Do sounds and music count as assets here? → A: **Yes**: sound effects, radio and mission audio
   are in scope with models, textures, collisions and animations.
-- Q: Does a pack replace whole audio files or single sounds and tracks inside them? â A: **Single
+- Q: Does a pack replace whole audio files or single sounds and tracks inside them? → A: **Single
   sounds and tracks**: a pack can replace one sound inside a sound-effects bank or one track inside a
   radio stream, and packs that touch different sounds of the same bank combine.
-- Q: Is a newly found pack on or off, and where in the list does it go? â A: **On, at the bottom**:
+- Q: Is a newly found pack on or off, and where in the list does it go? → A: **On, at the bottom**:
   it works at once but never overrides packs the player has already ordered.
-- Q: How does a pack say which archive an entry belongs to, and where do a mod's assets go? â A: **A
+- Q: How does a pack say which archive an entry belongs to, and where do a mod's assets go? → A: **A
   pack mirrors the game's folders, and an archive is a folder named like it**:
   `models/gta3.img/infernus.txd` replaces (or adds) `infernus.txd` in `models/gta3.img`, `models/hud.txd`
   replaces the loose `models/hud.txd`. A mod's assets are in `mods/<id>/resources/`, laid out the same
@@ -56,6 +56,12 @@ spec covers part of what #14 asks; the issue stays open for the rest.
   to `mods/`) is an entry in the same list, first listed in modloader.ini's priority order and off if
   modloader.ini ignores it; its files gtasamf doesn't serve (scripts, data) are counted, not reported
   one by one. When modloader itself is installed (`modloader.asi`), gtasamf leaves the folder to it.
+- Q: Should RoSA (Retexture of San Andreas) work, which ships its assets as `.img` archives and adds
+  archives and an IDE file through modloader loader lines? → A: **Yes, both parts**: a pack's `.img` files
+  are read as containers (their entries served by name from inside them, `player.img`'s kept apart), and
+  the narrow data part RoSA uses comes in: a pack's `.txt` lines `IMG <path>` (an archive's order among
+  the pack's) and `IDE <path>` (an `.ide` file the game's own IDE loader reads before its archives'
+  directories). Other data files stay out (FR-002a).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -214,7 +220,9 @@ effect.
   same sound, the higher pack wins (FR-005). A pack MAY also replace a whole audio file.
 - **FR-002a**: Data files (`.dat`, `.ide`, `.ipl`, handling and the like) MUST stay the game's own
   in this feature: a pack's data file MUST be ignored and reported in the session log as not
-  supported yet.
+  supported yet. The one exception (clarified 2026-12-30): an `.ide` file a loader line (`IDE <path>` in
+  a `.txt` file of the same entry, modloader's convention) names MUST be read by the game's own IDE
+  loader as an additional IDE file, before the game reads its archives' directories (FR-017).
 - **FR-003**: A pack MUST be able to add files the game doesn't have, found by the game under the
   name it asks for.
 - **FR-004**: The game's own files MUST never be modified, moved or rebuilt by the resource layer.
@@ -258,6 +266,11 @@ effect.
   priority order and be off if modloader.ini ignores it. Files in it gtasamf doesn't serve MUST be
   counted (shown and logged), not reported one by one. When modloader itself is installed, gtasamf
   MUST leave that folder to it, and say so in the log.
+- **FR-017**: A pack's `.img` files MUST be read as containers: each entry is served by name as a loose
+  file of that name would be (an entry of a `player.img` as clothes), read from inside the archive. Inside
+  one entry, a loose file MUST win over an archive's entry of the same name, and archives MUST rank as the
+  game registers them: `gta3.img`, then `gta_int.img`, then the order of the entry's `IMG` loader lines,
+  then the rest; an archive entry another file wins over MUST be counted, not reported one by one.
 
 ### Key Entities
 

@@ -13,7 +13,7 @@ function (constitution VIII). Both reach the same core entry with the same argum
 | archives | `CdStreamGetStatus(int)` (`?CdStreamGetStatus@@YAHH@Z`), `CdStreamSync(int)` (`?CdStreamSync@@YAHH@Z`) | `004063e0`, `00406460` | before: the core's channels answered, others go on | `resources_cd_status(ch)`, `resources_cd_sync(ch)` | the same functions |
 | archives | `CStreaming::RequestFile(int,int,int,int,int)` (`?RequestFile@CStreaming@@SAXHHHHH@Z`) | `0040a080` | before | `resources_request_file(&size, posn, image)`: a recorded player.img entry's size | start of `CStreaming::RequestFile` (`streaming.cpp`) |
 | loose | `RwStreamOpen` | `007ecef0` | before | `resources_open_path(path)` → substitute or none | start of `RwStreamOpen` (`bastream.c`) |
-| loose | `CFileMgr::OpenFile(char const*,char const*)` (`?OpenFile@CFileMgr@@SAHPBD0@Z`) | `00538900` | before | the same | start of `CFileMgr::OpenFile` (`FileMgr.cpp`) |
+| loose | `fopen` (the game's statically linked CRT) | `008232d8` | before (a file under the game folder, for reading, that a pack has by name) | the same | start of `CFileMgr::OpenFile` (`FileMgr.cpp`) |
 | sounds | `CAEMP3BankLoader::GetSoundBuffer(unsigned short,short,unsigned int*,unsigned short*)` (`?GetSoundBuffer@CAEMP3BankLoader@@QAEPAXGFPAIPAG@Z`) | `004e0280` | after: the game found its sound; an override's 16-bit mono PCM, size and rate replace it | `resources_sound(bank, sound)` → PCM or none | `CAEMP3BankLoader::GetSoundBuffer` |
 | sounds | `CAEMP3BankLoader::GetLoopOffset(unsigned short,short)` (`?GetLoopOffset@CAEMP3BankLoader@@QAEHGF@Z`) | `004e0380` | after: an override's smpl loop, else from 0 if the game's looped, else -1 | the same | `CAEMP3BankLoader::GetLoopOffset` |
 | sounds | `CAEBankLoader::UpdateVirtualChannels(tVirtualChannelSettings*,short*,short*)` (`?UpdateVirtualChannels@CAEBankLoader@@QAEXPAUtVirtualChannelSettings@@PAF1@Z`) | `004e0450` | not hooked (see below) | — | Android's `UpdateVirtualChannels` |
@@ -27,6 +27,12 @@ Retail data used: `CStreaming::ms_aInfoForModel` (`?ms_aInfoForModel@CStreaming@
 `operator new(unsigned int)` (`??2@YAPAXI@Z`), `operator new[](unsigned int)` (`??_U@YAPAXI@Z`).
 
 **As built on retail (T020, T032)**: every hook is before or after a function start, none replaces a body.
+`CFileMgr::OpenFile` is `return fopen(...)`, compiled to a tail jump (its first byte `E9`, which the hook
+registry refuses as already patched), so the loose kind hooks `fopen` itself, where those opens land
+(found in the first retail run, 2026-12-30). The core uses its own CRT, so its own files don't pass
+through it, and the check is lexical: no file-system call per open. Before the outer `LoadCdDirectory()`
+the core also loads the packs' IDE files with `CFileLoader::LoadObjectTypes(char const*)`
+(`?LoadObjectTypes@CFileLoader@@SAXPBD@Z`, `005b8400`, called, not hooked; the `ide` kind).
 The inner `LoadCdDirectory` runs first and the core then adjusts the slots the game registered (no reimplementation).
 Not hooked, so an override keeps the original's: the virtual-channel lengths (`UpdateVirtualChannels`: a
 replacement much longer or shorter than the original ends early or is cut when out of earshot) and a track's
@@ -57,6 +63,8 @@ append-only). It uses accessors rather than raw layouts, so 64-bit builds keep t
 return PCM for the host to wrap (no `sound_buffer_from_pcm` callback), and tracks return a path for the
 host to stream (no `data_stream_new` or `wave_decoder_new`). The host chooses WAV or Ogg with
 `GTASAMF_EMBED_RES_TRACKS_WAV`. The core entries are listed in `docs/embedding.md` "Resource packs", and
-the embed harness case `resources` drives each one.
+the embed harness case `resources` drives each one. Appended for the `ide` kind (T054): the table's
+`load_ide(path)` (the game's `CFileLoader::LoadObjectTypes`) and the entry
+`gtasamf_embed_cd_directories_begin()`, called at the start of `CStreaming::LoadCdDirectory()`.
 
 Each sa_modern source change names its row above (VIII); the core's start and stop stay exempt.

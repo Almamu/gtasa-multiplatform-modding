@@ -57,11 +57,26 @@ PC a track must be Ogg Vorbis (a WAV track is reported `track-format-not-support
 plays); both work on sa_modern. A replaced track keeps the original's beat data (the dance and lowrider
 games score it by the original's beats).
 
-**Two files with one name** in a pack (`a/infernus.txd` and `b/Infernus.TXD`): the first in byte-wise
-path order is used, the other reported `duplicate`.
+**Archives in a pack** (`.img`, VER2): read as containers. Each visual entry is served by name, as a
+loose file of that name would be, from inside the archive; the entries of a `player.img` are clothes
+(kept apart, as above). A loose file can't be opened from inside an archive, so an archive's `hud.txd`
+doesn't serve `models/hud.txd`. An archive that can't be read is reported `archive-unreadable`.
 
-**Ignored**: everything else (reported `unknown-file`). Data files (`.dat .ide .ipl .cfg .zon .scm
-.rrr`...) are logged as not supported yet.
+**Loader lines** (modloader's convention, in any `.txt` file of the entry, one per line):
+- `IMG <path>`: the archive with that file name ranks among the entry's archives in the lines' order.
+- `IDE <path>`: the `.ide` file with that file name is read by the game's own IDE loader as an
+  additional IDE file, before the game reads its archives' directories (RoSA's `txdp.ide` of texture
+  parents). Lowest-priority entries load first, so a higher entry's definitions are the ones that stay.
+  An `.ide` no line names is a data file (not supported). IDE files are read once, at start.
+
+**Which file wins inside one entry**: a loose file over an archive's entry; then the archives in the
+order the game registers its own (`gta3.img`, then `gta_int.img`), then the `IMG` lines' order, then
+the rest; within each, byte-wise path order. Two loose files with one name (`a/infernus.txd` and
+`b/Infernus.TXD`) are reported `duplicate`; an archive entry another file wins over is only counted
+(`archive_shadowed`), as big archive packs have many.
+
+**Ignored**: everything else (reported `unknown-file`). `.txt` files aren't reported (readmes, loader
+lines). Data files (`.dat .ide .ipl .cfg .zon .scm .rrr`...) are logged as not supported yet.
 
 ## modloader's folder
 

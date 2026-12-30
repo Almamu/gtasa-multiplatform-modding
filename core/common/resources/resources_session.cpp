@@ -23,6 +23,7 @@ struct State {
     StreamingAccess* access = nullptr;
     std::unique_ptr<StreamingOverrides> streaming;
     std::unique_ptr<AudioOverrides> audio;
+    bool ides_loaded = false; // once, before the game reads its archives' directories
     fs::path modloader; // the modloader folder in use, or empty
     std::string modloader_state = "absent"; // used | absent | skipped-modloader-installed
     bool remap_pending = false;
@@ -63,7 +64,10 @@ void rebuild(const char* changed)
                   "id=" + en.id + " kind=" + (en.is_mod ? "mod" : en.is_modloader ? "modloader" : "pack") + " name=" + qstr(en.name) +
                       " files=" + std::to_string(en.files.size()) + " enabled=" + (idx->state[e].enabled ? "1" : "0") +
                       " position=" + std::to_string(e + 1) +
-                      (en.is_modloader ? " not_served=" + std::to_string(en.not_served) : std::string()));
+                      (en.is_modloader ? " not_served=" + std::to_string(en.not_served) : std::string()) +
+                      (en.archives ? " archives=" + std::to_string(en.archives) +
+                                         " archive_shadowed=" + std::to_string(en.archive_shadowed)
+                                   : std::string()));
             for (const Problem& p : en.problems)
                 write(LogLevel::Warn, "PACK_PROBLEM", "id=" + en.id + " file=" + qstr(p.file) + " problem=" + p.problem);
             if (g->kinds.tracks && g->kinds.tracks_ogg_only)
@@ -101,6 +105,7 @@ std::string kinds_list(const Kinds& k)
     add(k.loose, "loose");
     add(k.sounds, "sounds");
     add(k.tracks, "tracks");
+    add(k.ide, "ide");
     return s;
 }
 
@@ -180,6 +185,24 @@ void set_streaming(StreamingAccess* access)
 
 StreamingOverrides* streaming() { return g ? g->streaming.get() : nullptr; }
 
+void directories_begin()
+{
+    if (!g || g->ides_loaded) return;
+    g->ides_loaded = true;
+    const Index* idx = g->holder.current();
+    if (!idx) return;
+    // lowest priority first: a higher entry's definitions are read last, so they're the ones that stay
+    for (std::size_t e = idx->entries.size(); e-- > 0;) {
+        if (!idx->state[e].enabled) continue;
+        for (const AssetFile& f : idx->entries[e].files) {
+            if (f.kind != AssetKind::Ide) continue;
+            const bool ok = g->kinds.ide && g->kinds.load_ide && g->kinds.load_ide(f.path);
+            write(ok ? LogLevel::Info : LogLevel::Warn, "PACK_IDE",
+                  "id=" + idx->entries[e].id + " file=" + qstr(f.entry) + " loaded=" + (ok ? "1" : "0"));
+        }
+    }
+}
+
 void directory_loaded(int image)
 {
     if (g && g->streaming) g->streaming->directory_loaded(g->holder.current(), image);
@@ -232,8 +255,8 @@ void set_order(const std::vector<ListItem>& order, bool in_game)
     save_list(g->paths.state_dir / "resourcepacks.ini", g->order);
     // what applies now and what waits (contracts/window.md)
     g->note = in_game ? "Textures and models change as the game loads them again; sounds at their next play, "
-                        "tracks at their next start. The HUD, fonts and other textures loaded at start change "
-                        "at the next start."
+                        "tracks at their next start. The HUD, fonts and other textures loaded at start, and IDE "
+                        "files, change at the next start."
                       : "";
     rebuild("ui");
     g->remap_pending = true;

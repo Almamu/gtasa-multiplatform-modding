@@ -264,3 +264,40 @@ replacing one slot.
 **Not taken from modloader**: data-file merging and readme reading (data files stay out of scope,
 FR-002a); whole sound or stream paks (packs replace single sounds and tracks); its hot reload by watching
 the folder (the window's change applies live, R6).
+
+## R13. Archives inside packs, and modloader's loader lines (RoSA)
+
+What RoSA Evolved (MixMods, the "October" release) ships in `modloader/`: about 13 GB of `.img`
+archives (`rosa_evolved_a`–`d.img`, `proper_interior_retex.img`, `proper_cutscene_retex.img`), archives
+named like the game's (`gta3.img` 340 MB, `gta_int.img`, `player.img` in "Proper Player Retex"), a
+`txdp.ide` (texture parents: `a51, countn2_gene`...), loader texts (`world_loader.txt`: `IDE
+DATA/MAPS/txdp.ide`, `IMG DATA/MAPS/rosa_evolved_a.IMG`...), two loose `.txd`, and an IMG-limit ASI. Under
+modloader, `std.stream` redirects the game's open of an archive to a mod's archive of the same file name
+(path end first, then file name; `CAbstractStreaming::GetCdStreamPath`), and its data plugin adds the
+loader lines to `gta.dat`, so the new archives are registered after the game's: the game keeps the first
+name it registers, which is why RoSA's `gta3.img` is a reduced copy (it would shadow the new archives'
+textures otherwise).
+
+**Decision** (the user's, 2026-12-30): read a pack's `.img` files as containers instead of registering
+them as archives. Their entries go by name like loose files (R1 revised), served from inside the archive
+(the record carries the offset; the reader seeks). Inside one entry, the same precedence modloader and the
+game produce: loose files first ("ModLoader considers .img files to always have priority below all other
+files", RoSA's readme), then `gta3.img`, `gta_int.img`, the `IMG` lines' order, the rest. No archive is
+registered with the game, so the game's eight-archive limit and the ASI RoSA ships for it don't matter, and
+no archive file is replaced. The `IMG` lines only order archives. The `IDE` lines are the one data part
+taken (FR-002a's exception): before the outer `CStreaming::LoadCdDirectory()` (already hooked; `LoadLevel`
+calls it from `CStreaming::Init` at gta.dat's first IPL line, after its IDE lines, W
+`Core/FileLoader_overlay.cpp`:2895) the core calls the game's `CFileLoader::LoadObjectTypes(char const*)`
+(`005b8400`) for each named `.ide`, lowest-priority entry first; `txdp` lines then create and link the
+texture-parent slots (`CFileLoader::LoadTXDParent`, :1737), and the parents' `.txd` entries are added
+(R2) when the directories are read.
+
+**Measured offline** (the host test `packs: a real modloader folder`, RoSA extracted): 2 entries, 19,753
+keys (19,125 of them inside 10 archives), discovered and indexed in 0.3 s; 113 archive entries shadowed
+inside RoSA by its own files, no problems.
+
+**Not taken**: registering the pack's archives with the game (the eight-archive limit, and `ms_files` is
+fixed-size); replacing a whole game archive by file name (modloader's redirect; the entries-by-name
+reading gives the same result without hiding the game's other entries); `gta.dat` lines other than `IMG`
+and `IDE`. RoSA also needs about 1 GB of streaming memory (its readme: a limit adjuster); that's the
+game's memory setting, not a resource-layer point.

@@ -118,6 +118,14 @@ session::Kinds kinds()
     if (!k.tracks) off("tracks:not-called");
     k.tracks_as_wav = k.tracks && (g_table.calls & GTASAMF_EMBED_RES_TRACKS_WAV) != 0;
     k.tracks_ogg_only = k.tracks && !k.tracks_as_wav; // the pack's file as is: the build's Vorbis decoder
+    k.ide = k.archives && g_table.load_ide != nullptr;
+    if (k.ide)
+        k.load_ide = [](const fs::path& file) {
+            g_table.load_ide(utf8_of(file).c_str());
+            return true;
+        };
+    else
+        off(k.archives ? "ide:not-in-table" : "ide:needs-archives");
     k.unavailable = why;
     return k;
 }
@@ -170,6 +178,8 @@ fs::path resolve_no_case(const fs::path& root, const std::string& relative)
 namespace rs = gtasamf::resources::session;
 
 extern "C" void GTASAMF_CDECL gtasamf_embed_cd_directory_loaded(gtasamf_i32 image) { rs::directory_loaded(image); }
+
+extern "C" void GTASAMF_CDECL gtasamf_embed_cd_directories_begin(void) { rs::directories_begin(); }
 
 extern "C" void GTASAMF_CDECL gtasamf_embed_cd_directories_done(void) { rs::directories_done(); }
 

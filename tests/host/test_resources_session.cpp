@@ -133,3 +133,29 @@ TEST_CASE("resource session: modloader's mods are entries, unless modloader itse
         session::stop();
     }
 }
+
+TEST_CASE("resource session: a pack's IDE files load once, lowest priority first, before the directories")
+{
+    Scratch s;
+    s.write("game/resourcepacks/high/loader.txt", "IDE DATA/MAPS/high.ide\n");
+    s.write("game/resourcepacks/high/high.ide", "txdp\nend\n");
+    s.write("game/resourcepacks/low/loader.txt", "IDE low.ide\n");
+    s.write("game/resourcepacks/low/low.ide", "txdp\nend\n");
+    std::vector<std::string> loaded;
+    session::Kinds kinds;
+    kinds.archives = kinds.ide = true;
+    kinds.load_ide = [&](const std::filesystem::path& f) {
+        loaded.push_back(f.filename().string());
+        return true;
+    };
+    Logged log;
+    session::start({s.root / "game/resourcepacks", s.root / "game/gtasamf", s.root / "game"}, kinds, {}, {}, log.sink());
+    CHECK(log.has("PACKS", "kinds=archives,ide"));
+    session::directories_begin();
+    session::directories_begin(); // once
+    REQUIRE(loaded.size() == 2);
+    CHECK(loaded[0] == "low.ide");
+    CHECK(loaded[1] == "high.ide");
+    CHECK(log.has("PACK_IDE", "id=high file=\"high.ide\" loaded=1"));
+    session::stop();
+}

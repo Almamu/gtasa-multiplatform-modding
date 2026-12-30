@@ -20,6 +20,8 @@ enum class AssetKind {
     Archive, // an entry of an archive the game keeps apart, in a folder named like it: player.img/coach.dff
     Sound,   // <PAK>/Bank_N/sound_N.(wav|ogg), anywhere in the entry
     Track,   // <PAK>/Track_N.(ogg|wav), anywhere in the entry
+    Ide,     // an .ide file an IDE line of the entry's .txt files names (modloader's loader lines): loaded
+             // with the game's own IDE loader before the archives' directories are read
 };
 
 struct AssetFile {
@@ -31,8 +33,10 @@ struct AssetFile {
     std::string entry;   // Named and Archive: the file name, lower case, "infernus.txd"
     std::string pak;     // sounds and tracks: the pak's name, lower case
     int bank = 0, sound = 0, track = 0; // 1-based, as the path spells them
-    std::filesystem::path path;         // the file
+    std::filesystem::path path;         // the file (for an archive's entry: the archive)
     std::uint64_t size = 0;
+    std::uint64_t offset = 0;           // an archive's entry: its first byte in `path`
+    bool in_archive = false;            // an entry of an .img in the pack (not a loose file of its own)
 };
 
 struct Problem {
@@ -46,6 +50,8 @@ struct Entry {
     bool is_mod = false;
     bool is_modloader = false;       // a mod folder in modloader/
     std::size_t not_served = 0;      // modloader mods: files gtasamf doesn't serve (scripts, data...), counted
+    std::size_t archives = 0;        // .img files read as containers
+    std::size_t archive_shadowed = 0; // archive entries another file of the same entry has (counted)
     int modloader_priority = 50;     // modloader.ini's (1-100), for the first time it's listed
     bool modloader_ignored = false;  // modloader.ini ignores it: listed off the first time
     std::filesystem::path folder;

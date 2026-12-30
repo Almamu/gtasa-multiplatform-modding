@@ -54,3 +54,11 @@ itself **not** installed. **Expect** the mod's car in game; `PACKS ... modloader
 id=modloader:<mod> kind=modloader ... not_served=2`; the ignored mod listed off; the window's
 "modloader" tag. Then put `modloader.asi` in the game folder: **expect** `modloader=skipped-modloader-installed`
 and no `modloader:` entries (modloader loads them itself).
+
+**With RoSA Evolved** (T057; `C:\gtasa-test\rosa1-game`, a copy of the retail test game without its mods,
+RoSA's `modloader/` folder as shipped, modloader not installed): **expect** `PACK_FOUND
+id=modloader:RoSA Project Evolved ... archives=9`, `PACK_IDE ... file="txdp.ide" loaded=1`, `PACK_ARCHIVES
+overridden=` in the thousands, the opening scene's textures RoSA's against the baseline screenshot, and the
+hashes of `models\gta3.img`, `gta_int.img`, `player.img`, `data\gta.dat` and `models\generic\vehicle.txd`
+unchanged after quitting. Offline first: `GTASAMF_REAL_MODLOADER_DIR=<rosa>/modloader` with the host
+test `packs: a real modloader folder` (research R13).

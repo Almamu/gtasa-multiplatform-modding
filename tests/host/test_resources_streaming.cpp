@@ -199,3 +199,23 @@ TEST_CASE("streaming: a name goes to the first archive that has it, as the game 
     CHECK(o.overridden_count() == 2);
     CHECK(o.problems().empty());
 }
+
+TEST_CASE("streaming: an entry of an archive in a pack is read from inside it")
+{
+    World w;
+    // the pack's archive: b.dff at its sector 2 for 3 sectors (filled with 'b'), after a's
+    w.s.write("packs/p/mine.img", resources_test::make_img({{"a.txd", 1, 1}, {"b.dff", 2, 3}}));
+    auto idx = build_index(discover(w.s.root / "packs", {}), {{"p", true}});
+    StreamingOverrides o(w.game);
+    o.directory_loaded(idx.get(), 0);
+    o.directories_done(idx.get());
+    CHECK(w.game.slots[1].size == 3);
+    std::vector<char> buf(3 * 2048, 'x');
+    REQUIRE(o.read(0, buf.data(), (3u << 24) | 3u, 3));
+    CHECK(o.sync(0) == 0);
+    CHECK(buf[0] == 'b');
+    CHECK(buf[3 * 2048 - 1] == 'b'); // the whole entry, nothing of the next
+    REQUIRE(o.read(0, buf.data(), (3u << 24) | 1u, 1)); // a.txd: 1 sector from sector 1
+    CHECK(o.sync(0) == 0);
+    CHECK(buf[0] == 'a');
+}

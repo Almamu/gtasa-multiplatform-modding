@@ -1,6 +1,8 @@
 // Spec 008: finding packs and classifying their files (contracts/pack-format.md).
 #include "common/resources/packs.h"
 
+#include "common/resources/img_directory.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
@@ -223,10 +225,54 @@ bool parse_pack_ini(std::string_view text, Entry& entry)
     return true;
 }
 
+namespace {
+
+std::string read_text(const fs::path& p, std::size_t limit)
+{
+    std::ifstream f(p, std::ios::binary);
+    std::string s(limit + 1, '\0');
+    f.read(s.data(), static_cast<std::streamsize>(s.size()));
+    s.resize(static_cast<std::size_t>(f.gcount()));
+    return s.size() > limit ? std::string() : s;
+}
+
+std::string file_name_of(std::string_view path)
+{
+    const std::string n = normalise_path(path);
+    const std::size_t slash = n.rfind('/');
+    return slash == std::string::npos ? n : n.substr(slash + 1);
+}
+
+// modloader's loader lines in a .txt file ("IMG DATA/MAPS/x.IMG", "IDE DATA/MAPS/x.ide"): the file names
+// they give, in order
+void loader_lines(const std::string& text, std::vector<std::string>& img, std::vector<std::string>& ide)
+{
+    std::istringstream in(text);
+    std::string line;
+    while (std::getline(in, line)) {
+        std::string_view l = trim(line);
+        if (l.size() < 5 || (l[3] != ' ' && l[3] != '\t')) continue;
+        const std::string tag = lower(l.substr(0, 3));
+        const std::string target = file_name_of(trim(l.substr(4)));
+        if (target.empty()) continue;
+        if (tag == "img" && ends_with(target, ".img")) img.push_back(target);
+        if (tag == "ide" && ends_with(target, ".ide")) ide.push_back(target);
+    }
+}
+
+struct Candidate {
+    AssetFile file;
+    std::string rel;    // the file (for an archive's entry: the archive), for the order and problems
+    int rank = 0;       // 0: a loose file; then archives: gta3.img, gta_int.img, IMG-line order, others
+};
+
+} // namespace
+
 void scan(Entry& entry)
 {
     entry.files.clear();
     entry.problems.clear();
+    entry.not_served = entry.archives = entry.archive_shadowed = 0;
     std::error_code ec;
     std::vector<std::pair<std::string, fs::path>> found; // relative path, file
     for (fs::recursive_directory_iterator it(entry.folder, fs::directory_options::skip_permission_denied, ec), end;
@@ -235,34 +281,103 @@ void scan(Entry& entry)
         found.emplace_back(fs::relative(it->path(), entry.folder, ec).generic_string(), it->path());
     }
     std::sort(found.begin(), found.end()); // byte-wise path order: the first of two same keys wins
-    std::map<std::string, bool> seen;
+
+    // the loader lines first: they say which .ide files load and the archives' order
+    std::vector<std::string> img_lines, ide_lines;
+    for (const auto& [rel, path] : found)
+        if (ends_with(lower(rel), ".txt")) loader_lines(read_text(path, 256 * 1024), img_lines, ide_lines);
+    auto archive_rank = [&](const std::string& name) {
+        if (name == "gta3.img") return 1; // the order the game registers them in: the first keeps a name
+        if (name == "gta_int.img") return 2;
+        for (std::size_t i = 0; i < img_lines.size(); ++i)
+            if (img_lines[i] == name) return 3 + int(i);
+        return 1000;
+    };
+
+    std::vector<Candidate> cands;
+    auto not_served = [&](const std::string& rel, const std::string& problem) {
+        // a modloader mod holds much gtasamf doesn't serve (scripts, data, readmes): counted
+        if (entry.is_modloader && (problem == "unknown-file" || problem == "data-file-not-supported"))
+            ++entry.not_served;
+        else if (!problem.empty())
+            entry.problems.push_back({rel, problem});
+    };
     for (const auto& [rel, path] : found) {
-        if (lower(rel) == "pack.ini") {
-            std::ifstream f(path, std::ios::binary);
-            std::ostringstream s;
-            s << f.rdbuf();
-            if (s.str().size() <= 16 * 1024) parse_pack_ini(s.str(), entry);
+        const std::string low = lower(rel);
+        if (low == "pack.ini") {
+            const std::string text = read_text(path, 16 * 1024);
+            if (!text.empty()) parse_pack_ini(text, entry);
+            continue;
+        }
+        const std::string name = file_name_of(low);
+        if (ends_with(low, ".txt")) { // readmes and loader lines: nothing to serve
+            if (entry.is_modloader) ++entry.not_served;
+            continue;
+        }
+        if (ends_with(low, ".ide")) {
+            if (std::find(ide_lines.begin(), ide_lines.end(), name) == ide_lines.end()) {
+                not_served(rel, "data-file-not-supported"); // only IDE files a loader line names
+                continue;
+            }
+            Candidate c;
+            c.file.kind = AssetKind::Ide;
+            c.file.entry = name;
+            c.file.key = "ide|" + entry.id + "|" + low; // each entry's own: they all load
+            c.file.path = path;
+            c.file.size = static_cast<std::uint64_t>(fs::file_size(path, ec));
+            c.rel = rel;
+            cands.push_back(std::move(c));
+            continue;
+        }
+        if (ends_with(low, ".img")) {
+            // an archive: its entries by name, served from inside it (player.img's kept apart)
+            std::optional<ImgDirectory> dir = read_img_directory(path);
+            if (!dir) {
+                entry.problems.push_back({rel, "archive-unreadable"});
+                continue;
+            }
+            ++entry.archives;
+            const bool player = name == "player.img" || name == "player_img.img";
+            for (const ImgEntry& e : dir->entries) {
+                if (e.name.empty() || e.size == 0 || !is_visual(e.name)) continue;
+                Candidate c;
+                c.file.kind = player ? AssetKind::Archive : AssetKind::Named;
+                c.file.entry = e.name;
+                c.file.archive = player ? "player.img" : std::string();
+                c.file.key = (player ? "player.img|" : "name|") + e.name;
+                c.file.path = path;
+                c.file.offset = std::uint64_t(e.posn) * 2048;
+                c.file.size = std::uint64_t(e.size) * 2048;
+                c.file.in_archive = true;
+                c.rel = rel;
+                c.rank = archive_rank(name);
+                cands.push_back(std::move(c));
+            }
             continue;
         }
         std::string problem, warning;
         std::optional<AssetFile> a = classify(rel, problem, warning);
         if (!a) {
-            // a modloader mod holds much gtasamf doesn't serve (scripts, data, readmes): counted
-            if (entry.is_modloader && (problem == "unknown-file" || problem == "data-file-not-supported"))
-                ++entry.not_served;
-            else if (!problem.empty())
-                entry.problems.push_back({rel, problem});
+            not_served(rel, problem);
             continue;
         }
         if (!warning.empty()) entry.problems.push_back({rel, warning});
-        if (seen.count(a->key)) {
-            entry.problems.push_back({rel, "duplicate"});
-            continue;
-        }
-        seen[a->key] = true;
         a->path = path;
         a->size = static_cast<std::uint64_t>(fs::file_size(path, ec));
-        entry.files.push_back(std::move(*a));
+        cands.push_back({std::move(*a), rel, 0});
+    }
+    // loose files before archives' entries (modloader's rule), then the archives in the game's order;
+    // the path order within each
+    std::stable_sort(cands.begin(), cands.end(), [](const Candidate& a, const Candidate& b) { return a.rank < b.rank; });
+    std::map<std::string, bool> seen;
+    for (Candidate& c : cands) {
+        if (seen.count(c.file.key)) {
+            if (c.file.in_archive) ++entry.archive_shadowed; // common in a big archive pack: counted
+            else entry.problems.push_back({c.rel, "duplicate"});
+            continue;
+        }
+        seen[c.file.key] = true;
+        entry.files.push_back(std::move(c.file));
     }
 }
 

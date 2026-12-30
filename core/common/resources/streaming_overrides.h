@@ -67,6 +67,7 @@ private:
         std::uint32_t posn = 0, sectors = 0;
         std::filesystem::path file;
         std::string key;
+        std::uint64_t offset = 0; // the first byte in `file` (an entry of an archive in a pack)
     };
     struct Original {
         int image = 0;
@@ -78,6 +79,7 @@ private:
         void* buffer;
         std::filesystem::path file;
         std::uint32_t sectors;
+        std::uint64_t offset;
     };
     enum class Channel { Idle, Busy, Done, Failed };
 

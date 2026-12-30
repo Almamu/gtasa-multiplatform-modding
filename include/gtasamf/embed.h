@@ -142,6 +142,9 @@ typedef struct gtasamf_embed_resources {
     /* optional: a channel the core read for is done (0 ok, 1 error), for a CdStream that waits on
        completions rather than polling CdStreamGetStatus; called on the core's reader thread */
     void (*cd_complete)(gtasamf_i32 channel, gtasamf_i32 error);
+    /* optional: the game's IDE loader (CFileLoader::LoadObjectTypes) for a pack's IDE file (UTF-8 path);
+       called from gtasamf_embed_cd_directories_begin. NULL: packs' IDE files aren't loaded */
+    void (*load_ide)(const char* path);
 } gtasamf_embed_resources;
 
 typedef struct gtasamf_embed_game {
@@ -264,6 +267,8 @@ void GTASAMF_CDECL gtasamf_embed_after_hud_draw(gtasamf_i32 screen_w, gtasamf_i3
  * the game function named beside it, as retail hooks it. All are no-ops returning 0 before start,
  * after stop, and for a kind that isn't served. Main thread unless noted. Since gtasamf 0.5. */
 
+/* At the start of CStreaming::LoadCdDirectory(): the packs' IDE files, through the table's load_ide. */
+void GTASAMF_CDECL gtasamf_embed_cd_directories_begin(void);
 /* After CStreaming::LoadCdDirectory(const char*, int) and after CStreaming::LoadCdDirectory(). */
 void GTASAMF_CDECL gtasamf_embed_cd_directory_loaded(gtasamf_i32 image);
 void GTASAMF_CDECL gtasamf_embed_cd_directories_done(void);

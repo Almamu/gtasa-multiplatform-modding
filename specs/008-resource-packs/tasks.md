@@ -315,6 +315,34 @@ an `.img` folder is just a folder now.
 
 ---
 
+## Phase 8c: Archives in packs and loader lines, for RoSA (clarified 2026-12-30)
+
+**Goal**: RoSA Evolved works from `modloader/` (spec Clarifications 2026-12-30, FR-002a's exception,
+FR-017, research R13).
+
+**Independent Test**: quickstart R8 with RoSA.
+
+- [X] T052 [US1] `packs.cpp/.h`: `.img` files read as containers (`read_img_directory`; entries `Named`,
+  `player.img`'s `Archive`, `offset` and `in_archive`; `archive-unreadable`); loader lines from `.txt` files
+  (`IMG`, `IDE`); the `Ide` kind for named `.ide` files; precedence inside an entry (loose, `gta3.img`,
+  `gta_int.img`, `IMG` order, rest) with `archive_shadowed` counted. Tests: "packs: .img archives in a pack,
+  loader lines, IDE files...".
+- [X] T053 [US1] `streaming_overrides.cpp`: records, jobs and remap carry the offset; the reader seeks. Test:
+  "an entry of an archive in a pack is read from inside it". Loose opens skip archive entries.
+- [X] T054 [US1] The `ide` kind: `session::directories_begin()` loads the enabled entries' IDE files once,
+  lowest priority first (`PACK_IDE`); retail calls `CFileLoader::LoadObjectTypes(char const*)` from the outer
+  `LoadCdDirectory()` detour; sa_modern's table gains `load_ide` and the entry
+  `gtasamf_embed_cd_directories_begin()` (append-only). Tests: the session's IDE case, the embed harness.
+- [X] T055 [US1] Retail: the loose kind hooks the game's `fopen` (`008232d8`): `CFileMgr::OpenFile` is a tail
+  jump (`E9`), refused by the registry (first retail run, 2026-12-30); `loose_key` made lexical (no
+  file-system call per open).
+- [X] T056 An opt-in host test over a real modloader folder (`GTASAMF_REAL_MODLOADER_DIR`); RoSA measured
+  (research R13).
+- [ ] T057 [US1] Quickstart R8 on retail with RoSA (`C:\gtasa-test\rosa1-game`, without modloader); record
+  before/after screenshots and the game files' hashes.
+
+---
+
 ## Phase 9: Polish & Cross-Cutting
 
 - [ ] T040 [P] Quickstart R6 (SC-003): 10 packs, 10,000 generated files: start time and average

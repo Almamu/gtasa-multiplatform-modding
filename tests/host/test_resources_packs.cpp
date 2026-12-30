@@ -2,6 +2,7 @@
 #include "doctest.h"
 
 #include <atomic>
+#include <cstdlib>
 #include <chrono>
 #include <thread>
 
@@ -90,7 +91,7 @@ TEST_CASE("packs: discovery, pack.ini, classification by name, kept-apart archiv
     CHECK(trk->track == 4);
     CHECK(has_problem(cars, "music/Track_001.ogg", "unknown-file"));
     CHECK(has_problem(cars, "data/handling.cfg", "data-file-not-supported"));
-    CHECK(has_problem(cars, "readme.txt", "unknown-file"));
+    CHECK_FALSE(has_problem(cars, "readme.txt", "unknown-file")); // readmes (and loader lines) aren't problems
     // the same name twice: the first in byte-wise path order is used (models/... before other/)
     CHECK(has_problem(cars, "other/INFERNUS.txd", "duplicate"));
     CHECK(inf->size == 3);
@@ -262,4 +263,81 @@ TEST_CASE("IMG directories: VER2 entries, sizes, names; damage rejected")
     CHECK(d->end_sector == 7);
     CHECK_FALSE(read_img_directory(s.write("bad.img", "VER1....")));
     CHECK_FALSE(read_img_directory(s.write("short.img", std::string("VER2\x05\0\0\0", 8))));
+}
+
+TEST_CASE("packs: .img archives in a pack, loader lines, IDE files, which file wins inside a pack")
+{
+    using resources_test::make_img;
+    Scratch s;
+    s.write("p/x/models/gta3.img", make_img({{"infernus.txd", 1, 1}, {"bmx.dff", 2, 2}}));
+    s.write("p/x/models/rosa_a.img", make_img({{"infernus.txd", 1, 1}, {"newone.txd", 2, 1}, {"notes.txt", 3, 1}}));
+    s.write("p/x/models/player.img", make_img({{"coach.dff", 1, 1}}));
+    s.write("p/x/cars/bmx.dff", "loose");                                   // a loose file beats archives
+    s.write("p/x/loader.txt", "IMG DATA/MAPS/rosa_a.IMG\r\nIDE DATA\\MAPS\\txdp.ide\n");
+    s.write("p/x/data/maps/txdp.ide", "txdp\na51, countn2_gene\nend\n");
+    s.write("p/x/data/maps/other.ide", "objs\nend\n");                      // no loader line names it
+    s.write("p/x/broken.img", "VER1");
+    auto found = discover(s.root / "p", {});
+    REQUIRE(found.size() == 1);
+    const Entry& e = found[0];
+    CHECK(e.archives == 3);
+    const AssetFile* inf = file_with(e, "name|infernus.txd");
+    REQUIRE(inf);
+    CHECK(inf->in_archive);
+    CHECK(inf->path.filename() == "gta3.img"); // gta3.img before an IMG line's archive, as the game registers
+    CHECK(inf->offset == 2048);
+    CHECK(inf->size == 2048);
+    const AssetFile* added = file_with(e, "name|newone.txd");
+    REQUIRE(added);
+    CHECK(added->path.filename() == "rosa_a.img");
+    CHECK(added->offset == 2 * 2048);
+    const AssetFile* bmx = file_with(e, "name|bmx.dff");
+    REQUIRE(bmx);
+    CHECK_FALSE(bmx->in_archive);
+    CHECK(bmx->size == 5);
+    const AssetFile* coach = file_with(e, "player.img|coach.dff");
+    REQUIRE(coach);
+    CHECK(coach->kind == AssetKind::Archive);
+    CHECK(coach->in_archive);
+    CHECK_FALSE(file_with(e, "name|notes.txt")); // not a visual entry
+    CHECK(e.archive_shadowed == 2);              // rosa_a's infernus.txd, gta3.img's bmx.dff
+    bool ide = false;
+    for (const AssetFile& f : e.files) ide |= f.kind == AssetKind::Ide && f.entry == "txdp.ide";
+    CHECK(ide);
+    CHECK(has_problem(e, "data/maps/other.ide", "data-file-not-supported"));
+    CHECK(has_problem(e, "broken.img", "archive-unreadable"));
+    CHECK(e.problems.size() == 2);
+}
+
+// A real modloader folder, when GTASAMF_REAL_MODLOADER_DIR names one (quickstart R8's offline check):
+// what discovery makes of it, and how long it takes. Skipped otherwise.
+TEST_CASE("packs: a real modloader folder (GTASAMF_REAL_MODLOADER_DIR)")
+{
+    const char* dir = std::getenv("GTASAMF_REAL_MODLOADER_DIR");
+    if (!dir || !*dir) return;
+    const auto t0 = std::chrono::steady_clock::now();
+    std::vector<Entry> found = discover({}, {}, dir);
+    std::vector<ListItem> order = merge_list({}, found);
+    auto idx = build_index(found, order);
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    MESSAGE("discovered and indexed in " << ms << " ms; " << idx->files.size() << " keys");
+    for (std::size_t i = 0; i < found.size(); ++i) {
+        const Entry& e = found[i];
+        std::size_t named = 0, archive = 0, sounds = 0, ides = 0, in_img = 0;
+        for (const AssetFile& f : e.files) {
+            named += f.kind == AssetKind::Named;
+            archive += f.kind == AssetKind::Archive;
+            sounds += f.kind == AssetKind::Sound || f.kind == AssetKind::Track;
+            ides += f.kind == AssetKind::Ide;
+            in_img += f.in_archive;
+        }
+        MESSAGE(e.id << ": priority=" << e.modloader_priority << " on=" << order[i].enabled << " files=" << e.files.size()
+                     << " named=" << named << " player.img=" << archive << " audio=" << sounds << " ide=" << ides
+                     << " in_archives=" << in_img << " archives=" << e.archives << " shadowed_in_archives="
+                     << e.archive_shadowed << " not_served=" << e.not_served << " problems=" << e.problems.size());
+        for (std::size_t p = 0; p < e.problems.size() && p < 10; ++p)
+            MESSAGE("  " << e.problems[p].file << ": " << e.problems[p].problem);
+    }
+    for (std::size_t c = 0; c < idx->conflicts.size() && c < 5; ++c) MESSAGE("conflict " << idx->conflicts[c].key);
+    MESSAGE(idx->conflicts.size() << " keys in more than one entry");
 }

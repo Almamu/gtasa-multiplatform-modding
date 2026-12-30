@@ -193,6 +193,7 @@ at the functions retail hooks:
 
 | Host call | Where | Retail equivalent (constitution VIII) |
 |---|---|---|
+| `gtasamf_embed_cd_directories_begin()` | the first statement of `CStreaming::LoadCdDirectory()`: the packs' IDE files go through the table's `load_ide` (the game's `CFileLoader::LoadObjectTypes`) | the same detour, before it calls the game's |
 | `gtasamf_embed_cd_directory_loaded(image)`, `gtasamf_embed_cd_directories_done()` | right after `CStreaming::LoadCdDirectory(const char*, int)` and `CStreaming::LoadCdDirectory()` return | after-hooks on both |
 | `gtasamf_embed_cd_read(ch, buf, posn, sectors)` | the first statement of `CdStreamRead`, returning 1 at once when it answers 1 | a before-hook on `CdStreamRead` |
 | `gtasamf_embed_cd_status(ch, &r)`, `gtasamf_embed_cd_sync(ch, &r)` | the first statement of `CdStreamGetStatus` and `CdStreamSync`, returning `r` when they answer 1 | before-hooks on both |
