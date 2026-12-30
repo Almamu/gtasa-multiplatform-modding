@@ -1,5 +1,6 @@
 // Spec 008: the resource-pack session.
 #include "common/resources/resources_session.h"
+#include "common/resources/path_text.h"
 
 #include <algorithm>
 #include <memory>
@@ -74,7 +75,7 @@ void rebuild(const char* changed)
                 for (const AssetFile& f : en.files)
                     if (f.kind == AssetKind::Track && f.path.extension() != ".ogg" && f.path.extension() != ".OGG")
                         write(LogLevel::Warn, "PACK_PROBLEM",
-                              "id=" + en.id + " file=" + qstr(f.path.filename().string()) + " problem=track-format-not-supported");
+                              "id=" + en.id + " file=" + qstr(utf8(f.path.filename())) + " problem=track-format-not-supported");
         }
     }
     write(LogLevel::Info, "PACK_ORDER",
@@ -137,7 +138,7 @@ void start(const Paths& paths, const Kinds& kinds, std::vector<ModResources> mod
     }
     std::vector<Entry> found = discover(paths.packs_dir, g->mods, g->modloader);
     write(LogLevel::Info, "PACKS",
-          "state=available folder=" + qstr(paths.packs_dir.string()) + " found=" + std::to_string(found.size()) +
+          "state=available folder=" + qstr(utf8(paths.packs_dir)) + " found=" + std::to_string(found.size()) +
               " kinds=" + kinds_list(kinds) + (kinds.unavailable.empty() ? "" : " unavailable=" + qstr(kinds.unavailable)) +
               " modloader=" + g->modloader_state);
     if (kinds.sounds || kinds.tracks) {

@@ -3,6 +3,7 @@
 // BankLkup.dat and TrakLkup.dat 12-byte entries (pak u8 + 3 pad, offset u32, bytes u32), StrmPaks.dat
 // 16-byte entries (name[12], sector u32).
 #include "common/resources/audio_overrides.h"
+#include "common/resources/path_text.h"
 
 #include <algorithm>
 #include <cctype>
@@ -112,7 +113,7 @@ fs::path TrackCache::cached_name(const fs::path& source) const
     std::error_code ec;
     const auto size = fs::file_size(source, ec);
     const auto time = fs::last_write_time(source, ec).time_since_epoch().count();
-    const std::size_t h = std::hash<std::string>{}(source.generic_string() + "|" + std::to_string(size) + "|" +
+    const std::size_t h = std::hash<std::string>{}(utf8_generic(source) + "|" + std::to_string(size) + "|" +
                                                    std::to_string(static_cast<long long>(time)));
     char name[32];
     std::snprintf(name, sizeof name, "%016llx.wav", static_cast<unsigned long long>(h));
@@ -137,7 +138,7 @@ void TrackCache::prepare(const fs::path& source)
     if (fs::exists(cached_name(source), ec)) return;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (!queued_.emplace(source.generic_string(), true).second) return;
+        if (!queued_.emplace(utf8_generic(source), true).second) return;
         queue_.push_back(source);
     }
     cv_.notify_all();
@@ -186,7 +187,9 @@ void TrackCache::worker()
         std::optional<Pcm> pcm = decode_audio_file(source, &error);
         if (pcm) {
             const std::vector<std::uint8_t> wav = encode_wav(to_stereo(*pcm));
-            const fs::path cached = cached_name(source), tmp = cached.string() + ".tmp";
+            const fs::path cached = cached_name(source);
+            fs::path tmp = cached;
+            tmp += ".tmp";
             {
                 std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
                 f.write(reinterpret_cast<const char*>(wav.data()), static_cast<std::streamsize>(wav.size()));
@@ -195,12 +198,12 @@ void TrackCache::worker()
             fs::rename(tmp, cached, ec);
             trim();
             const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
-            if (log_) log_("file=\"" + source.generic_string() + "\" ms=" + std::to_string(ms) + " bytes=" + std::to_string(wav.size()));
+            if (log_) log_("file=\"" + utf8_generic(source) + "\" ms=" + std::to_string(ms) + " bytes=" + std::to_string(wav.size()));
         } else if (log_) {
-            log_("file=\"" + source.generic_string() + "\" problem=undecodable detail=\"" + error + "\"");
+            log_("file=\"" + utf8_generic(source) + "\" problem=undecodable detail=\"" + error + "\"");
         }
         std::lock_guard<std::mutex> lock(mutex_);
-        queued_.erase(source.generic_string());
+        queued_.erase(utf8_generic(source));
     }
 }
 
@@ -219,7 +222,7 @@ const Pcm* AudioOverrides::sound(const Index* index, int bank, int sound)
     const IndexedFile* f = index->find(key);
     if (!f) return nullptr;
     std::lock_guard<std::mutex> lock(mutex_);
-    const std::string path = f->file->path.generic_string();
+    const std::string path = utf8_generic(f->file->path);
     auto it = sounds_.find(path);
     if (it == sounds_.end()) {
         std::string error;
@@ -228,7 +231,7 @@ const Pcm* AudioOverrides::sound(const Index* index, int bank, int sound)
         else if (pcm && pcm->samples.empty()) error = "no samples";
         std::unique_ptr<Pcm> mono;
         if (pcm && error.empty()) mono = std::make_unique<Pcm>(to_mono(*pcm));
-        else if (problem_) problem_("id=" + index->entries[std::size_t(f->entry)].id + " key=\"" + f->file->key + "\" file=\"" + f->file->path.filename().string() + "\" problem=undecodable detail=\"" + error + "\"");
+        else if (problem_) problem_("id=" + index->entries[std::size_t(f->entry)].id + " key=\"" + f->file->key + "\" file=\"" + utf8(f->file->path.filename()) + "\" problem=undecodable detail=\"" + error + "\"");
         it = sounds_.emplace(path, std::move(mono)).first; // a failure is kept too: decoded once
     }
     return it->second.get();

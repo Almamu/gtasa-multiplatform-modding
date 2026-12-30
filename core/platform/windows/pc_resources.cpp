@@ -3,6 +3,8 @@
 // (Streaming.h:107-112), CdStream's positions (IOP/cdstream/CdStream.h: the handle in the top 8 bits).
 #include "pc_resources.h"
 
+#include "common/resources/path_text.h"
+
 #include <cstdint>
 #include <cctype>
 #include <cstring>
@@ -205,19 +207,17 @@ void __cdecl request_file_detour(int index, int posn, int size, int image, int f
 void* __cdecl rw_stream_open_detour(int type, int access, const void* data)
 {
     if (type == kRwStreamFileName && access == kRwStreamRead && data)
-        if (std::optional<std::filesystem::path> p = rs::open_path(static_cast<const char*>(data), "rb")) {
-            const std::string s = p->string();
-            return g_rw_stream_open(type, access, s.c_str());
-        }
+        if (std::optional<std::filesystem::path> p = rs::open_path(static_cast<const char*>(data), "rb"))
+            if (std::optional<std::string> s = resources::ansi(*p)) // no ANSI spelling: the game's file
+                return g_rw_stream_open(type, access, s->c_str());
     return g_rw_stream_open(type, access, data);
 }
 void* __cdecl open_file_detour(const char* path, const char* mode)
 {
     if (path && mode)
-        if (std::optional<std::filesystem::path> p = rs::open_path(path, mode)) {
-            const std::string s = p->string();
-            return g_open_file(s.c_str(), mode);
-        }
+        if (std::optional<std::filesystem::path> p = rs::open_path(path, mode))
+            if (std::optional<std::string> s = resources::ansi(*p)) // no ANSI spelling: the game's file
+                return g_open_file(s->c_str(), mode);
     return g_open_file(path, mode);
 }
 
@@ -274,12 +274,13 @@ void* __fastcall get_data_stream_detour(void* self, void* /*edx*/, unsigned int 
 {
     if (resources::AudioOverrides* a = rs::audio())
         if (std::optional<std::filesystem::path> src = a->track_source(rs::index(), int(track))) {
-            std::string ext = src->extension().string();
+            std::string ext = resources::utf8(src->extension());
             for (char& c : ext) c = char(std::tolower(static_cast<unsigned char>(c)));
             std::error_code ec;
             const auto size = std::filesystem::file_size(*src, ec);
-            if (ext == ".ogg" && !ec && size > 0 && size < 0x7fffffff) {
-                const std::string s = src->string();
+            const std::optional<std::string> ansi_name = resources::ansi(*src); // CAEDataStream opens it narrow
+            if (ext == ".ogg" && !ec && size > 0 && size < 0x7fffffff && ansi_name) {
+                const std::string& s = *ansi_name;
                 char* name = static_cast<char*>(g_new_array(static_cast<unsigned int>(s.size() + 1))); // the stream's delete[]
                 std::memcpy(name, s.c_str(), s.size() + 1);
                 void* stream = g_data_stream_ctor(g_new(kDataStreamBytes), int(track), name, 0, int(size), false);
@@ -391,8 +392,9 @@ void PcResources::install(CodePatcher& patcher, const SymbolTable& table, const 
     kinds_.ide = kinds_.archives && g_load_object_types;
     if (kinds_.ide)
         kinds_.load_ide = [](const std::filesystem::path& file) {
-            const std::string s = file.string(); // the ANSI path CFileMgr::OpenFile takes
-            g_load_object_types(s.c_str());
+            const std::optional<std::string> s = resources::ansi(file); // the narrow path CFileMgr::OpenFile takes
+            if (!s) return false;                                     // PACK_IDE loaded=0
+            g_load_object_types(s->c_str());
             return true;
         };
     else

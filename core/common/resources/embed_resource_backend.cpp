@@ -1,5 +1,6 @@
 // Spec 008 on sa_modern (contracts/embed-resources.md): the host's table and the core entries.
 #include "common/resources/embed_resource_backend.h"
+#include "common/resources/path_text.h"
 
 #include <cctype>
 #include <cstring>
@@ -81,8 +82,7 @@ gtasamf_i32 copy_out_impl(const std::string& s, char* out, gtasamf_u32 cap)
 
 std::string utf8_of(const fs::path& p)
 {
-    const std::u8string s = p.u8string();
-    return std::string(s.begin(), s.end());
+    return utf8(p);
 }
 
 gtasamf_i32 copy_path(const fs::path& p, char* out, gtasamf_u32 cap) { return copy_out_impl(utf8_of(p), out, cap); }
@@ -160,7 +160,7 @@ fs::path resolve_no_case(const fs::path& root, const std::string& relative)
         if (!fs::exists(next, ec)) {
             const std::string want = lower(part);
             for (fs::directory_iterator it(at, ec), end; !ec && it != end; it.increment(ec))
-                if (lower(it->path().filename().string()) == want) {
+                if (lower(utf8(it->path().filename())) == want) {
                     next = it->path();
                     break;
                 }
@@ -256,7 +256,7 @@ extern "C" gtasamf_i32 GTASAMF_CDECL gtasamf_embed_track(gtasamf_u32 track, char
     } else {
         p = a->track_source(rs::index(), static_cast<int>(track));
         if (p) { // played as is by the build's Vorbis decoder: Ogg only (a WAV was logged at start)
-            std::string ext = p->extension().string();
+            std::string ext = gtasamf::resources::utf8(p->extension());
             for (char& c : ext) c = char(std::tolower(static_cast<unsigned char>(c)));
             if (ext != ".ogg") p.reset();
         }

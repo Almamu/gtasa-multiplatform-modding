@@ -54,7 +54,8 @@ bool save_list(const std::filesystem::path& ini, const std::vector<ListItem>& it
     for (const ListItem& i : items) s << n++ << " = " << i.id << ", " << (i.enabled ? "on" : "off") << "\n";
     std::error_code ec;
     std::filesystem::create_directories(ini.parent_path(), ec);
-    const std::filesystem::path tmp = ini.string() + ".tmp";
+    std::filesystem::path tmp = ini;
+    tmp += ".tmp";
     {
         std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
         if (!f) return false;

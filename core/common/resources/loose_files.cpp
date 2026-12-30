@@ -1,5 +1,6 @@
 // Spec 008: loose visual files (research R3).
 #include "common/resources/loose_files.h"
+#include "common/resources/path_text.h"
 
 #include "common/resources/packs.h"
 
@@ -15,7 +16,7 @@ std::string loose_key(std::string_view path, const fs::path& game_root, const fs
     // lexical only: this runs on every file the game opens (the fopen hook), so no file-system calls
     fs::path rel = full.lexically_normal().lexically_relative(game_root.lexically_normal());
     if (rel.empty()) return {};
-    const std::string s = rel.generic_string();
+    const std::string s = utf8_generic(rel);
     if (s == "." || s.rfind("..", 0) == 0) return {};
     return normalise_path(s);
 }

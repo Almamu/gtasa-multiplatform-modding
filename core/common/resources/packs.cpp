@@ -1,5 +1,6 @@
 // Spec 008: finding packs and classifying their files (contracts/pack-format.md).
 #include "common/resources/packs.h"
+#include "common/resources/path_text.h"
 
 #include "common/resources/img_directory.h"
 
@@ -278,7 +279,7 @@ void scan(Entry& entry)
     for (fs::recursive_directory_iterator it(entry.folder, fs::directory_options::skip_permission_denied, ec), end;
          !ec && it != end; it.increment(ec)) {
         if (!it->is_regular_file(ec)) continue;
-        found.emplace_back(fs::relative(it->path(), entry.folder, ec).generic_string(), it->path());
+        found.emplace_back(utf8_generic(fs::relative(it->path(), entry.folder, ec)), it->path());
     }
     std::sort(found.begin(), found.end()); // byte-wise path order: the first of two same keys wins
 
@@ -391,7 +392,7 @@ std::vector<Entry> discover(const fs::path& packs_dir, const std::vector<ModReso
     std::sort(folders.begin(), folders.end());
     for (const fs::path& f : folders) {
         Entry e;
-        e.id = f.filename().string();
+        e.id = utf8(f.filename());
         e.folder = f;
         e.name = e.id;
         scan(e);
@@ -425,7 +426,7 @@ std::vector<Entry> discover(const fs::path& packs_dir, const std::vector<ModReso
         std::vector<Entry> ml;
         for (fs::directory_iterator it(modloader_dir, ec), end; !ec && it != end; it.increment(ec)) {
             if (!it->is_directory(ec)) continue; // files right in modloader/ aren't a mod's (modloader too)
-            const std::string folder = it->path().filename().string();
+            const std::string folder = utf8(it->path().filename());
             if (folder.empty() || folder.front() == '.') continue; // .data, .profiles: modloader's own
             Entry e;
             e.id = "modloader:" + folder;

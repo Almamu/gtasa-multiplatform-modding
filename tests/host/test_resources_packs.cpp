@@ -2,6 +2,7 @@
 #include "doctest.h"
 
 #include <atomic>
+#include <fstream>
 #include <cstdlib>
 #include <chrono>
 #include <thread>
@@ -9,6 +10,7 @@
 #include "common/resources/img_directory.h"
 #include "common/resources/index.h"
 #include "common/resources/packs.h"
+#include "common/resources/path_text.h"
 #include "common/resources/priority_list.h"
 #include "resources_fixture.h"
 
@@ -340,4 +342,28 @@ TEST_CASE("packs: a real modloader folder (GTASAMF_REAL_MODLOADER_DIR)")
     }
     for (std::size_t c = 0; c < idx->conflicts.size() && c < 5; ++c) MESSAGE("conflict " << idx->conflicts[c].key);
     MESSAGE(idx->conflicts.size() << " keys in more than one entry");
+}
+
+TEST_CASE("packs: file names outside the ANSI code page don't stop discovery (kept as UTF-8)")
+{
+    // U+251C U+00BA: what Windows tar made of "licença" on the laptop; no Windows-1252 spelling, so
+    // path::string() threw there and the core failed to start (2026-12-30)
+    const std::string odd = "\xE2\x94\x9C\xC2\xBA";
+    Scratch s;
+    auto put = [&](const std::string& rel_utf8) {
+        const std::filesystem::path p = s.root / from_utf8(rel_utf8);
+        std::filesystem::create_directories(p.parent_path());
+        std::ofstream(p, std::ios::binary) << "x";
+    };
+    put("modloader/m" + odd + "/acordo de licen" + odd + "a.txt");
+    put("modloader/m" + odd + "/tex" + odd + ".txd");
+    put("p/pack" + odd + "/hud.txd");
+    std::vector<Entry> found;
+    CHECK_NOTHROW(found = discover(s.root / "p", {}, s.root / "modloader"));
+    REQUIRE(found.size() == 2);
+    CHECK(found[0].id == "pack" + odd);
+    CHECK(found[1].id == "modloader:m" + odd);
+    CHECK(file_with(found[1], "name|tex" + odd + ".txd"));
+    CHECK(found[1].not_served == 1);
+    CHECK(utf8(from_utf8("a/" + odd)) == "a/" + odd);
 }

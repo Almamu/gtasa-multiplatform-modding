@@ -1,5 +1,6 @@
 // Spec 008: the Resource packs page (contracts/window.md).
 #include "common/ui/ui_resource_packs.h"
+#include "common/resources/path_text.h"
 
 #include <algorithm>
 
@@ -18,9 +19,9 @@ std::vector<PackRow> pack_rows(const resources::Index* index)
         PackRow r;
         r.id = en.id;
         r.name = en.name;
-        r.folder = en.folder.filename().string();
-        if (en.is_mod) r.folder = "mods/" + en.folder.parent_path().filename().string() + "/resources";
-        if (en.is_modloader) r.folder = "modloader/" + en.folder.filename().string();
+        r.folder = resources::utf8(en.folder.filename());
+        if (en.is_mod) r.folder = "mods/" + resources::utf8(en.folder.parent_path().filename()) + "/resources";
+        if (en.is_modloader) r.folder = "modloader/" + resources::utf8(en.folder.filename());
         r.is_modloader = en.is_modloader;
         r.not_served = en.not_served;
         r.author = en.author;
@@ -77,7 +78,7 @@ void draw_resource_packs_page(bool in_game)
     std::vector<resources::ListItem> order = rs::order();
     if (rows.empty()) {
         ImGui::TextWrapped("No resource packs. Put pack folders in:");
-        ImGui::TextWrapped("%s", rs::packs_dir().string().c_str());
+        ImGui::TextWrapped("%s", resources::utf8(rs::packs_dir()).c_str());
         return;
     }
     ImGui::TextDisabled("Highest priority first: where two packs have the same file, the higher one's is used.");
