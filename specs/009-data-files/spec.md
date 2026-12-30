@@ -30,6 +30,16 @@ PC 1.0), Almamu/sa_modern#5949 (the PS2 asset set). sa_modern's input is in the 
   replace the map's archives' entries and data files by name; nothing about it is special.
 - Q: Should data files merge across entries, as modloader's data plugin does? → A: **Yes**: `.ide`,
   `handling.cfg`, `carcols.dat` and `object.dat` merge by record; the rest is override only.
+- Q: How does a merge treat a record an entry's file leaves out, and when does merging happen at all? → A: **As
+  modloader does** (its data plugin's source: `GetMergedData` in `std.data/data.hpp` and the dominance rules in
+  `datalib/dominance.hpp`). A data file only one entry has replaces the game's whole, with no merge. When two or
+  more entries have it, it's a three-way merge against the game's file: each entry ships a whole edited copy; a
+  record an entry changed beats the game's; between different changes the higher entry wins; and a record the
+  game's file has but an entry's copy leaves out is removed. So a full map's `.ide` files (sa_modern's PS2 set)
+  never keep PC's records, and no per-pack option is needed.
+- Q: What should the host's query say? → A: **Which entries are in use and which entry each data file in effect
+  came from** (or that it's a merge, and of which entries), so a host can tell the map actually in effect, not only
+  which packs are on (sa_modern's save translation).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -100,20 +110,25 @@ definitions with both.
 **Why this priority**: Without merging, two data mods never work together, and that's the most common complaint
 about installing them. It needs US1 first.
 
-**Independent Test**: Two packs, each changing a different vehicle's `handling.cfg` line and adding a `carcols.dat`
-entry: with both on, both vehicles handle and are coloured as their packs say. Then both packs change the same
-vehicle's line: the higher pack's line wins.
+**Independent Test**: Two packs, each with a copy of `handling.cfg` changing a different vehicle's line, and of
+`carcols.dat` adding a different car's colours: with both on, both vehicles handle and are coloured as their packs
+say. Then both packs change the same vehicle's line: the higher pack's line wins. Then one pack's copy leaves a
+vehicle out: that vehicle's line is gone from the result.
 
 **Acceptance Scenarios**:
 
-1. **Given** two enabled packs whose mergeable data files change different records (different vehicles in
-   `handling.cfg`, different cars in `carcols.dat`, different models in `object.dat`, different object ids in an
-   `.ide`), **When** the game reads that file, **Then** it gets the game's file with both packs' records.
-2. **Given** two enabled packs that change the same record, **When** the game reads that file, **Then** the higher
-   pack's record wins and the session log reports the conflict.
-3. **Given** a data file that's override-only (`gta.dat`, `timecyc.dat`, `.ipl`, `.zon`), **When** two packs have
+1. **Given** two enabled packs whose copies of a mergeable data file change different records (different vehicles
+   in `handling.cfg`, different cars in `carcols.dat`, different models in `object.dat`, different object ids in an
+   `.ide`), **When** the game reads that file, **Then** it gets the game's file with both packs' changes.
+2. **Given** two enabled packs that change the same record differently, **When** the game reads that file, **Then**
+   the higher pack's record wins and the session log reports the conflict.
+3. **Given** an enabled pack whose copy leaves out a record the game's file has, **When** the game reads that file,
+   **Then** the record is gone from the result, whatever the other packs' copies say.
+4. **Given** a mergeable data file only one enabled pack has, **When** the game reads it, **Then** it gets that
+   pack's file whole, with no merge.
+5. **Given** a data file that's override-only (`gta.dat`, `timecyc.dat`, `.ipl`, `.zon`), **When** two packs have
    it, **Then** the higher pack's whole file is used.
-4. **Given** the same packs in the same order, **When** the game starts again, **Then** the merged result is the
+6. **Given** the same packs in the same order, **When** the game starts again, **Then** the merged result is the
    same, and it's reused from a cache rather than built again, unless a pack's file or the order changed.
 
 ---
@@ -142,6 +157,9 @@ served.
 
 ### Edge Cases
 
+- **A full map's `.ide` files** (the PS2 map's, named like PC's but with other ids): one entry with the file
+  replaces the game's whole; merged with another entry's copy, the PC records the map's copy leaves out are removed
+  (FR-003). No PC record survives under a full map's file.
 - **A pack that replaces the whole map, under other packs**: the usual order applies. A pack above it overrides its
   files by name; a PC pack over a PS2 map can meet different model ids, and turning that pack off undoes it. The
   window shows those files as overridden, like any other.
@@ -153,8 +171,10 @@ served.
   spec 008).
 - **A merge that can't read a line** (a malformed `handling.cfg` line): that line is reported with its entry and
   line number and left out; the rest of the merge applies.
-- **A record removed by a pack**: merging adds and replaces records; a pack that wants a record gone replaces the
-  whole file instead. How a pack marks a mergeable file as override is a plan decision (modloader's convention).
+- **A pack that ships only the lines it changed** (a `handling.cfg` with one vehicle): alone, it replaces the
+  game's file whole, so the other vehicles are gone; merged, every record it leaves out is removed. Entries ship whole
+  edited copies of a data file, as modloader mods do; the window and the session log show an entry's data file that
+  drops many of the game's records, so a partial file can be spotted.
 - **Data files the merging doesn't know** (`ped.dat`, `weapon.dat`, `surface.dat` and the rest): override only, the
   highest entry's whole file.
 - **A loader line that names a file the entry doesn't have**: reported, and nothing is loaded for it.
@@ -177,25 +197,27 @@ served.
   archives), `.zon`, `handling.cfg`, `carcols.dat`, `object.dat`, `timecyc.dat`, and the game's other data files.
 - **FR-002**: Data files MUST be matched by file name wherever they sit in the entry, as spec 008 matches assets,
   and without regard to case. A data file that `gta.dat` names by path MUST match by its file name.
-- **FR-003**: For each data file, the game MUST get the game's file, the highest enabled entry's file (override), or
-  a merge of the game's file with every enabled entry's file (merge), by the file's kind:
+- **FR-003**: For each data file, the game MUST get the game's file when no enabled entry has it; the entry's whole
+  file when exactly one enabled entry has it; and, when two or more do, by the file's kind:
 
-  | kind | how |
-  |---|---|
-  | `.ide` | merge by object id (the game's definitions, then each entry's from the lowest up; an id an entry defines replaces the one below it) |
-  | `handling.cfg` | merge by vehicle identifier (a whole line per vehicle, the same for its bike, boat and flying lines) |
-  | `carcols.dat` | merge by car name, per section; the colour table by colour index |
-  | `object.dat` | merge by model name |
-  | `gta.dat`, `.ipl`, `.zon`, `timecyc.dat` | override |
-  | any other data file | override |
+  | kind | two or more entries | record |
+  |---|---|---|
+  | `.ide` | merge | an object definition, by id |
+  | `handling.cfg` | merge | a vehicle's line (its bike, boat and flying lines too), by identifier |
+  | `carcols.dat` | merge | a car's colours by car name, per section; the colour table by index |
+  | `object.dat` | merge | an object's properties, by model name |
+  | `gta.dat`, `.ipl`, `.zon`, `timecyc.dat`, any other data file | the highest entry's whole file | - |
 
-  An entry MAY mark a mergeable file as override.
+  A merge MUST be three-way, against the game's file, as modloader's: each entry's file is a whole edited copy; for
+  each record, a copy's record that differs from the game's wins over the game's; between copies that differ from
+  the game's and from each other, the highest entry's wins; and a record the game's file has but at least one
+  entry's copy leaves out MUST be removed from the result.
 - **FR-004**: An `.ide` or `.ipl` that's new (the game has none of that name) MUST be loaded only if the `gta.dat` in
   use or a loader line in a `.txt` file of an enabled entry names it (spec 008's `IDE <path>`, and `IPL <path>`,
   added here); otherwise it MUST be reported and not loaded.
 - **FR-005**: Every rule here MUST follow the priority list (spec 008 FR-005): for a whole file, the highest enabled
-  entry's wins; for a record of a mergeable file, the highest enabled entry that has it wins. There MUST be no other
-  kind of entry and no other ordering.
+  entry's wins; for a record of a mergeable file, the highest enabled entry that changed it wins (FR-003). There MUST
+  be no other kind of entry and no other ordering.
 - **FR-006**: Two entries that change the same record of a mergeable file MUST be resolved by the order, and the
   conflict MUST be in the session log with both entries and the record.
 - **FR-007**: The result of a merge MUST be the same for the same inputs, and MUST be kept between runs and reused
@@ -204,8 +226,10 @@ served.
 - **FR-008**: A host MUST be able to register a check that gtasamf runs on each enabled entry, with its files, before
   the entry is used at start. An entry the check refuses MUST NOT be used for that start (none of its files, assets
   included), and the host's reason MUST be shown in the window next to the entry and written to the session log.
-- **FR-009**: A host MUST be able to ask, at any time after start, which entries are in use, and whether a given
-  entry is (by its folder name, and the name and version its description file gives).
+- **FR-009**: A host MUST be able to ask, at any time after start, which entries are in use (by folder name, and the
+  name and version their description files give), and, for each data file in effect, where it came from: the game,
+  one entry (which), or a merge (of which entries). A host can so tell the data actually in effect, not only which
+  entries are on.
 - **FR-010**: Data-file changes (order, on/off, files) MUST apply at the next start, and the window MUST say so when
   such a change is made in game. Binary IPLs streamed from the archives MUST follow the same rule, not spec 008's live
   remap.
@@ -228,7 +252,7 @@ served.
   colours, object properties, time cycle...), with its kind deciding override or merge.
 - **Record**: the unit a merge works on: an object definition (by id), a vehicle's handling line, a car's colours,
   an object's properties (by model name).
-- **Merged file**: the game's data file with every enabled entry's records applied in order; cached.
+- **Merged file**: the three-way merge of the game's data file with every enabled entry's copy (FR-003); cached.
 - **Host check**: a host's verdict on an entry (accepted, or refused with a reason) before it's used.
 
 ## Success Criteria *(mandatory)*
@@ -238,7 +262,8 @@ served.
 - **SC-001**: A player switches between PC's map and a PS2 map pack with one toggle and one restart, with no file of
   the game's copied, moved or changed (the game's files hash the same before and after).
 - **SC-002**: Two packs changing different records of `handling.cfg`, `carcols.dat`, `object.dat` and a vehicle
-  `.ide` both take effect in 100% of cases; for the same record, the higher pack's always wins.
+  `.ide` both take effect in 100% of cases; for the same record, the higher pack's always wins; and the result is the
+  same as modloader's with the same mods in the same order.
 - **SC-003**: A modloader data mod (a vehicle pack with handling, colours and definitions) works in gtasamf with no
   change to its folder.
 - **SC-004**: With merges cached, the game starts at most 1 second slower than with no data packs; building the
@@ -249,8 +274,9 @@ served.
 
 ## Assumptions
 
-- **Merging follows modloader's data plugin** (std.data) where its documentation says how; where it doesn't
-  (which mod wins on the same data file, a binary IPL inside an archive), the priority list decides.
+- **Merging follows modloader's data plugin** (std.data), as its source does it (FR-003); where it has nothing to
+  follow (a binary IPL inside an archive), the priority list decides. modloader's readme lines (data lines read from a
+  mod's readme files) are out of scope here.
 - **Saves aren't changed** by gtasamf; keeping them compatible across pack sets is the host's (sa_modern keeps saves
   in PC's form and translates them by name, FR-009).
 - **What stays in sa_modern**: decoding the PS2 disc's formats, its render pipelines, its PS2 Visuals setting, the
