@@ -9,136 +9,158 @@
 
 namespace gtasamf::ui {
 
-std::vector<PackRow> pack_rows(const resources::Index* index)
-{
-    std::vector<PackRow> rows;
-    if (!index) return rows;
-    for (std::size_t e = 0; e < index->entries.size(); ++e) {
-        const resources::Entry& en = index->entries[e];
-        const resources::EntryState& st = index->state[e];
-        PackRow r;
-        r.id = en.id;
-        r.name = en.name;
-        r.folder = resources::utf8(en.folder.filename());
-        if (en.is_mod) r.folder = "mods/" + resources::utf8(en.folder.parent_path().filename()) + "/resources";
-        if (en.is_modloader) r.folder = "modloader/" + resources::utf8(en.folder.filename());
-        r.is_modloader = en.is_modloader;
-        r.not_served = en.not_served;
-        r.author = en.author;
-        r.version = en.version;
-        r.description = en.description;
-        r.is_mod = en.is_mod;
-        r.on = st.enabled;
-        r.files = st.files;
-        r.in_use = st.in_use;
-        r.overridden = st.overridden;
-        for (const resources::Problem& p : en.problems) r.problems.push_back(p.file + ": " + p.problem);
-        rows.push_back(std::move(r));
-    }
+std::vector<CPackRow> PackRows(const resources::CIndex *pIndex) {
+  std::vector<CPackRow> rows;
+  if (!pIndex)
     return rows;
+  for (size_t e = 0; e < pIndex->m_Entries.size(); ++e) {
+    const resources::CEntry &en = pIndex->m_Entries[e];
+    const resources::CEntryState &st = pIndex->m_State[e];
+    CPackRow r;
+    r.m_Id = en.m_Id;
+    r.m_Name = en.m_Name;
+    r.m_Folder = resources::Utf8(en.m_Folder.filename());
+    if (en.m_bIsMod)
+      r.m_Folder = "mods/" +
+                   resources::Utf8(en.m_Folder.parent_path().filename()) +
+                   "/resources";
+    if (en.m_bIsModloader)
+      r.m_Folder = "modloader/" + resources::Utf8(en.m_Folder.filename());
+    r.m_bIsModloader = en.m_bIsModloader;
+    r.m_nNotServed = en.m_nNotServed;
+    r.m_Author = en.m_Author;
+    r.m_Version = en.m_Version;
+    r.m_Description = en.m_Description;
+    r.m_bIsMod = en.m_bIsMod;
+    r.m_bOn = st.m_bEnabled;
+    r.m_nFiles = st.m_nFiles;
+    r.m_nInUse = st.m_nInUse;
+    r.m_Overridden = st.m_Overridden;
+    for (const resources::CProblem &p : en.m_Problems)
+      r.m_Problems.push_back(p.m_File + ": " + p.m_Problem);
+    rows.push_back(std::move(r));
+  }
+  return rows;
 }
 
-std::vector<resources::ListItem> move_item(std::vector<resources::ListItem> order, std::size_t i, int delta)
-{
-    if (i >= order.size() || delta == 0) return order;
-    const long target = std::clamp(long(i) + delta, 0L, long(order.size()) - 1);
-    resources::ListItem item = order[i];
-    order.erase(order.begin() + long(i));
-    order.insert(order.begin() + target, item);
+std::vector<resources::CListItem>
+MoveItem(std::vector<resources::CListItem> order, size_t i, int delta) {
+  if (i >= order.size() || delta == 0)
     return order;
+  const long target = std::clamp(long(i) + delta, 0L, long(order.size()) - 1);
+  resources::CListItem item = order[i];
+  order.erase(order.begin() + long(i));
+  order.insert(order.begin() + target, item);
+  return order;
 }
 
-std::vector<resources::ListItem> toggle_item(std::vector<resources::ListItem> order, std::size_t i, bool on)
-{
-    if (i < order.size()) order[i].enabled = on;
-    return order;
+std::vector<resources::CListItem>
+ToggleItem(std::vector<resources::CListItem> order, size_t i, bool on) {
+  if (i < order.size())
+    order[i].m_bEnabled = on;
+  return order;
 }
 
-void draw_resource_packs_page(bool in_game)
-{
-    namespace rs = resources::session;
-    if (!rs::started()) {
-        ImGui::TextWrapped("Resource packs are unavailable in this session.");
-        return;
-    }
-    const rs::Kinds k = rs::kinds();
-    auto kind = [](const char* name, bool on) {
+void DrawResourcePacksPage(bool inGame) {
+  namespace rs = resources::session;
+  if (!rs::Started()) {
+    ImGui::TextWrapped("Resource packs are unavailable in this session.");
+    return;
+  }
+  const rs::CKinds k = rs::Kinds();
+  auto kind = [](const char *pName, bool on) {
+    ImGui::SameLine();
+    if (on)
+      ImGui::TextUnformatted(pName);
+    else
+      ImGui::TextDisabled("%s (unavailable)", pName);
+  };
+  ImGui::TextUnformatted("Serves:");
+  kind("models and textures in archives", k.m_bArchives);
+  kind("loose textures", k.m_bLoose);
+  kind("sounds", k.m_bSounds);
+  kind("radio tracks", k.m_bTracks);
+  if (!k.m_Unavailable.empty() && ImGui::IsItemHovered())
+    ImGui::SetTooltip("%s", k.m_Unavailable.c_str());
+
+  const std::vector<CPackRow> rows = PackRows(rs::Index());
+  std::vector<resources::CListItem> order = rs::Order();
+  if (rows.empty()) {
+    ImGui::TextWrapped("No resource packs. Put pack folders in:");
+    ImGui::TextWrapped("%s", resources::Utf8(rs::PacksDir()).c_str());
+    return;
+  }
+  ImGui::TextDisabled("Highest priority first: where two packs have the same "
+                      "file, the higher one's is used.");
+  std::vector<resources::CListItem> changed;
+  if (ImGui::BeginTable("packs", 4,
+                        ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg |
+                            ImGuiTableFlags_SizingStretchSame)) {
+    ImGui::TableSetupColumn("On", ImGuiTableColumnFlags_WidthFixed);
+    ImGui::TableSetupColumn("Order", ImGuiTableColumnFlags_WidthFixed);
+    ImGui::TableSetupColumn("Pack", ImGuiTableColumnFlags_WidthStretch, 1.4f);
+    ImGui::TableSetupColumn("Files", ImGuiTableColumnFlags_WidthStretch, 1.6f);
+    ImGui::TableHeadersRow();
+    for (size_t i = 0; i < rows.size() && i < order.size(); ++i) {
+      const CPackRow &r = rows[i];
+      ImGui::PushID(static_cast<int>(i));
+      ImGui::TableNextRow();
+      ImGui::TableNextColumn();
+      bool on = r.m_bOn;
+      if (ImGui::Checkbox("##on", &on))
+        changed = ToggleItem(order, i, on);
+      ImGui::TableNextColumn();
+      ImGui::BeginDisabled(i == 0);
+      if (ImGui::ArrowButton("##up", ImGuiDir_Up))
+        changed = MoveItem(order, i, -1);
+      ImGui::EndDisabled();
+      ImGui::SameLine();
+      ImGui::BeginDisabled(i + 1 == rows.size());
+      if (ImGui::ArrowButton("##down", ImGuiDir_Down))
+        changed = MoveItem(order, i, +1);
+      ImGui::EndDisabled();
+      ImGui::TableNextColumn();
+      ImGui::TextUnformatted(r.m_Name.c_str());
+      if (r.m_bIsMod) {
         ImGui::SameLine();
-        if (on) ImGui::TextUnformatted(name);
-        else ImGui::TextDisabled("%s (unavailable)", name);
-    };
-    ImGui::TextUnformatted("Serves:");
-    kind("models and textures in archives", k.archives);
-    kind("loose textures", k.loose);
-    kind("sounds", k.sounds);
-    kind("radio tracks", k.tracks);
-    if (!k.unavailable.empty() && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", k.unavailable.c_str());
-
-    const std::vector<PackRow> rows = pack_rows(rs::index());
-    std::vector<resources::ListItem> order = rs::order();
-    if (rows.empty()) {
-        ImGui::TextWrapped("No resource packs. Put pack folders in:");
-        ImGui::TextWrapped("%s", resources::utf8(rs::packs_dir()).c_str());
-        return;
-    }
-    ImGui::TextDisabled("Highest priority first: where two packs have the same file, the higher one's is used.");
-    std::vector<resources::ListItem> changed;
-    if (ImGui::BeginTable("packs", 4, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchSame)) {
-        ImGui::TableSetupColumn("On", ImGuiTableColumnFlags_WidthFixed);
-        ImGui::TableSetupColumn("Order", ImGuiTableColumnFlags_WidthFixed);
-        ImGui::TableSetupColumn("Pack", ImGuiTableColumnFlags_WidthStretch, 1.4f);
-        ImGui::TableSetupColumn("Files", ImGuiTableColumnFlags_WidthStretch, 1.6f);
-        ImGui::TableHeadersRow();
-        for (std::size_t i = 0; i < rows.size() && i < order.size(); ++i) {
-            const PackRow& r = rows[i];
-            ImGui::PushID(static_cast<int>(i));
-            ImGui::TableNextRow();
-            ImGui::TableNextColumn();
-            bool on = r.on;
-            if (ImGui::Checkbox("##on", &on)) changed = toggle_item(order, i, on);
-            ImGui::TableNextColumn();
-            ImGui::BeginDisabled(i == 0);
-            if (ImGui::ArrowButton("##up", ImGuiDir_Up)) changed = move_item(order, i, -1);
-            ImGui::EndDisabled();
-            ImGui::SameLine();
-            ImGui::BeginDisabled(i + 1 == rows.size());
-            if (ImGui::ArrowButton("##down", ImGuiDir_Down)) changed = move_item(order, i, +1);
-            ImGui::EndDisabled();
-            ImGui::TableNextColumn();
-            ImGui::TextUnformatted(r.name.c_str());
-            if (r.is_mod) {
-                ImGui::SameLine();
-                ImGui::TextDisabled("(mod)");
-            }
-            if (r.is_modloader) {
-                ImGui::SameLine();
-                ImGui::TextDisabled("(modloader)");
-            }
-            if (!r.problems.empty()) {
-                ImGui::SameLine();
-                ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.2f, 1.0f), "(!)");
-                if (ImGui::IsItemHovered()) {
-                    std::string tip;
-                    for (const std::string& p : r.problems) tip += p + "\n";
-                    ImGui::SetTooltip("%s", tip.c_str());
-                }
-            }
-            ImGui::TextDisabled("%s", r.folder.c_str());
-            ImGui::TableNextColumn();
-            ImGui::Text("%zu files, %zu overridden by packs above", r.files, r.overridden.size());
-            if (r.not_served)
-                ImGui::TextDisabled("%zu other files (scripts, data files...) aren't served: gtasamf serves models, textures and audio", r.not_served);
-            if (!r.overridden.empty() && ImGui::TreeNode("overridden")) {
-                for (const std::string& key : r.overridden) ImGui::BulletText("%s", key.c_str());
-                ImGui::TreePop();
-            }
-            ImGui::PopID();
+        ImGui::TextDisabled("(mod)");
+      }
+      if (r.m_bIsModloader) {
+        ImGui::SameLine();
+        ImGui::TextDisabled("(modloader)");
+      }
+      if (!r.m_Problems.empty()) {
+        ImGui::SameLine();
+        ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.2f, 1.0f), "(!)");
+        if (ImGui::IsItemHovered()) {
+          std::string tip;
+          for (const std::string &p : r.m_Problems)
+            tip += p + "\n";
+          ImGui::SetTooltip("%s", tip.c_str());
         }
-        ImGui::EndTable();
+      }
+      ImGui::TextDisabled("%s", r.m_Folder.c_str());
+      ImGui::TableNextColumn();
+      ImGui::Text("%zu files, %zu overridden by packs above", r.m_nFiles,
+                  r.m_Overridden.size());
+      if (r.m_nNotServed)
+        ImGui::TextDisabled("%zu other files (scripts, data files...) aren't "
+                            "served: gtasamf serves models, textures and audio",
+                            r.m_nNotServed);
+      if (!r.m_Overridden.empty() && ImGui::TreeNode("overridden")) {
+        for (const std::string &key : r.m_Overridden)
+          ImGui::BulletText("%s", key.c_str());
+        ImGui::TreePop();
+      }
+      ImGui::PopID();
     }
-    if (!changed.empty()) rs::set_order(changed, in_game); // saved at once
-    const std::string note = rs::change_note();
-    if (!note.empty()) ImGui::TextWrapped("%s", note.c_str());
+    ImGui::EndTable();
+  }
+  if (!changed.empty())
+    rs::SetOrder(changed, inGame); // saved at once
+  const std::string note = rs::ChangeNote();
+  if (!note.empty())
+    ImGui::TextWrapped("%s", note.c_str());
 }
 
 } // namespace gtasamf::ui

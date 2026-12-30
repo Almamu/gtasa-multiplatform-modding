@@ -1,0 +1,5 @@
+# Commits git blame looks past (git config blame.ignoreRevsFile .git-blame-ignore-revs; GitHub does it by itself)
+# The reformat to LLVM style with clang-format 21.1.8 (tools/format.py), layout only
+0b4a2a053ca83594b111b6192884b301cc4928bc
+# The rename to sa_modern's names (docs/code-style.md): tools/rename.py
+4085fa1cd8e4e8085b1ab2a122a5dda973a9bcbf

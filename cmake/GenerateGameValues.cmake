@@ -173,11 +173,11 @@ gv_rust(GV_RS FALSE)
 gv_rust(GV_RSM TRUE)
 
 # --- the core's table ------------------------------------------------------------------------------
-# kGameValueEntries: every entry in set order; kGameValueSets: each set's span of it, sorted by name;
-# kGameValueByName: per set, its entries' indices sorted by name (the same span), for binary search.
+# GAME_VALUE_ENTRIES: every entry in set order; GAME_VALUE_SETS: each set's span of it, sorted by name;
+# GAME_VALUE_BY_NAME: per set, its entries' indices sorted by name (the same span), for binary search.
 set(C "// ${_gv_gen}\n// The game values' table for the script runtimes' lookups (spec 007, research R5): included by\n")
 string(APPEND C "// core/common/mods/game_values.cpp only. Sets are sorted by name; each set's entries are in the\n")
-string(APPEND C "// game's order, and kGameValueByName holds the same span's indices sorted by name.\n")
+string(APPEND C "// game's order, and GAME_VALUE_BY_NAME holds the same span's indices sorted by name.\n")
 string(APPEND C "// flags: 1 alias, 2 invented, 4 deprecated or kept.\n\n")
 set(C_ENT "")
 set(C_IDX "")
@@ -226,9 +226,9 @@ foreach(i RANGE ${_gv_last})
   gv_c_value(v "${GVE_${i}_VALUE}")
   string(APPEND C_ENT "    {\"${GVE_${i}_ENTRY}\", ${v}, ${fl}},\n")
 endforeach()
-string(APPEND C "constexpr GameValueEntry kGameValueEntries[${_gv_n}] = {\n${C_ENT}};\n\n")
-string(APPEND C "constexpr std::uint32_t kGameValueByName[${_gv_n}] = {\n${C_IDX}};\n\n")
-string(APPEND C "constexpr GameValueSet kGameValueSets[${_gv_csets}] = {\n${C_SET}};\n")
+string(APPEND C "constexpr CGameValueEntry GAME_VALUE_ENTRIES[${_gv_n}] = {\n${C_ENT}};\n\n")
+string(APPEND C "constexpr std::uint32_t GAME_VALUE_BY_NAME[${_gv_n}] = {\n${C_IDX}};\n\n")
+string(APPEND C "constexpr CGameValueSet GAME_VALUE_SETS[${_gv_csets}] = {\n${C_SET}};\n")
 
 # --- the reference ---------------------------------------------------------------------------------
 set(M "<!-- ${_gv_gen} -->\n# The game's values (host interface 1.1)\n\n")

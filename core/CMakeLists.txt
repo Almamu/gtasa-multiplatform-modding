@@ -235,7 +235,7 @@ foreach(_w lua/lua.wasm js/javascript.wasm)
 endforeach()
 add_custom_command(
   OUTPUT "${_gen}/mods/runtimes_data.inc"
-  COMMAND "${CMAKE_COMMAND}" "-DOUT=${_gen}/mods/runtimes_data.inc" "-DNAMES=kLuaRuntime,kJsRuntime"
+  COMMAND "${CMAKE_COMMAND}" "-DOUT=${_gen}/mods/runtimes_data.inc" "-DNAMES=LUA_RUNTIME,JS_RUNTIME"
           "-DFILES=${_root}/runtimes/lua/lua.wasm,${_root}/runtimes/js/javascript.wasm"
           -P "${_root}/cmake/EmbedBinary.cmake"
   DEPENDS "${_root}/cmake/EmbedBinary.cmake" ${_runtimes_wasm}

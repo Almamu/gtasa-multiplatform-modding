@@ -7,69 +7,74 @@
 namespace gtasamf::game_values {
 namespace {
 
-struct GameValueEntry {
-    const char* name;
-    std::int32_t value;
-    std::uint8_t flags; // 1 alias, 2 invented, 4 deprecated or kept
+struct CGameValueEntry {
+  const char *m_pName;
+  int32_t m_nValue;
+  uint8_t m_nFlags; // 1 alias, 2 invented, 4 deprecated or kept
 };
-struct GameValueSet {
-    const char* name;
-    std::uint32_t first; // its span of kGameValueEntries (and of kGameValueByName)
-    std::uint32_t count;
+struct CGameValueSet {
+  const char *m_pName;
+  uint32_t m_nFirst; // its span of kGameValueEntries (and of kGameValueByName)
+  uint32_t m_nCount;
 };
 
 #include "common/mods/game_values.inc"
 
-constexpr std::uint8_t kAlias = 1;
+constexpr uint8_t ALIAS = 1;
 
-const GameValueSet* find_set(std::string_view set)
-{
-    const auto* end = std::end(kGameValueSets);
-    const auto* it = std::lower_bound(std::begin(kGameValueSets), end, set,
-                                      [](const GameValueSet& s, std::string_view n) { return std::string_view(s.name) < n; });
-    return it != end && std::string_view(it->name) == set ? it : nullptr;
+const CGameValueSet *FindSet(std::string_view set) {
+  const auto *pEnd = std::end(GAME_VALUE_SETS);
+  const auto *pIt =
+      std::lower_bound(std::begin(GAME_VALUE_SETS), pEnd, set,
+                       [](const CGameValueSet &s, std::string_view n) {
+                         return std::string_view(s.m_pName) < n;
+                       });
+  return pIt != pEnd && std::string_view(pIt->m_pName) == set ? pIt : nullptr;
 }
 
 } // namespace
 
-std::optional<std::int32_t> find(std::string_view set, std::string_view entry)
-{
-    const GameValueSet* s = find_set(set);
-    if (!s) return std::nullopt;
-    const std::uint32_t* begin = kGameValueByName + s->first;
-    const std::uint32_t* end = begin + s->count;
-    const std::uint32_t* it = std::lower_bound(begin, end, entry, [](std::uint32_t i, std::string_view n) {
-        return std::string_view(kGameValueEntries[i].name) < n;
-    });
-    if (it == end || std::string_view(kGameValueEntries[*it].name) != entry) return std::nullopt;
-    return kGameValueEntries[*it].value;
-}
-
-bool has_set(std::string_view set) { return find_set(set) != nullptr; }
-
-std::uint32_t count(std::string_view set)
-{
-    const GameValueSet* s = find_set(set);
-    return s ? s->count : 0;
-}
-
-std::optional<Entry> entry_at(std::string_view set, std::uint32_t index)
-{
-    const GameValueSet* s = find_set(set);
-    if (!s || index >= s->count) return std::nullopt;
-    const GameValueEntry& e = kGameValueEntries[s->first + index];
-    return Entry{e.name, e.value};
-}
-
-std::optional<std::string_view> name_of(std::string_view set, std::int32_t value)
-{
-    const GameValueSet* s = find_set(set);
-    if (!s) return std::nullopt;
-    for (std::uint32_t i = 0; i < s->count; ++i) {
-        const GameValueEntry& e = kGameValueEntries[s->first + i];
-        if (e.value == value && !(e.flags & kAlias)) return std::string_view(e.name);
-    }
+std::optional<int32_t> Find(std::string_view set, std::string_view entry) {
+  const CGameValueSet *pS = FindSet(set);
+  if (!pS)
     return std::nullopt;
+  const uint32_t *pBegin = GAME_VALUE_BY_NAME + pS->m_nFirst;
+  const uint32_t *pEnd = pBegin + pS->m_nCount;
+  const uint32_t *pIt =
+      std::lower_bound(pBegin, pEnd, entry, [](uint32_t i, std::string_view n) {
+        return std::string_view(GAME_VALUE_ENTRIES[i].m_pName) < n;
+      });
+  if (pIt == pEnd ||
+      std::string_view(GAME_VALUE_ENTRIES[*pIt].m_pName) != entry)
+    return std::nullopt;
+  return GAME_VALUE_ENTRIES[*pIt].m_nValue;
+}
+
+bool HasSet(std::string_view set) { return FindSet(set) != nullptr; }
+
+uint32_t Count(std::string_view set) {
+  const CGameValueSet *pS = FindSet(set);
+  return pS ? pS->m_nCount : 0;
+}
+
+std::optional<CEntry> EntryAt(std::string_view set, uint32_t index) {
+  const CGameValueSet *pS = FindSet(set);
+  if (!pS || index >= pS->m_nCount)
+    return std::nullopt;
+  const CGameValueEntry &e = GAME_VALUE_ENTRIES[pS->m_nFirst + index];
+  return CEntry{e.m_pName, e.m_nValue};
+}
+
+std::optional<std::string_view> NameOf(std::string_view set, int32_t value) {
+  const CGameValueSet *pS = FindSet(set);
+  if (!pS)
+    return std::nullopt;
+  for (uint32_t i = 0; i < pS->m_nCount; ++i) {
+    const CGameValueEntry &e = GAME_VALUE_ENTRIES[pS->m_nFirst + i];
+    if (e.m_nValue == value && !(e.m_nFlags & ALIAS))
+      return std::string_view(e.m_pName);
+  }
+  return std::nullopt;
 }
 
 } // namespace gtasamf::game_values

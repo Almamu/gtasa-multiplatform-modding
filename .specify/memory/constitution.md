@@ -310,6 +310,22 @@ and calling them straight from the game's source makes embedding simpler.
   backend MUST record that the backend's verification procedure was run (VI).
 - Complexity that violates a principle MUST be justified in the plan's complexity tracking,
   including the simpler alternative that was rejected.
+- **Code style**: The host-side C++ (`core/`, `loader/`, `tests/`) MUST follow
+  `docs/code-style.md`, which is sa_modern's code style as it applies here, so that code reads the
+  same on both sides of the embedding.
+  - Migration: the existing code is brought to the style in follow-up changes, listed in
+    `docs/code-style.md` ("Where the tree is"); until then, new and changed code follows the guide.
+  - Formatting MUST be clang-format's with LLVM's style (`.clang-format`), at the pinned version
+    (21.1.8), checked by CI's `format` job (`tools/format.py --check`).
+  - Static analysis MUST pass: clang-tidy at the same pinned version with the repository's
+    `.clang-tidy` (sa_modern's checks and the naming rules), every finding an error, checked by
+    CI's `static-analysis` job (`tools/tidy.py`). A finding MUST be fixed; where the code is right
+    and the check can't see it, a `NOLINT` MUST say why.
+  - The naming rules MUST NOT rename the C ABI (`include/gtasamf/`, the `gtasamf_` symbols), the
+    generated headers and bindings, the wasm imports, log events or file formats: those are public
+    interfaces (V). Names mirroring the game's layouts keep the decompilation's names.
+  - A change of formatter or clang-tidy version, or of the style itself, is made tree-wide in one
+    commit listed in `.git-blame-ignore-revs`.
 
 ## Governance
 
@@ -325,4 +341,4 @@ and calling them straight from the game's source makes embedding simpler.
 - **Compliance review**: Every spec, plan, and pull request MUST be checked against these
   principles. Non-compliance MUST be fixed or explicitly justified before merge.
 
-**Version**: 2.4.1 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-24
+**Version**: 2.5.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-30

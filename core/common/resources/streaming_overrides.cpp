@@ -10,385 +10,467 @@
 
 namespace gtasamf::resources {
 
-StreamingOverrides::StreamingOverrides(StreamingAccess& access) : access_(access)
-{
-    reader_ = std::thread([this] { reader_main(); });
+CStreamingOverrides::CStreamingOverrides(CStreamingAccess &access)
+    : m_Access(access) {
+  m_Reader = std::thread([this] { ReaderMain(); });
 }
 
-StreamingOverrides::~StreamingOverrides() { stop(); }
+CStreamingOverrides::~CStreamingOverrides() { Stop(); }
 
-void StreamingOverrides::stop()
-{
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (stopping_ && !reader_.joinable()) return;
-        stopping_ = true;
-    }
-    cv_.notify_all();
-    if (reader_.joinable()) reader_.join();
+void CStreamingOverrides::Stop() {
+  {
+    std::lock_guard<std::mutex> lock(m_Mutex);
+    if (m_bStopping && !m_Reader.joinable())
+      return;
+    m_bStopping = true;
+  }
+  m_Cv.notify_all();
+  if (m_Reader.joinable())
+    m_Reader.join();
 }
 
-std::uint32_t StreamingOverrides::read_position(int image, std::uint32_t posn) const
-{
-    return (access_.archive_handle(image) << 24) | (posn & 0xffffffu);
+uint32_t CStreamingOverrides::ReadPosition(int image, uint32_t posn) const {
+  return (m_Access.ArchiveHandle(image) << 24) | (posn & 0xffffffu);
 }
 
-const ImgDirectory* StreamingOverrides::directory(int image)
-{
-    auto it = directories_.find(image);
-    if (it != directories_.end()) return &it->second;
-    std::optional<ImgDirectory> d = read_img_directory(access_.archive_path(image));
-    if (!d) return nullptr;
-    return &directories_.emplace(image, std::move(*d)).first->second;
+const CImgDirectory *CStreamingOverrides::Directory(int image) {
+  auto it = m_Directories.find(image);
+  if (it != m_Directories.end())
+    return &it->second;
+  std::optional<CImgDirectory> d =
+      ReadImgDirectory(m_Access.ArchivePath(image));
+  if (!d)
+    return nullptr;
+  return &m_Directories.emplace(image, std::move(*d)).first->second;
 }
 
-void StreamingOverrides::build_predecessors()
-{
-    const int count = access_.slot_count();
-    pred_.assign(std::size_t(count), -1);
-    for (int i = 0; i < count; ++i) {
-        const int next = access_.slot(i).next_on_cd;
-        if (next >= 0 && next < count) pred_[std::size_t(next)] = i;
-    }
+void CStreamingOverrides::BuildPredecessors() {
+  const int count = m_Access.SlotCount();
+  m_Pred.assign(size_t(count), -1);
+  for (int i = 0; i < count; ++i) {
+    const int next = m_Access.Slot(i).m_nNextOnCd;
+    if (next >= 0 && next < count)
+      m_Pred[size_t(next)] = i;
+  }
 }
 
-void StreamingOverrides::unchain(int slot)
-{
-    // a batched read spans a chain of entries assumed to sit one after another: an overridden entry
-    // must be in none, so the link into it and the link out of it both go
-    if (std::size_t(slot) < pred_.size() && pred_[std::size_t(slot)] >= 0) {
-        access_.set_next_on_cd(pred_[std::size_t(slot)], -1);
-        pred_[std::size_t(slot)] = -1;
-    }
-    const int next = access_.slot(slot).next_on_cd;
-    if (next >= 0 && std::size_t(next) < pred_.size()) pred_[std::size_t(next)] = -1;
-    access_.set_next_on_cd(slot, -1);
+void CStreamingOverrides::Unchain(int slot) {
+  // a batched read spans a chain of entries assumed to sit one after another:
+  // an overridden entry must be in none, so the link into it and the link out
+  // of it both go
+  if (size_t(slot) < m_Pred.size() && m_Pred[size_t(slot)] >= 0) {
+    m_Access.SetNextOnCd(m_Pred[size_t(slot)], -1);
+    m_Pred[size_t(slot)] = -1;
+  }
+  const int next = m_Access.Slot(slot).m_nNextOnCd;
+  if (next >= 0 && size_t(next) < m_Pred.size())
+    m_Pred[size_t(next)] = -1;
+  m_Access.SetNextOnCd(slot, -1);
 }
 
-void StreamingOverrides::apply(int slot, const Record& r)
-{
-    if (!originals_.count(slot)) {
-        StreamingSlot s = access_.slot(slot);
-        originals_[slot] = {s.image, s.posn, s.size, s.next_on_cd};
-    }
-    access_.set_slot(slot, r.image, r.posn, r.sectors);
-    unchain(slot);
+void CStreamingOverrides::Apply(int slot, const CRecord &r) {
+  if (!m_Originals.count(slot)) {
+    CStreamingSlot s = m_Access.Slot(slot);
+    m_Originals[slot] = {s.m_nImage, s.m_nPosn, s.m_nSize, s.m_nNextOnCd};
+  }
+  m_Access.SetSlot(slot, r.m_nImage, r.m_nPosn, r.m_nSectors);
+  Unchain(slot);
 }
 
-void StreamingOverrides::restore(int slot)
-{
-    auto it = originals_.find(slot);
-    if (it == originals_.end()) return;
-    const Original& o = it->second;
-    access_.set_slot(slot, o.image, o.posn, o.size);
-    // the chain stays cut: a batch that's shorter is still right, only less efficient
-    originals_.erase(it);
+void CStreamingOverrides::Restore(int slot) {
+  auto it = m_Originals.find(slot);
+  if (it == m_Originals.end())
+    return;
+  const COriginal &o = it->second;
+  m_Access.SetSlot(slot, o.m_nImage, o.m_nPosn, o.m_nSize);
+  // the chain stays cut: a batch that's shorter is still right, only less
+  // efficient
+  m_Originals.erase(it);
 }
 
 namespace {
 
-struct Wanted {
-    int slot = -1;
-    int image = 0;
-    std::uint32_t posn = 0, sectors = 0;
-    std::filesystem::path file;
-    std::string key;
-    std::uint64_t offset = 0;
+struct CWanted {
+  int m_nSlot = -1;
+  int m_nImage = 0;
+  uint32_t m_nPosn = 0, m_nSectors = 0;
+  std::filesystem::path m_File;
+  std::string m_Key;
+  uint64_t m_nOffset = 0;
 };
 
 } // namespace
 
-void StreamingOverrides::directory_loaded(const Index* index, int image)
-{
-    const ImgDirectory* dir = directory(image);
-    if (!index || !dir) return;
-    build_predecessors();
-    std::unordered_map<std::string, const ImgEntry*> by_name;
-    for (const ImgEntry& e : dir->entries) by_name.emplace(e.name, &e);
-    // the slots this archive's entries went to (the first archive to register a name keeps it)
-    std::unordered_map<std::uint32_t, int> slot_at;
-    const int count = access_.slot_count();
-    for (int i = 0; i < count; ++i) {
-        StreamingSlot s = access_.slot(i);
-        if (s.image == image && s.size != 0) slot_at.emplace(s.posn, i);
+void CStreamingOverrides::DirectoryLoaded(const CIndex *pIndex, int image) {
+  const CImgDirectory *pDir = Directory(image);
+  if (!pIndex || !pDir)
+    return;
+  BuildPredecessors();
+  std::unordered_map<std::string, const CImgEntry *> byName;
+  for (const CImgEntry &e : pDir->m_Entries)
+    byName.emplace(e.m_Name, &e);
+  // the slots this archive's entries went to (the first archive to register a
+  // name keeps it)
+  std::unordered_map<uint32_t, int> slotAt;
+  const int count = m_Access.SlotCount();
+  for (int i = 0; i < count; ++i) {
+    CStreamingSlot s = m_Access.Slot(i);
+    if (s.m_nImage == image && s.m_nSize != 0)
+      slotAt.emplace(s.m_nPosn, i);
+  }
+  for (const auto &[key, f] : pIndex->m_Files) {
+    // a name goes where the game put it: the slot of the first archive that has
+    // it (research R2)
+    if (f.m_pFile->m_Kind != ASSET_NAMED || m_Matched.count(key))
+      continue;
+    auto e = byName.find(f.m_pFile->m_Entry);
+    if (e == byName.end())
+      continue; // another archive's, added (directories_done), or a loose file
+    auto s = slotAt.find(e->second->m_nPosn);
+    if (s == slotAt.end())
+      continue; // an earlier archive's name, or not a streaming slot's
+    CRecord r{s->second,           image,
+              e->second->m_nPosn,  SectorsOf(f.m_pFile->m_nSize),
+              f.m_pFile->m_Path,   key,
+              f.m_pFile->m_nOffset};
+    if (!Fits(r.m_nSectors)) {
+      m_Problems.push_back({key, "too-big-until-restart"});
+      continue;
     }
-    for (const auto& [key, f] : index->files) {
-        // a name goes where the game put it: the slot of the first archive that has it (research R2)
-        if (f.file->kind != AssetKind::Named || matched_.count(key)) continue;
-        auto e = by_name.find(f.file->entry);
-        if (e == by_name.end()) continue; // another archive's, added (directories_done), or a loose file
-        auto s = slot_at.find(e->second->posn);
-        if (s == slot_at.end()) continue; // an earlier archive's name, or not a streaming slot's
-        Record r{s->second, image, e->second->posn, sectors_of(f.file->size), f.file->path, key, f.file->offset};
-        if (!fits(r.sectors)) {
-            problems_.push_back({key, "too-big-until-restart"});
-            continue;
-        }
-        apply(r.slot, r);
-        records_[read_position(image, r.posn)] = r;
-        matched_.insert(key);
-    }
+    Apply(r.m_nSlot, r);
+    m_Records[ReadPosition(image, r.m_nPosn)] = r;
+    m_Matched.insert(key);
+  }
 }
 
-void StreamingOverrides::directories_done(const Index* index)
-{
-    if (!index) return;
-    kept_index_ = index;
-    build_predecessors();
-    const int archives = access_.archive_count();
-    for (const auto& [key, f] : index->files) {
-        const std::uint32_t sectors = sectors_of(f.file->size);
-        if (f.file->kind == AssetKind::Archive) {
-            // an archive the game keeps apart: cuts.img never streams; player.img is registered later
-            // (CClothes::Init), so its entries are matched when the game first asks for one (kept_apart)
-            if (f.file->archive != "player.img") problems_.push_back({key, "unknown-archive"});
-            continue;
-        }
-        if (f.file->kind != AssetKind::Named || matched_.count(key)) continue;
-        // added: a model or texture dictionary the game knows by name (its data names it) that no
-        // archive has. A name nothing streams is a loose file's (hud.txd) or unused: nothing to say.
-        const int slot = access_.slot_for_name(f.file->entry);
-        if (slot < 0 || access_.slot(slot).size != 0) continue;
-        const ImgDirectory* dir = archives > 0 ? directory(0) : nullptr; // added to the first archive
-        if (!dir) continue;
-        std::uint32_t& next = next_added_.try_emplace(0, dir->end_sector).first->second;
-        Record r{slot, 0, next, sectors, f.file->path, key, f.file->offset};
-        next += sectors;
-        ++added_;
-        if (!fits(r.sectors)) {
-            problems_.push_back({key, "too-big-until-restart"});
-            continue;
-        }
-        apply(slot, r);
-        records_[read_position(r.image, r.posn)] = r;
-        matched_.insert(key);
+void CStreamingOverrides::DirectoriesDone(const CIndex *pIndex) {
+  if (!pIndex)
+    return;
+  m_pKeptIndex = pIndex;
+  BuildPredecessors();
+  const int archives = m_Access.ArchiveCount();
+  for (const auto &[key, f] : pIndex->m_Files) {
+    const uint32_t sectors = SectorsOf(f.m_pFile->m_nSize);
+    if (f.m_pFile->m_Kind == ASSET_ARCHIVE) {
+      // an archive the game keeps apart: cuts.img never streams; player.img is
+      // registered later (CClothes::Init), so its entries are matched when the
+      // game first asks for one (kept_apart)
+      if (f.m_pFile->m_Archive != "player.img")
+        m_Problems.push_back({key, "unknown-archive"});
+      continue;
     }
+    if (f.m_pFile->m_Kind != ASSET_NAMED || m_Matched.count(key))
+      continue;
+    // added: a model or texture dictionary the game knows by name (its data
+    // names it) that no archive has. A name nothing streams is a loose file's
+    // (hud.txd) or unused: nothing to say.
+    const int slot = m_Access.SlotForName(f.m_pFile->m_Entry);
+    if (slot < 0 || m_Access.Slot(slot).m_nSize != 0)
+      continue;
+    const CImgDirectory *pDir =
+        archives > 0 ? Directory(0) : nullptr; // added to the first archive
+    if (!pDir)
+      continue;
+    uint32_t &next =
+        m_NextAdded.try_emplace(0, pDir->m_nEndSector).first->second;
+    CRecord r{
+        slot, 0, next, sectors, f.m_pFile->m_Path, key, f.m_pFile->m_nOffset};
+    next += sectors;
+    ++m_nAdded;
+    if (!Fits(r.m_nSectors)) {
+      m_Problems.push_back({key, "too-big-until-restart"});
+      continue;
+    }
+    Apply(slot, r);
+    m_Records[ReadPosition(r.m_nImage, r.m_nPosn)] = r;
+    m_Matched.insert(key);
+  }
 }
 
-int StreamingOverrides::remap(const Index* index)
-{
-    kept_index_ = index;
-    // what the new index wants for every slot of every directory read so far
-    std::unordered_map<int, Wanted> want;
-    std::unordered_map<std::uint32_t, Record> positional; // player.img-style entries
-    if (index) {
-        std::set<std::string> chosen; // named keys given a slot: the first archive (by index) wins
-        for (auto& [image, dir] : directories_) {
-            std::string archive = normalise_path(access_.archive_name(image));
-            if (std::size_t slash = archive.rfind('/'); slash != std::string::npos) archive.erase(0, slash + 1);
-            std::unordered_map<std::string, const ImgEntry*> by_name;
-            for (const ImgEntry& e : dir.entries) by_name.emplace(e.name, &e);
-            std::unordered_map<std::uint32_t, int> slot_at;
-            for (const auto& [slot, o] : originals_)
-                if (o.image == image && o.size) slot_at.emplace(o.posn, slot);
-            const int count = access_.slot_count();
-            for (int i = 0; i < count; ++i) {
-                StreamingSlot s = access_.slot(i);
-                if (s.image == image && s.size != 0) slot_at.emplace(s.posn, i);
-            }
-            for (const auto& [key, f] : index->files) {
-                const bool named = f.file->kind == AssetKind::Named;
-                if (named ? chosen.count(key) != 0 : (f.file->kind != AssetKind::Archive || f.file->archive != archive))
-                    continue;
-                auto e = by_name.find(f.file->entry);
-                if (e == by_name.end()) continue;
-                auto s = slot_at.find(e->second->posn);
-                const std::uint32_t sectors = sectors_of(f.file->size);
-                if (named) {
-                    if (s == slot_at.end()) continue; // not where the game streams this name from
-                    chosen.insert(key);
-                    want[s->second] = Wanted{s->second, image, e->second->posn, sectors, f.file->path, key, f.file->offset};
-                } else if (s == slot_at.end()) {
-                    positional[read_position(image, e->second->posn)] =
-                        Record{-1, image, e->second->posn, sectors, f.file->path, key, f.file->offset};
-                }
-            }
+int CStreamingOverrides::Remap(const CIndex *pIndex) {
+  m_pKeptIndex = pIndex;
+  // what the new index wants for every slot of every directory read so far
+  std::unordered_map<int, CWanted> want;
+  std::unordered_map<uint32_t, CRecord> positional; // player.img-style entries
+  if (pIndex) {
+    std::set<std::string>
+        chosen; // named keys given a slot: the first archive (by index) wins
+    for (auto &[image, dir] : m_Directories) {
+      std::string archive = NormalisePath(m_Access.ArchiveName(image));
+      if (size_t slash = archive.rfind('/'); slash != std::string::npos)
+        archive.erase(0, slash + 1);
+      std::unordered_map<std::string, const CImgEntry *> byName;
+      for (const CImgEntry &e : dir.m_Entries)
+        byName.emplace(e.m_Name, &e);
+      std::unordered_map<uint32_t, int> slotAt;
+      for (const auto &[slot, o] : m_Originals)
+        if (o.m_nImage == image && o.m_nSize)
+          slotAt.emplace(o.m_nPosn, slot);
+      const int count = m_Access.SlotCount();
+      for (int i = 0; i < count; ++i) {
+        CStreamingSlot s = m_Access.Slot(i);
+        if (s.m_nImage == image && s.m_nSize != 0)
+          slotAt.emplace(s.m_nPosn, i);
+      }
+      for (const auto &[key, f] : pIndex->m_Files) {
+        const bool named = f.m_pFile->m_Kind == ASSET_NAMED;
+        if (named ? chosen.count(key) != 0
+                  : (f.m_pFile->m_Kind != ASSET_ARCHIVE ||
+                     f.m_pFile->m_Archive != archive))
+          continue;
+        auto e = byName.find(f.m_pFile->m_Entry);
+        if (e == byName.end())
+          continue;
+        auto s = slotAt.find(e->second->m_nPosn);
+        const uint32_t sectors = SectorsOf(f.m_pFile->m_nSize);
+        if (named) {
+          if (s == slotAt.end())
+            continue; // not where the game streams this name from
+          chosen.insert(key);
+          want[s->second] =
+              CWanted{s->second,         image, e->second->m_nPosn,  sectors,
+                      f.m_pFile->m_Path, key,   f.m_pFile->m_nOffset};
+        } else if (s == slotAt.end()) {
+          positional[ReadPosition(image, e->second->m_nPosn)] =
+              CRecord{-1,
+                      image,
+                      e->second->m_nPosn,
+                      sectors,
+                      f.m_pFile->m_Path,
+                      key,
+                      f.m_pFile->m_nOffset};
         }
-        // added entries (no archive has the name) stay while the index still has the same file; new
-        // ones wait for the next start
-        for (const auto& [at, r] : records_) {
-            if (r.slot < 0 || chosen.count(r.key) || want.count(r.slot)) continue;
-            const IndexedFile* f = index->find(r.key);
-            if (f && f->file->path == r.file && f->file->offset == r.offset && sectors_of(f->file->size) == r.sectors)
-                want[r.slot] = Wanted{r.slot, r.image, r.posn, r.sectors, r.file, r.key, r.offset};
-        }
+      }
     }
-    build_predecessors();
-    int waiting = 0;
-    // slots overridden now that the new index doesn't want, or wants with another file
-    std::vector<std::uint32_t> drop;
-    for (auto& [at, r] : records_) {
-        if (r.slot < 0) {
-            drop.push_back(at);
-            continue;
-        }
-        auto w = want.find(r.slot);
-        if (w != want.end() && w->second.file == r.file && w->second.offset == r.offset && w->second.sectors == r.sectors) {
-            want.erase(w);
-            continue;
-        }
-        const int status = access_.slot(r.slot).status;
-        if (status != kStatusNotLoaded && status != kStatusLoaded) {
-            ++waiting;
-            if (w != want.end()) want.erase(w);
-            continue;
-        }
-        if (w == want.end()) {
-            restore(r.slot);
-            drop.push_back(at);
-        }
+    // added entries (no archive has the name) stay while the index still has
+    // the same file; new ones wait for the next start
+    for (const auto &[at, r] : m_Records) {
+      if (r.m_nSlot < 0 || chosen.count(r.m_Key) || want.count(r.m_nSlot))
+        continue;
+      const CIndexedFile *pF = pIndex->Find(r.m_Key);
+      if (pF && pF->m_pFile->m_Path == r.m_File &&
+          pF->m_pFile->m_nOffset == r.m_nOffset &&
+          SectorsOf(pF->m_pFile->m_nSize) == r.m_nSectors)
+        want[r.m_nSlot] =
+            CWanted{r.m_nSlot, r.m_nImage, r.m_nPosn,  r.m_nSectors,
+                    r.m_File,  r.m_Key,    r.m_nOffset};
     }
-    for (std::uint32_t at : drop) records_.erase(at);
-    for (auto& [slot, w] : want) {
-        const int status = access_.slot(slot).status;
-        if (status != kStatusNotLoaded && status != kStatusLoaded) {
-            ++waiting;
-            continue;
-        }
-        if (!fits(w.sectors)) {
-            problems_.push_back({w.key, "too-big-until-restart"});
-            continue;
-        }
-        Record r{slot, w.image, w.posn, w.sectors, w.file, w.key, w.offset};
-        apply(slot, r);
-        records_[read_position(w.image, w.posn)] = r;
+  }
+  BuildPredecessors();
+  int waiting = 0;
+  // slots overridden now that the new index doesn't want, or wants with another
+  // file
+  std::vector<uint32_t> drop;
+  for (auto &[at, r] : m_Records) {
+    if (r.m_nSlot < 0) {
+      drop.push_back(at);
+      continue;
     }
-    for (auto& [at, r] : positional) records_[at] = r;
-    matched_.clear();
-    for (const auto& [at, r] : records_) matched_.insert(r.key);
-    return waiting;
+    auto w = want.find(r.m_nSlot);
+    if (w != want.end() && w->second.m_File == r.m_File &&
+        w->second.m_nOffset == r.m_nOffset &&
+        w->second.m_nSectors == r.m_nSectors) {
+      want.erase(w);
+      continue;
+    }
+    const int status = m_Access.Slot(r.m_nSlot).m_nStatus;
+    if (status != STATUS_NOT_LOADED && status != STATUS_LOADED) {
+      ++waiting;
+      if (w != want.end())
+        want.erase(w);
+      continue;
+    }
+    if (w == want.end()) {
+      Restore(r.m_nSlot);
+      drop.push_back(at);
+    }
+  }
+  for (uint32_t at : drop)
+    m_Records.erase(at);
+  for (auto &[slot, w] : want) {
+    const int status = m_Access.Slot(slot).m_nStatus;
+    if (status != STATUS_NOT_LOADED && status != STATUS_LOADED) {
+      ++waiting;
+      continue;
+    }
+    if (!Fits(w.m_nSectors)) {
+      m_Problems.push_back({w.m_Key, "too-big-until-restart"});
+      continue;
+    }
+    CRecord r{slot,     w.m_nImage, w.m_nPosn,  w.m_nSectors,
+              w.m_File, w.m_Key,    w.m_nOffset};
+    Apply(slot, r);
+    m_Records[ReadPosition(w.m_nImage, w.m_nPosn)] = r;
+  }
+  for (auto &[at, r] : positional)
+    m_Records[at] = r;
+  m_Matched.clear();
+  for (const auto &[at, r] : m_Records)
+    m_Matched.insert(r.m_Key);
+  return waiting;
 }
 
-bool StreamingOverrides::read(int channel, void* buffer, std::uint32_t posn, std::uint32_t sectors)
-{
-    auto it = records_.find(posn);
-    if (it == records_.end()) {
-        // a read past an archive's end, where only added entries are: one the records don't have
-        for (const auto& [image, next] : next_added_) {
-            if (!read_failed_ || (posn >> 24) != access_.archive_handle(image) || (posn & 0xffffffu) >= next) continue;
-            const ImgDirectory* dir = directory(image);
-            if (dir && (posn & 0xffffffu) >= dir->end_sector)
-                read_failed_("key=\"?\" posn=" + std::to_string(posn) + " sectors=" + std::to_string(sectors) +
-                             " records=" + std::to_string(records_.size()) + " unrecorded=1");
-        }
-        return false;
+bool CStreamingOverrides::Read(int channel, void *pBuffer, uint32_t posn,
+                               uint32_t sectors) {
+  auto it = m_Records.find(posn);
+  if (it == m_Records.end()) {
+    // a read past an archive's end, where only added entries are: one the
+    // records don't have
+    for (const auto &[image, next] : m_NextAdded) {
+      if (!m_ReadFailed || (posn >> 24) != m_Access.ArchiveHandle(image) ||
+          (posn & 0xffffffu) >= next)
+        continue;
+      const CImgDirectory *pDir = Directory(image);
+      if (pDir && (posn & 0xffffffu) >= pDir->m_nEndSector)
+        m_ReadFailed("key=\"?\" posn=" + std::to_string(posn) +
+                     " sectors=" + std::to_string(sectors) + " records=" +
+                     std::to_string(m_Records.size()) + " unrecorded=1");
+    }
+    return false;
+  }
+  {
+    std::lock_guard<std::mutex> lock(m_Mutex);
+    m_Channels[channel] = CHANNEL_BUSY;
+    m_Jobs.push_back({channel, pBuffer, it->second.m_File, sectors,
+                      it->second.m_nOffset, it->second.m_Key});
+  }
+  if (m_Served && m_ServedKeys.insert(it->second.m_Key).second)
+    m_Served(it->second.m_Key);
+  m_Cv.notify_all();
+  return true;
+}
+
+std::optional<int> CStreamingOverrides::Status(int channel) {
+  std::lock_guard<std::mutex> lock(m_Mutex);
+  auto it = m_Channels.find(channel);
+  if (it == m_Channels.end() || it->second == CHANNEL_IDLE)
+    return std::nullopt;
+  switch (it->second) {
+  case CHANNEL_BUSY:
+    return 255; // CDSTREAM_STATUS_READING
+  case CHANNEL_FAILED:
+    it->second = CHANNEL_IDLE;
+    return 254; // CDSTREAM_STATUS_READ_ERROR, once
+  default:
+    it->second = CHANNEL_IDLE;
+    return 0;
+  }
+}
+
+std::optional<bool> CStreamingOverrides::Busy(int channel) {
+  std::lock_guard<std::mutex> lock(m_Mutex);
+  auto it = m_Channels.find(channel);
+  if (it == m_Channels.end() || it->second == CHANNEL_IDLE)
+    return std::nullopt;
+  return it->second == CHANNEL_BUSY;
+}
+
+std::optional<int> CStreamingOverrides::Sync(int channel) {
+  std::unique_lock<std::mutex> lock(m_Mutex);
+  auto it = m_Channels.find(channel);
+  if (it == m_Channels.end() || it->second == CHANNEL_IDLE)
+    return std::nullopt;
+  m_DoneCv.wait(lock, [&] { return it->second != CHANNEL_BUSY; });
+  const int r = it->second == CHANNEL_FAILED ? 254 : 0;
+  it->second = CHANNEL_IDLE;
+  return r;
+}
+
+// A read of `sectors` fits the game's streaming buffer, growing it while that's
+// still possible: a record must never ask the game to read more than its buffer
+// holds.
+bool CStreamingOverrides::Fits(uint32_t sectors) {
+  return sectors <= m_Access.BufferSectors() || m_Access.GrowBuffer(sectors);
+}
+
+void CStreamingOverrides::KeptApart(int image) {
+  if (!m_pKeptIndex || image < 0 || image >= m_Access.ArchiveCount() ||
+      !m_KeptChecked.insert(image).second)
+    return;
+  std::string name = NormalisePath(m_Access.ArchiveName(image));
+  if (size_t slash = name.rfind('/'); slash != std::string::npos)
+    name.erase(0, slash + 1);
+  if (name != "player.img")
+    return;
+  const CImgDirectory *pDir = Directory(image);
+  if (!pDir)
+    return;
+  std::unordered_map<std::string, const CImgEntry *> byName;
+  for (const CImgEntry &e : pDir->m_Entries)
+    byName.emplace(e.m_Name, &e);
+  for (const auto &[key, f] : m_pKeptIndex->m_Files) {
+    if (f.m_pFile->m_Kind != ASSET_ARCHIVE || f.m_pFile->m_Archive != name)
+      continue;
+    auto e = byName.find(f.m_pFile->m_Entry);
+    if (e == byName.end()) {
+      m_Problems.push_back(
+          {key, "added-unused"}); // new clothes need the clothes' own data
+      continue;
+    }
+    // the game reads it into its streaming buffer: never more than that holds
+    // (the buffer exists by now)
+    if (!Fits(SectorsOf(f.m_pFile->m_nSize))) {
+      m_Problems.push_back({key, "too-big-until-restart"});
+      continue;
+    }
+    const uint32_t at = ReadPosition(image, e->second->m_nPosn);
+    if (!m_Records.count(at))
+      m_Records[at] = CRecord{-1,
+                              image,
+                              e->second->m_nPosn,
+                              SectorsOf(f.m_pFile->m_nSize),
+                              f.m_pFile->m_Path,
+                              key,
+                              f.m_pFile->m_nOffset};
+  }
+}
+
+std::optional<uint32_t> CStreamingOverrides::RequestFileSize(uint32_t posn,
+                                                             int image) {
+  KeptApart(image);
+  auto it = m_Records.find(ReadPosition(image, posn));
+  if (it == m_Records.end())
+    return std::nullopt;
+  return it->second.m_nSectors;
+}
+
+void CStreamingOverrides::ReaderMain() {
+  for (;;) {
+    CJob job;
+    {
+      std::unique_lock<std::mutex> lock(m_Mutex);
+      m_Cv.wait(lock, [&] { return m_bStopping || !m_Jobs.empty(); });
+      if (m_Jobs.empty())
+        return;
+      job = std::move(m_Jobs.front());
+      m_Jobs.pop_front();
+    }
+    const size_t capacity = size_t(job.m_nSectors) * SECTOR_BYTES;
+    bool ok = false;
+    std::ifstream f(job.m_File, std::ios::binary);
+    if (f && job.m_nOffset)
+      f.seekg(static_cast<std::streamoff>(job.m_nOffset));
+    if (f) {
+      f.read(static_cast<char *>(job.m_pBuffer),
+             static_cast<std::streamsize>(capacity));
+      const size_t got = static_cast<size_t>(f.gcount());
+      std::memset(static_cast<char *>(job.m_pBuffer) + got, 0,
+                  capacity - got); // whole sectors
+      ok = got > 0;
     }
     {
-        std::lock_guard<std::mutex> lock(mutex_);
-        channels_[channel] = Channel::Busy;
-        jobs_.push_back({channel, buffer, it->second.file, sectors, it->second.offset, it->second.key});
+      std::lock_guard<std::mutex> lock(m_Mutex);
+      m_Channels[job.m_nChannel] = ok ? CHANNEL_DONE : CHANNEL_FAILED;
     }
-    if (served_ && served_keys_.insert(it->second.key).second) served_(it->second.key);
-    cv_.notify_all();
-    return true;
-}
-
-std::optional<int> StreamingOverrides::status(int channel)
-{
-    std::lock_guard<std::mutex> lock(mutex_);
-    auto it = channels_.find(channel);
-    if (it == channels_.end() || it->second == Channel::Idle) return std::nullopt;
-    switch (it->second) {
-    case Channel::Busy: return 255; // CDSTREAM_STATUS_READING
-    case Channel::Failed: it->second = Channel::Idle; return 254; // CDSTREAM_STATUS_READ_ERROR, once
-    default: it->second = Channel::Idle; return 0;
-    }
-}
-
-std::optional<bool> StreamingOverrides::busy(int channel)
-{
-    std::lock_guard<std::mutex> lock(mutex_);
-    auto it = channels_.find(channel);
-    if (it == channels_.end() || it->second == Channel::Idle) return std::nullopt;
-    return it->second == Channel::Busy;
-}
-
-std::optional<int> StreamingOverrides::sync(int channel)
-{
-    std::unique_lock<std::mutex> lock(mutex_);
-    auto it = channels_.find(channel);
-    if (it == channels_.end() || it->second == Channel::Idle) return std::nullopt;
-    done_cv_.wait(lock, [&] { return it->second != Channel::Busy; });
-    const int r = it->second == Channel::Failed ? 254 : 0;
-    it->second = Channel::Idle;
-    return r;
-}
-
-// A read of `sectors` fits the game's streaming buffer, growing it while that's still possible: a record must
-// never ask the game to read more than its buffer holds.
-bool StreamingOverrides::fits(std::uint32_t sectors)
-{
-    return sectors <= access_.buffer_sectors() || access_.grow_buffer(sectors);
-}
-
-void StreamingOverrides::kept_apart(int image)
-{
-    if (!kept_index_ || image < 0 || image >= access_.archive_count() || !kept_checked_.insert(image).second) return;
-    std::string name = normalise_path(access_.archive_name(image));
-    if (std::size_t slash = name.rfind('/'); slash != std::string::npos) name.erase(0, slash + 1);
-    if (name != "player.img") return;
-    const ImgDirectory* dir = directory(image);
-    if (!dir) return;
-    std::unordered_map<std::string, const ImgEntry*> by_name;
-    for (const ImgEntry& e : dir->entries) by_name.emplace(e.name, &e);
-    for (const auto& [key, f] : kept_index_->files) {
-        if (f.file->kind != AssetKind::Archive || f.file->archive != name) continue;
-        auto e = by_name.find(f.file->entry);
-        if (e == by_name.end()) {
-            problems_.push_back({key, "added-unused"}); // new clothes need the clothes' own data
-            continue;
-        }
-        // the game reads it into its streaming buffer: never more than that holds (the buffer exists by now)
-        if (!fits(sectors_of(f.file->size))) {
-            problems_.push_back({key, "too-big-until-restart"});
-            continue;
-        }
-        const std::uint32_t at = read_position(image, e->second->posn);
-        if (!records_.count(at))
-            records_[at] = Record{-1, image, e->second->posn, sectors_of(f.file->size), f.file->path, key, f.file->offset};
-    }
-}
-
-std::optional<std::uint32_t> StreamingOverrides::request_file_size(std::uint32_t posn, int image)
-{
-    kept_apart(image);
-    auto it = records_.find(read_position(image, posn));
-    if (it == records_.end()) return std::nullopt;
-    return it->second.sectors;
-}
-
-void StreamingOverrides::reader_main()
-{
-    for (;;) {
-        Job job;
-        {
-            std::unique_lock<std::mutex> lock(mutex_);
-            cv_.wait(lock, [&] { return stopping_ || !jobs_.empty(); });
-            if (jobs_.empty()) return;
-            job = std::move(jobs_.front());
-            jobs_.pop_front();
-        }
-        const std::size_t capacity = std::size_t(job.sectors) * kSectorBytes;
-        bool ok = false;
-        std::ifstream f(job.file, std::ios::binary);
-        if (f && job.offset) f.seekg(static_cast<std::streamoff>(job.offset));
-        if (f) {
-            f.read(static_cast<char*>(job.buffer), static_cast<std::streamsize>(capacity));
-            const std::size_t got = static_cast<std::size_t>(f.gcount());
-            std::memset(static_cast<char*>(job.buffer) + got, 0, capacity - got); // whole sectors
-            ok = got > 0;
-        }
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            channels_[job.channel] = ok ? Channel::Done : Channel::Failed;
-        }
-        done_cv_.notify_all();
-        access_.read_completed(job.channel, ok);
-        if (!ok && read_failed_)
-            read_failed_("key=\"" + job.key + "\" file=\"" + utf8(job.file.filename()) + "\" offset=" +
-                         std::to_string(job.offset) + " sectors=" + std::to_string(job.sectors) +
-                         " opened=" + (f.is_open() ? "1" : "0"));
-    }
+    m_DoneCv.notify_all();
+    m_Access.ReadCompleted(job.m_nChannel, ok);
+    if (!ok && m_ReadFailed)
+      m_ReadFailed("key=\"" + job.m_Key + "\" file=\"" +
+                   Utf8(job.m_File.filename()) +
+                   "\" offset=" + std::to_string(job.m_nOffset) +
+                   " sectors=" + std::to_string(job.m_nSectors) +
+                   " opened=" + (f.is_open() ? "1" : "0"));
+  }
 }
 
 } // namespace gtasamf::resources

@@ -1,0 +1,51 @@
+# clang-tidy's checks: sa_modern's (Almamu/sa_modern#5854), so that the code reads the same on both sides of the
+# embedding. tools/tidy.py runs them with clang-tidy 21.1.8 in ci.yml's `static-analysis` job, and every finding is
+# an error. CONTRIBUTING.md's "Code style" says how to keep code right that a check flags (a NOLINT with the reason).
+# Left out, as sa_modern leaves them out (its reasons are the game's code; here they'd flag the C ABI's layouts, the
+# game's addresses and the hooks' trampolines as much):
+# - bugprone: easily-swappable-parameters, narrowing-conversions, reserved-identifier, switch-missing-default-case,
+#   branch-clone, implicit-widening-of-multiplication-result, multi-level-implicit-pointer-conversion,
+#   assignment-in-if-condition, macro-parentheses, signed-char-misuse, integer-division, suspicious-string-compare,
+#   suspicious-enum-usage, incorrect-roundings, swapped-arguments;
+# - cert (aliases of these, or unchecked fclose/atoi), misc-unused-parameters, misc-include-cleaner and the rest of
+#   misc but the four below, modernize but the three below, readability;
+# - performance-enum-size (an enum's size is a file format's or the C ABI's), performance-no-int-to-ptr (game
+#   addresses).
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-narrowing-conversions,
+  -bugprone-reserved-identifier,
+  -bugprone-switch-missing-default-case,
+  -bugprone-branch-clone,
+  -bugprone-implicit-widening-of-multiplication-result,
+  -bugprone-multi-level-implicit-pointer-conversion,
+  -bugprone-assignment-in-if-condition,
+  -bugprone-macro-parentheses,
+  -bugprone-signed-char-misuse,
+  -bugprone-integer-division,
+  -bugprone-suspicious-string-compare,
+  -bugprone-suspicious-enum-usage,
+  -bugprone-incorrect-roundings,
+  -bugprone-swapped-arguments,
+  clang-analyzer-core.*,
+  clang-analyzer-cplusplus.*,
+  clang-analyzer-unix.*,
+  clang-analyzer-security.ArrayBound,
+  misc-definitions-in-headers,
+  misc-redundant-expression,
+  misc-unconventional-assign-operator,
+  misc-confusable-identifiers,
+  performance-*,
+  -performance-enum-size,
+  -performance-no-int-to-ptr,
+  modernize-use-nullptr,
+  modernize-use-override,
+  modernize-use-using
+WarningsAsErrors: '*'
+HeaderFilterRegex: '.*/(core|loader|tests)/.*'
+ExcludeHeaderFilterRegex: '.*/(third_party|runtimes)/.*'
+CheckOptions:
+  # as sa_modern: sizeof of a pointer by mistake in a memcpy or memset is clang's -Wsizeof-pointer-memaccess (-Wall)
+  bugprone-sizeof-expression.WarnOnSizeOfPointerToAggregate: false

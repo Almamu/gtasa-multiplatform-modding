@@ -1,5 +1,6 @@
-// The PC's CodePatcher (specs/004-asi-symbol-hooks research R2, R4, R5): the only code in the core
-// that changes game memory, through MinHook. Everything else asks the HookRegistry.
+// The PC's CodePatcher (specs/004-asi-symbol-hooks research R2, R4, R5): the
+// only code in the core that changes game memory, through MinHook. Everything
+// else asks the HookRegistry.
 #pragma once
 
 #include <cstdint>
@@ -10,30 +11,32 @@
 
 namespace gtasamf::pc {
 
-class Win32CodePatcher final : public CodePatcher {
+class CWin32CodePatcher final : public CCodePatcher {
 public:
-    // main_thread: the thread that runs the game loop (0: unknown, so nothing is hooked).
-    explicit Win32CodePatcher(DWORD main_thread) : main_thread_(main_thread) {}
-    ~Win32CodePatcher() override { shutdown(); }
-    Win32CodePatcher(const Win32CodePatcher&) = delete;
-    Win32CodePatcher& operator=(const Win32CodePatcher&) = delete;
+  // main_thread: the thread that runs the game loop (0: unknown, so nothing is
+  // hooked).
+  explicit CWin32CodePatcher(DWORD mainThread) : m_nMainThread(mainThread) {}
+  ~CWin32CodePatcher() override { Shutdown(); }
+  CWin32CodePatcher(const CWin32CodePatcher &) = delete;
+  CWin32CodePatcher &operator=(const CWin32CodePatcher &) = delete;
 
-    bool read(std::uint64_t addr, std::uint8_t* out, std::size_t n) override;
-    bool is_code(std::uint64_t addr) override;
-    bool on_main_thread() override;
-    std::string hook(std::uint64_t addr, void* detour, void** trampoline) override;
-    std::string unhook(std::uint64_t addr) override;
+  bool Read(uint64_t addr, uint8_t *pOut, size_t n) override;
+  bool IsCode(uint64_t addr) override;
+  bool OnMainThread() override;
+  std::string Hook(uint64_t addr, void *pDetour, void **pTrampoline) override;
+  std::string Unhook(uint64_t addr) override;
 
-    // Releases MinHook once no hook is left (also from the destructor).
-    void shutdown();
+  // Releases MinHook once no hook is left (also from the destructor).
+  void Shutdown();
 
 private:
-    DWORD main_thread_;
-    bool initialised_ = false;
-    int live_ = 0;
+  DWORD m_nMainThread;
+  bool m_bInitialised = false;
+  int m_nLive = 0;
 };
 
-// The thread that owns this process's top-level window (the game's), or 0 when there is none.
-DWORD game_window_thread();
+// The thread that owns this process's top-level window (the game's), or 0 when
+// there is none.
+DWORD GameWindowThread();
 
 } // namespace gtasamf::pc

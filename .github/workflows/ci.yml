@@ -37,6 +37,49 @@ jobs:
           cmake --preset loader-check
           cmake --build --preset loader-check
 
+  # clang-format 21.1.8 with LLVM's style (CONTRIBUTING.md's "Code style"): sa_modern's job, over gtasamf's folders
+  format:
+    name: Formatting (clang-format 21.1.8)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: clang-format 21.1.8
+        run: |
+          python3 -m venv "$RUNNER_TEMP/clang-format"
+          "$RUNNER_TEMP/clang-format/bin/pip" install --quiet clang-format==21.1.8
+          echo "CLANG_FORMAT=$RUNNER_TEMP/clang-format/bin/clang-format" >> "$GITHUB_ENV"
+      - name: The code is formatted
+        run: |
+          if ! python3 tools/format.py --check 2> "$RUNNER_TEMP/format.log"; then
+            head -n 200 "$RUNNER_TEMP/format.log"
+            echo "::error::code that isn't formatted: pip install clang-format==21.1.8, then python3 tools/format.py (CONTRIBUTING.md, Code style)"
+            exit 1
+          fi
+
+  # clang-tidy 21.1.8 with the repository's .clang-tidy (sa_modern's checks and docs/code-style.md's names) over every
+  # unit of core/, loader/ and tests/ the host build compiles (tools/tidy.py). The version is pinned: another finds
+  # other things. nixpkgs at that revision has clang-tools 21.1.8.
+  static-analysis:
+    name: Static analysis (clang-tidy 21.1.8)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@v31
+      - name: The host build (its compile_commands.json)
+        run: |
+          nix shell github:NixOS/nixpkgs/c555305170f8bdcc9d420912c04cdf3d6d61d08c#{llvmPackages_21.clang,cmake,ninja} \
+            -c sh -c 'CC=clang CXX=clang++ cmake --preset host && cmake --build --preset host'
+      - name: clang-tidy 21.1.8
+        run: |
+          nix shell github:NixOS/nixpkgs/c555305170f8bdcc9d420912c04cdf3d6d61d08c#{llvmPackages_21.clang-tools,python3} \
+            -c python3 tools/tidy.py -p build/host --jobs "$(nproc)" | tee "$RUNNER_TEMP/tidy.log"
+
   loader-vc7:
     name: Loader with VS.NET 2002 (cl 13.00) under wine
     runs-on: ubuntu-latest

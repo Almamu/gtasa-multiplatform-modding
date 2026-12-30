@@ -81,10 +81,10 @@ add_test(NAME no_game_memory_writes
          COMMAND "${CMAKE_COMMAND}" "-DROOT=${gtasamf_SOURCE_DIR}"
                  -P "${gtasamf_SOURCE_DIR}/cmake/CheckNoGameWrites.cmake")
 add_test(NAME loader_size
-         COMMAND "${CMAKE_COMMAND}" "-DROOT=${gtasamf_SOURCE_DIR}" -DLIMIT=500
+         COMMAND "${CMAKE_COMMAND}" "-DROOT=${gtasamf_SOURCE_DIR}" -DLIMIT=600
                  -P "${gtasamf_SOURCE_DIR}/cmake/CheckLoaderSize.cmake")
 add_test(NAME embed_size
-         COMMAND "${CMAKE_COMMAND}" "-DROOT=${gtasamf_SOURCE_DIR}" -DLIMIT=500 -DSUBDIR=loader/embed
+         COMMAND "${CMAKE_COMMAND}" "-DROOT=${gtasamf_SOURCE_DIR}" -DLIMIT=600 -DSUBDIR=loader/embed
                  -P "${gtasamf_SOURCE_DIR}/cmake/CheckLoaderSize.cmake")
 # Which core variant may contain what (002 research R3, R5; FR-008, FR-009).
 add_test(NAME variant_sources

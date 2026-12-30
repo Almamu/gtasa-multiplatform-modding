@@ -1,6 +1,7 @@
-// The index (spec 008, data-model.md "Index", research R6/R7): for every key, the file of the
-// highest enabled entry that has it; conflicts; per-entry counts. Immutable once built, so the
-// game's threads (the streaming reader, the audio stream thread) read it without locks.
+// The index (spec 008, data-model.md "Index", research R6/R7): for every key,
+// the file of the highest enabled entry that has it; conflicts; per-entry
+// counts. Immutable once built, so the game's threads (the streaming reader,
+// the audio stream thread) read it without locks.
 #pragma once
 
 #include <atomic>
@@ -17,51 +18,57 @@
 
 namespace gtasamf::resources {
 
-struct IndexedFile {
-    const AssetFile* file = nullptr; // owned by Index::entries
-    int entry = -1;                  // index into Index::entries
+struct CIndexedFile {
+  const CAssetFile *m_pFile = nullptr; // owned by Index::entries
+  int m_nEntry = -1;                   // index into Index::entries
 };
 
-struct Conflict {
-    std::string key;
-    int winner = -1;
-    std::vector<int> others;
+struct CConflict {
+  std::string m_Key;
+  int m_nWinner = -1;
+  std::vector<int> m_Others;
 };
 
-struct EntryState {
-    bool enabled = false;
-    std::size_t files = 0, in_use = 0;
-    std::vector<std::string> overridden; // keys a higher entry supplies
+struct CEntryState {
+  bool m_bEnabled = false;
+  size_t m_nFiles = 0, m_nInUse = 0;
+  std::vector<std::string> m_Overridden; // keys a higher entry supplies
 };
 
-struct Index {
-    std::vector<Entry> entries;      // in priority order, highest first (enabled and disabled)
-    std::vector<EntryState> state;   // per entry
-    std::unordered_map<std::string, IndexedFile> files;
-    std::vector<Conflict> conflicts; // keys several enabled entries have, by key
+struct CIndex {
+  std::vector<CEntry>
+      m_Entries; // in priority order, highest first (enabled and disabled)
+  std::vector<CEntryState> m_State; // per entry
+  std::unordered_map<std::string, CIndexedFile> m_Files;
+  std::vector<CConflict>
+      m_Conflicts; // keys several enabled entries have, by key
 
-    const IndexedFile* find(const std::string& key) const
-    {
-        auto it = files.find(key);
-        return it == files.end() ? nullptr : &it->second;
-    }
+  const CIndexedFile *Find(const std::string &key) const {
+    auto it = m_Files.find(key);
+    return it == m_Files.end() ? nullptr : &it->second;
+  }
 };
 
-// Builds the index for these entries in this order (ListItem order; entries not listed are skipped).
-std::shared_ptr<const Index> build_index(std::vector<Entry> entries, const std::vector<ListItem>& order);
+// Builds the index for these entries in this order (ListItem order; entries not
+// listed are skipped).
+std::shared_ptr<const CIndex> BuildIndex(std::vector<CEntry> entries,
+                                         const std::vector<CListItem> &order);
 
-// The current index, swapped atomically. Readers get a raw pointer valid until stop(): a replaced
-// index is kept (changes are rare and user-driven) and freed only when the session ends.
-class IndexHolder {
+// The current index, swapped atomically. Readers get a raw pointer valid until
+// stop(): a replaced index is kept (changes are rare and user-driven) and freed
+// only when the session ends.
+class CIndexHolder {
 public:
-    const Index* current() const { return current_.load(std::memory_order_acquire); }
-    void publish(std::shared_ptr<const Index> next);
-    void clear(); // only when no game thread can be reading (the session's stop)
+  const CIndex *Current() const {
+    return m_Current.load(std::memory_order_acquire);
+  }
+  void Publish(std::shared_ptr<const CIndex> next);
+  void Clear(); // only when no game thread can be reading (the session's stop)
 
 private:
-    std::atomic<const Index*> current_{nullptr};
-    std::mutex keep_mutex_;
-    std::vector<std::shared_ptr<const Index>> keep_;
+  std::atomic<const CIndex *> m_Current{nullptr};
+  std::mutex m_KeepMutex;
+  std::vector<std::shared_ptr<const CIndex>> m_Keep;
 };
 
 } // namespace gtasamf::resources

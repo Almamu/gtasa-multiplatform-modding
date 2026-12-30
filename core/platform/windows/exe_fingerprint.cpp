@@ -6,78 +6,83 @@
 namespace gtasamf::pc {
 namespace {
 
-std::wstring module_path(HMODULE module)
-{
-    std::wstring path(MAX_PATH, L'\0');
-    while (path.size() <= 32768) {
-        DWORD n = GetModuleFileNameW(module, path.data(), static_cast<DWORD>(path.size()));
-        if (n == 0) return {};
-        if (n < path.size()) {
-            path.resize(n);
-            return path;
-        }
-        path.resize(path.size() * 2);
+std::wstring ModulePath(HMODULE pModule) {
+  std::wstring path(MAX_PATH, L'\0');
+  while (path.size() <= 32768) {
+    DWORD n = GetModuleFileNameW(pModule, path.data(),
+                                 static_cast<DWORD>(path.size()));
+    if (n == 0)
+      return {};
+    if (n < path.size()) {
+      path.resize(n);
+      return path;
     }
-    return {};
+    path.resize(path.size() * 2);
+  }
+  return {};
 }
 
-std::string error_text(const char* what, DWORD code)
-{
-    return std::string(what) + " (error " + std::to_string(code) + ")";
+std::string ErrorText(const char *pWhat, DWORD code) {
+  return std::string(pWhat) + " (error " + std::to_string(code) + ")";
 }
 
 } // namespace
 
-std::optional<Fingerprint> fingerprint_game_exe(std::string& error)
-{
-    Fingerprint fp;
-    fp.exe_path = module_path(nullptr);
-    if (fp.exe_path.empty()) {
-        error = error_text("cannot get the game executable path", GetLastError());
-        return std::nullopt;
-    }
+std::optional<CFingerprint> FingerprintGameExe(std::string &error) {
+  CFingerprint fp;
+  fp.m_ExePath = ModulePath(nullptr);
+  if (fp.m_ExePath.empty()) {
+    error = ErrorText("cannot get the game executable path", GetLastError());
+    return std::nullopt;
+  }
 
-    LARGE_INTEGER freq{}, begin{}, end{};
-    QueryPerformanceFrequency(&freq);
-    QueryPerformanceCounter(&begin);
+  LARGE_INTEGER freq{}, begin{}, end{};
+  QueryPerformanceFrequency(&freq);
+  QueryPerformanceCounter(&begin);
 
-    HANDLE file = CreateFileW(fp.exe_path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
-                              nullptr, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
-    if (file == INVALID_HANDLE_VALUE) {
-        error = error_text("cannot open the game executable", GetLastError());
-        return std::nullopt;
+  HANDLE pFile = CreateFileW(fp.m_ExePath.c_str(), GENERIC_READ,
+                             FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                             OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
+  if (pFile == INVALID_HANDLE_VALUE) {
+    error = ErrorText("cannot open the game executable", GetLastError());
+    return std::nullopt;
+  }
+  CSha256 hasher;
+  std::vector<unsigned char> chunk(1 << 20);
+  for (;;) {
+    DWORD read = 0;
+    if (!ReadFile(pFile, chunk.data(), static_cast<DWORD>(chunk.size()), &read,
+                  nullptr)) {
+      DWORD code = GetLastError();
+      CloseHandle(pFile);
+      error = ErrorText("cannot read the game executable", code);
+      return std::nullopt;
     }
-    Sha256 hasher;
-    std::vector<unsigned char> chunk(1 << 20);
-    for (;;) {
-        DWORD read = 0;
-        if (!ReadFile(file, chunk.data(), static_cast<DWORD>(chunk.size()), &read, nullptr)) {
-            DWORD code = GetLastError();
-            CloseHandle(file);
-            error = error_text("cannot read the game executable", code);
-            return std::nullopt;
-        }
-        if (read == 0) break;
-        hasher.update(chunk.data(), read);
-    }
-    CloseHandle(file);
-    fp.sha256 = hasher.finish();
+    if (read == 0)
+      break;
+    hasher.Update(chunk.data(), read);
+  }
+  CloseHandle(pFile);
+  fp.m_Sha256 = hasher.Finish();
 
-    QueryPerformanceCounter(&end);
-    if (freq.QuadPart > 0)
-        fp.hash_ms = static_cast<std::uint32_t>((end.QuadPart - begin.QuadPart) * 1000 / freq.QuadPart);
+  QueryPerformanceCounter(&end);
+  if (freq.QuadPart > 0)
+    fp.m_nHashMs = static_cast<uint32_t>((end.QuadPart - begin.QuadPart) *
+                                         1000 / freq.QuadPart);
 
-    // PE header details of the loaded image, for the log only.
-    const auto* base = reinterpret_cast<const unsigned char*>(GetModuleHandleW(nullptr));
-    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
-    if (base && dos->e_magic == IMAGE_DOS_SIGNATURE) {
-        const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS32*>(base + dos->e_lfanew);
-        if (nt->Signature == IMAGE_NT_SIGNATURE) {
-            fp.pe_timestamp = nt->FileHeader.TimeDateStamp;
-            fp.image_size = nt->OptionalHeader.SizeOfImage;
-        }
+  // PE header details of the loaded image, for the log only.
+  const auto *pBase =
+      reinterpret_cast<const unsigned char *>(GetModuleHandleW(nullptr));
+  const auto *pDos = reinterpret_cast<const IMAGE_DOS_HEADER *>(pBase);
+  if (pBase && pDos->e_magic == IMAGE_DOS_SIGNATURE) {
+    const auto *pNt =
+        reinterpret_cast<const IMAGE_NT_HEADERS32 *>(pBase + pDos->e_lfanew);
+    if (pNt->Signature == IMAGE_NT_SIGNATURE) {
+      fp.m_nPeTimestamp = pNt->FileHeader.TimeDateStamp;
+      fp.m_nImageSize = pNt->OptionalHeader.SizeOfImage;
     }
-    return fp;
+  }
+  return fp;
 }
 
 } // namespace gtasamf::pc

@@ -1,5 +1,6 @@
-// Build catalog and classification (contracts/build-catalog-format.md, data-model.md).
-// The built-in table is generated from data/builds/*.tsv at build time.
+// Build catalog and classification (contracts/build-catalog-format.md,
+// data-model.md). The built-in table is generated from data/builds/*.tsv at
+// build time.
 #pragma once
 
 #include <array>
@@ -14,38 +15,42 @@
 
 namespace gtasamf {
 
-enum class Platform { PcWin32X86 };
-enum class Classification { Supported, Unsupported };
+enum ePlatform { PLATFORM_PC_WIN32_X86 };
+enum eClassification { CLASSIFICATION_SUPPORTED, CLASSIFICATION_UNSUPPORTED };
 
-struct CatalogEntry {
-    Sha256Digest sha256;
-    Platform platform;
-    const char* name;
-    Classification classification;
-    const char* source;
+struct CCatalogEntry {
+  Sha256Digest m_Sha256;
+  ePlatform m_Platform;
+  const char *m_pName;
+  eClassification m_Classification;
+  const char *m_pSource;
 };
 
-struct BuildMatch {
-    enum Kind { Supported, Unsupported, Unknown } kind;
-    const CatalogEntry* entry; // null when Unknown
+struct CBuildMatch {
+  enum eKind { MATCH_SUPPORTED, MATCH_UNSUPPORTED, MATCH_UNKNOWN } m_Kind;
+  const CCatalogEntry *m_pEntry; // null when Unknown
 };
 
-std::span<const CatalogEntry> builtin_catalog();
+std::span<const CCatalogEntry> BuiltinCatalog();
 
-// Pure: same platform and hash -> that row's classification; anything else -> Unknown.
-BuildMatch classify(const Sha256Digest& sha, Platform platform,
-                    std::span<const CatalogEntry> catalog);
+// Pure: same platform and hash -> that row's classification; anything else ->
+// Unknown.
+CBuildMatch Classify(const Sha256Digest &sha, ePlatform platform,
+                     std::span<const CCatalogEntry> catalog);
 
-const char* to_string(Platform platform);       // "pc-win32-x86"
-const char* to_string(BuildMatch::Kind kind);   // "supported" / "unsupported" / "unknown"
+const char *ToString(ePlatform platform); // "pc-win32-x86"
+const char *
+ToString(CBuildMatch::eKind kind); // "supported" / "unsupported" / "unknown"
 
-// Test helper: parses a catalog TSV with the same rules as cmake/GenerateBuildCatalog.cmake.
-struct ParsedCatalog {
-    bool ok = false;
-    std::string error;
-    std::deque<std::string> strings; // owns the names/sources the entries point into
-    std::vector<CatalogEntry> entries;
+// Test helper: parses a catalog TSV with the same rules as
+// cmake/GenerateBuildCatalog.cmake.
+struct CParsedCatalog {
+  bool m_bOk = false;
+  std::string m_Error;
+  std::deque<std::string>
+      m_Strings; // owns the names/sources the entries point into
+  std::vector<CCatalogEntry> m_Entries;
 };
-ParsedCatalog parse_catalog_tsv(std::string_view text);
+CParsedCatalog ParseCatalogTsv(std::string_view text);
 
 } // namespace gtasamf

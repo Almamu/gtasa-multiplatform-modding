@@ -15,433 +15,480 @@ ModsWindowDraw g_mods_window = nullptr;
 ModsWindowDraw g_debug_window = nullptr;
 OverlayDraw g_overlay = nullptr;
 
-// The Mods window: the mods session's, or a note that there are no mods in this session.
-void draw_mods_window(const UiInfo& info, const std::string& label, UiRect area)
-{
-    if (g_mods_window) return g_mods_window(info, label, area);
-    ImGui::SetNextWindowPos(ImVec2(area.x + 320, area.y + 20), ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSize(ImVec2(620, 120), ImGuiCond_FirstUseEver);
-    if (ImGui::Begin(kModsWindowTitle)) ImGui::TextWrapped("Mods are unavailable in this session.");
-    ImGui::End();
+// The Mods window: the mods session's, or a note that there are no mods in this
+// session.
+void DrawModsWindow(const CUiInfo &info, const std::string &label,
+                    CUiRect area) {
+  if (g_mods_window)
+    return g_mods_window(info, label, area);
+  ImGui::SetNextWindowPos(ImVec2(area.m_fX + 320, area.m_fY + 20),
+                          ImGuiCond_FirstUseEver);
+  ImGui::SetNextWindowSize(ImVec2(620, 120), ImGuiCond_FirstUseEver);
+  if (ImGui::Begin(MODS_WINDOW_TITLE))
+    ImGui::TextWrapped("Mods are unavailable in this session.");
+  ImGui::End();
 }
 
 // The debug menu: the mods session's, or the same note.
-void draw_debug_window(const UiInfo& info, const std::string& label, UiRect area)
-{
-    if (g_debug_window) return g_debug_window(info, label, area);
-    ImGui::SetNextWindowPos(ImVec2(area.x + 340, area.y + 60), ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSize(ImVec2(620, 120), ImGuiCond_FirstUseEver);
-    if (ImGui::Begin(kDebugWindowTitle)) ImGui::TextWrapped("Mods are unavailable in this session.");
-    ImGui::End();
+void DrawDebugWindow(const CUiInfo &info, const std::string &label,
+                     CUiRect area) {
+  if (g_debug_window)
+    return g_debug_window(info, label, area);
+  ImGui::SetNextWindowPos(ImVec2(area.m_fX + 340, area.m_fY + 60),
+                          ImGuiCond_FirstUseEver);
+  ImGui::SetNextWindowSize(ImVec2(620, 120), ImGuiCond_FirstUseEver);
+  if (ImGui::Begin(DEBUG_WINDOW_TITLE))
+    ImGui::TextWrapped("Mods are unavailable in this session.");
+  ImGui::End();
 }
 
 } // namespace
 
-void set_mods_window(ModsWindowDraw draw) { g_mods_window = draw; }
-void set_debug_window(ModsWindowDraw draw) { g_debug_window = draw; }
-void set_overlay(OverlayDraw draw) { g_overlay = draw; }
+void SetModsWindow(ModsWindowDraw pDraw) { g_mods_window = pDraw; }
+void SetDebugWindow(ModsWindowDraw pDraw) { g_debug_window = pDraw; }
+void SetOverlay(OverlayDraw pDraw) { g_overlay = pDraw; }
 
-std::string notice_label(const UiInfo& info)
-{
-    return info.version.empty() ? info.revision : info.version;
+std::string NoticeLabel(const CUiInfo &info) {
+  return info.m_Version.empty() ? info.m_Revision : info.m_Version;
 }
 
-std::string notice_text(const std::string& label)
-{
-    return "gtasamf " + label + " - F10 or click to open"; // ASCII: ImGui's built-in font has no dash
+std::string NoticeText(const std::string &label) {
+  return "gtasamf " + label +
+         " - F10 or click to open"; // ASCII: ImGui's built-in font has no dash
 }
 
-UiRect notice_keep_out(const UiRect& area)
-{
-    return {area.x, area.y + area.h - 0.12f * area.h, 0.30f * area.w, 0.12f * area.h};
+CUiRect NoticeKeepOut(const CUiRect &area) {
+  return {area.m_fX, area.m_fY + area.m_fH - 0.12f * area.m_fH,
+          0.30f * area.m_fW, 0.12f * area.m_fH};
 }
 
-UiRect notice_keep_out(int screen_w, int screen_h)
-{
-    return notice_keep_out(UiRect{0, 0, static_cast<float>(screen_w), static_cast<float>(screen_h)});
+CUiRect NoticeKeepOut(int screenW, int screenH) {
+  return NoticeKeepOut(
+      CUiRect{0, 0, static_cast<float>(screenW), static_cast<float>(screenH)});
 }
 
 namespace {
-float notice_pad(float text_h) { return 0.25f * text_h; }
+float NoticePad(float textH) { return 0.25f * textH; }
 } // namespace
 
-UiRect notice_rect(float text_w, float text_h, const UiRect& area)
-{
-    const UiRect keep = notice_keep_out(area);
-    const float m = 0.015f * area.h;
-    const float pad = notice_pad(text_h);
-    UiRect r;
-    r.w = std::min(text_w + 2 * pad, keep.w - m);
-    r.h = std::min(text_h + 2 * pad, keep.h - m);
-    r.x = area.x + m;
-    r.y = area.y + area.h - m - r.h;
-    return r;
+CUiRect NoticeRect(float textW, float textH, const CUiRect &area) {
+  const CUiRect keep = NoticeKeepOut(area);
+  const float m = 0.015f * area.m_fH;
+  const float pad = NoticePad(textH);
+  CUiRect r;
+  r.m_fW = std::min(textW + 2 * pad, keep.m_fW - m);
+  r.m_fH = std::min(textH + 2 * pad, keep.m_fH - m);
+  r.m_fX = area.m_fX + m;
+  r.m_fY = area.m_fY + area.m_fH - m - r.m_fH;
+  return r;
 }
 
-UiRect notice_rect(float text_w, float text_h, int screen_w, int screen_h)
-{
-    return notice_rect(text_w, text_h, UiRect{0, 0, static_cast<float>(screen_w), static_cast<float>(screen_h)});
+CUiRect NoticeRect(float textW, float textH, int screenW, int screenH) {
+  return NoticeRect(
+      textW, textH,
+      CUiRect{0, 0, static_cast<float>(screenW), static_cast<float>(screenH)});
 }
 
-int default_guard(void (*fn)(void*), void* arg, unsigned long* code)
-{
-    try {
-        fn(arg);
-        return 0;
-    } catch (...) {
-        if (code) *code = 0;
-        return 1;
-    }
+int DefaultGuard(void (*pFn)(void *), void *pArg, unsigned long *pCode) {
+  try {
+    pFn(pArg);
+    return 0;
+  } catch (...) {
+    if (pCode)
+      *pCode = 0;
+    return 1;
+  }
 }
 
-Ui::Ui() = default;
-Ui::~Ui() { shutdown(); }
+CUi::CUi() = default;
+CUi::~CUi() { Shutdown(); }
 
-void Ui::log(LogLevel level, const char* event, const std::string& message)
-{
-    if (log_) log_(level, event, message);
+void CUi::WriteLog(eLogLevel level, const char *pEvent,
+                   const std::string &message) {
+  if (m_Log)
+    m_Log(level, pEvent, message);
 }
 
-bool Ui::init(const UiRwApi& rw, const PadLayout& pads, const UiInfo& info, Log log, Clock clock,
-              UiGuard guard)
-{
-    log_ = std::move(log);
-    clock_ = std::move(clock);
-    guard_ = guard ? guard : &default_guard;
-    pads_ = pads;
-    info_ = info;
-    label_ = notice_label(info);
-    if (!renderer_.init(rw)) {
-        this->log(LogLevel::Warn, "UI", "state=unavailable reason=" + renderer_.reason());
-        return false;
-    }
+bool CUi::Init(const CUiRwApi &rw, const CPadLayout &pads, const CUiInfo &info,
+               Log log, Clock clock, UiGuard pGuard) {
+  m_Log = std::move(log);
+  m_Clock = std::move(clock);
+  m_pGuard = pGuard ? pGuard : &DefaultGuard;
+  m_Pads = pads;
+  m_Info = info;
+  m_Label = NoticeLabel(info);
+  if (!m_Renderer.Init(rw)) {
+    this->WriteLog(LOG_LEVEL_WARN, "UI",
+                   "state=unavailable reason=" + m_Renderer.Reason());
+    return false;
+  }
 
-    ImGuiContext* previous = ImGui::GetCurrentContext();
-    ImGuiContext* ctx = ImGui::CreateContext();
-    ctx_ = ctx;
-    ImGuiIO& io = ImGui::GetIO();
-    io.IniFilename = nullptr; // nothing written next to the game (FR: no files)
-    io.LogFilename = nullptr;
-    io.BackendRendererName = "gtasamf-rw-im2d";
-    io.BackendPlatformName = "gtasamf-cpad";
-    io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
-    io.ConfigErrorRecovery = true;
-    io.ConfigErrorRecoveryEnableAssert = false;
-    io.ConfigErrorRecoveryEnableDebugLog = false;
-    io.ConfigErrorRecoveryEnableTooltip = false;
-    // recovered errors (a panel left a Begin open) are reported as UI_PANEL_FAULT, not asserted
-    ctx->ErrorCallback = [](ImGuiContext*, void*, const char*) {};
-    ImGui::StyleColorsDark();
-    if (previous) ImGui::SetCurrentContext(previous);
+  ImGuiContext *pPrevious = ImGui::GetCurrentContext();
+  ImGuiContext *pCtx = ImGui::CreateContext();
+  m_pCtx = pCtx;
+  ImGuiIO &io = ImGui::GetIO();
+  io.IniFilename = nullptr; // nothing written next to the game (FR: no files)
+  io.LogFilename = nullptr;
+  io.BackendRendererName = "gtasamf-rw-im2d";
+  io.BackendPlatformName = "gtasamf-cpad";
+  io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
+  io.ConfigErrorRecovery = true;
+  io.ConfigErrorRecoveryEnableAssert = false;
+  io.ConfigErrorRecoveryEnableDebugLog = false;
+  io.ConfigErrorRecoveryEnableTooltip = false;
+  // recovered errors (a panel left a Begin open) are reported as
+  // UI_PANEL_FAULT, not asserted
+  pCtx->ErrorCallback = [](ImGuiContext *, void *, const char *) {};
+  ImGui::StyleColorsDark();
+  if (pPrevious)
+    ImGui::SetCurrentContext(pPrevious);
 
-    register_panel("core/mods", kModsWindowTitle, [this] { draw_mods_window(info_, label_, menu_area()); });
-    register_panel("core/debug", kDebugWindowTitle, [this] { draw_debug_window(info_, label_, menu_area()); }, false);
+  RegisterPanel("core/mods", MODS_WINDOW_TITLE,
+                [this] { DrawModsWindow(m_Info, m_Label, MenuArea()); });
+  RegisterPanel(
+      "core/debug", DEBUG_WINDOW_TITLE,
+      [this] { DrawDebugWindow(m_Info, m_Label, MenuArea()); }, false);
 
-    available_ = true;
-    last_us_ = clock_ ? clock_() : 0;
-    this->log(LogLevel::Info, "UI", "state=available renderer=rw-im2d label=\"" + label_ + "\"");
-    return true;
+  m_bAvailable = true;
+  m_nLastUs = m_Clock ? m_Clock() : 0;
+  this->WriteLog(LOG_LEVEL_INFO, "UI",
+                 "state=available renderer=rw-im2d label=\"" + m_Label + "\"");
+  return true;
 }
 
-void Ui::shutdown(bool release_rw)
-{
-    if (!ctx_) return;
-    if (!stats_logged_ && stats_.menu_frames > 0) {
-        stats_logged_ = true;
-        char buf[200];
-        std::snprintf(buf, sizeof buf,
-                      "menu_frames=%llu notice_frames=%llu ui_frames=%llu avg_us=%llu max_us=%llu",
-                      static_cast<unsigned long long>(stats_.menu_frames),
-                      static_cast<unsigned long long>(stats_.notice_frames),
-                      static_cast<unsigned long long>(stats_.ui_frames),
-                      static_cast<unsigned long long>(stats_.total_us / stats_.menu_frames),
-                      static_cast<unsigned long long>(stats_.max_us));
-        log(LogLevel::Info, "UI_STATS", buf);
-    }
-    renderer_.shutdown(release_rw);
-    ImGuiContext* ctx = static_cast<ImGuiContext*>(ctx_);
-    ImGuiContext* previous = ImGui::GetCurrentContext();
-    ImGui::DestroyContext(ctx);
-    if (previous && previous != ctx) ImGui::SetCurrentContext(previous);
-    ctx_ = nullptr;
-    available_ = false;
-    open_ = false;
-    panels_.clear();
+void CUi::Shutdown(bool releaseRw) {
+  if (!m_pCtx)
+    return;
+  if (!m_bStatsLogged && m_Stats.m_nMenuFrames > 0) {
+    m_bStatsLogged = true;
+    char buf[200];
+    std::snprintf(
+        buf, sizeof buf,
+        "menu_frames=%llu notice_frames=%llu ui_frames=%llu avg_us=%llu "
+        "max_us=%llu",
+        static_cast<unsigned long long>(m_Stats.m_nMenuFrames),
+        static_cast<unsigned long long>(m_Stats.m_nNoticeFrames),
+        static_cast<unsigned long long>(m_Stats.m_nUiFrames),
+        static_cast<unsigned long long>(m_Stats.m_nTotalUs /
+                                        m_Stats.m_nMenuFrames),
+        static_cast<unsigned long long>(m_Stats.m_nMaxUs));
+    WriteLog(LOG_LEVEL_INFO, "UI_STATS", buf);
+  }
+  m_Renderer.Shutdown(releaseRw);
+  ImGuiContext *pCtx = static_cast<ImGuiContext *>(m_pCtx);
+  ImGuiContext *pPrevious = ImGui::GetCurrentContext();
+  ImGui::DestroyContext(pCtx);
+  if (pPrevious && pPrevious != pCtx)
+    ImGui::SetCurrentContext(pPrevious);
+  m_pCtx = nullptr;
+  m_bAvailable = false;
+  m_bOpen = false;
+  m_Panels.clear();
 }
 
-UiRect Ui::menu_area() const
-{
-    const float sw = static_cast<float>(screen_w_), sh = static_cast<float>(screen_h_);
-    if (area_.w <= 0 || area_.h <= 0) return {0, 0, sw, sh};
-    const float x = std::clamp(area_.x, 0.0f, sw - 1), y = std::clamp(area_.y, 0.0f, sh - 1);
-    return {x, y, std::min(area_.w, sw - x), std::min(area_.h, sh - y)};
+CUiRect CUi::MenuArea() const {
+  const float sw = static_cast<float>(m_nScreenW),
+              sh = static_cast<float>(m_nScreenH);
+  if (m_Area.m_fW <= 0 || m_Area.m_fH <= 0)
+    return {0, 0, sw, sh};
+  const float x = std::clamp(m_Area.m_fX, 0.0f, sw - 1),
+              y = std::clamp(m_Area.m_fY, 0.0f, sh - 1);
+  return {x, y, std::min(m_Area.m_fW, sw - x), std::min(m_Area.m_fH, sh - y)};
 }
 
-void Ui::set_open(bool open, const char* by)
-{
-    if (open == open_) return;
-    open_ = open;
-    log(LogLevel::Info, open ? "UI_OPEN" : "UI_CLOSE", std::string("by=") + by);
+void CUi::SetOpen(bool open, const char *pBy) {
+  if (open == m_bOpen)
+    return;
+  m_bOpen = open;
+  WriteLog(LOG_LEVEL_INFO, open ? "UI_OPEN" : "UI_CLOSE",
+           std::string("by=") + pBy);
 }
 
-bool Ui::after_update_pads(const void* new_kb, const void* old_kb, const void* new_mouse,
-                           const void* old_mouse, int screen_w, int screen_h)
-{
-    if (!available_) return false;
-    ++frame_no_;
-    screen_w_ = std::max(screen_w, 1);
-    screen_h_ = std::max(screen_h, 1);
-    frame_ = input_.read(new_kb, old_kb, new_mouse, old_mouse, pads_, screen_w_, screen_h_);
-    {   // the game's cursor can't leave its menu's area: neither does the UI's
-        const UiRect a = menu_area();
-        frame_.cursor_x = std::clamp(frame_.cursor_x, a.x, a.x + a.w - 1);
-        frame_.cursor_y = std::clamp(frame_.cursor_y, a.y, a.y + a.h - 1);
-    }
-    have_frame_ = true;
+bool CUi::AfterUpdatePads(const void *pNewKb, const void *pOldKb,
+                          const void *pNewMouse, const void *pOldMouse,
+                          int screenW, int screenH) {
+  if (!m_bAvailable)
+    return false;
+  ++m_nFrameNo;
+  m_nScreenW = std::max(screenW, 1);
+  m_nScreenH = std::max(screenH, 1);
+  m_Frame = m_Input.Read(pNewKb, pOldKb, pNewMouse, pOldMouse, m_Pads,
+                         m_nScreenW, m_nScreenH);
+  { // the game's cursor can't leave its menu's area: neither does the UI's
+    const CUiRect a = MenuArea();
+    m_Frame.m_fCursorX =
+        std::clamp(m_Frame.m_fCursorX, a.m_fX, a.m_fX + a.m_fW - 1);
+    m_Frame.m_fCursorY =
+        std::clamp(m_Frame.m_fCursorY, a.m_fY, a.m_fY + a.m_fH - 1);
+  }
+  m_bHaveFrame = true;
 
-    // the game drew its menu on the last frame: it is on screen now
-    const bool menu_up = menu_seen_ && menu_frame_no_ + 1 >= frame_no_;
-    bool toggled = false;
-    if (!menu_up) {
-        if (open_) set_open(false, "menu-closed");
-        return false;
-    }
-    if (frame_.f10_pressed) {
-        set_open(!open_, "key");
-        toggled = true;
-    } else if (!open_ && frame_.left_clicked && notice_.w > 0 &&
-               notice_.contains(frame_.cursor_x, frame_.cursor_y)) {
-        set_open(true, "click");
-        toggled = true;
-    }
-    if (open_) {
-        ImGui::SetCurrentContext(static_cast<ImGuiContext*>(ctx_));
-        UiInput::feed(ImGui::GetIO(), frame_);
-    }
-    return open_ || toggled;
+  // the game drew its menu on the last frame: it is on screen now
+  const bool menuUp = m_bMenuSeen && m_nMenuFrameNo + 1 >= m_nFrameNo;
+  bool toggled = false;
+  if (!menuUp) {
+    if (m_bOpen)
+      SetOpen(false, "menu-closed");
+    return false;
+  }
+  if (m_Frame.m_bF10Pressed) {
+    SetOpen(!m_bOpen, "key");
+    toggled = true;
+  } else if (!m_bOpen && m_Frame.m_bLeftClicked && m_Notice.m_fW > 0 &&
+             m_Notice.Contains(m_Frame.m_fCursorX, m_Frame.m_fCursorY)) {
+    SetOpen(true, "click");
+    toggled = true;
+  }
+  if (m_bOpen) {
+    ImGui::SetCurrentContext(static_cast<ImGuiContext *>(m_pCtx));
+    CUiInput::Feed(ImGui::GetIO(), m_Frame);
+  }
+  return m_bOpen || toggled;
 }
 
 namespace {
 
-struct PanelCall {
-    const std::function<void()>* draw;
-    std::string what;
+struct CPanelCall {
+  const std::function<void()> *m_Draw;
+  std::string m_What;
 };
 
-void call_panel(void* arg)
-{
-    auto* c = static_cast<PanelCall*>(arg);
-    try {
-        (*c->draw)();
-    } catch (const std::exception&) {
-        c->what = "exception";
-        throw;
-    }
+void CallPanel(void *pArg) {
+  auto *pC = static_cast<CPanelCall *>(pArg);
+  try {
+    (*pC->m_Draw)();
+  } catch (const std::exception &) {
+    pC->m_What = "exception";
+    throw;
+  }
 }
 
 } // namespace
 
-void Ui::draw_window_list()
-{
-    const UiRect a = menu_area();
-    ImGui::SetNextWindowPos(ImVec2(a.x + 20, a.y + 20), ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSize(ImVec2(280, 0), ImGuiCond_FirstUseEver);
-    bool keep = true;
-    if (ImGui::Begin("gtasamf", &keep, ImGuiWindowFlags_AlwaysAutoResize)) {
-        ImGui::Text("gtasamf %s", label_.c_str());
-        if (!info_.build.empty()) ImGui::TextDisabled("%s", info_.build.c_str());
-        ImGui::Separator();
-        for (Panel& p : panels_) {
-            ImGui::PushID(p.id);
-            if (!p.enabled) ImGui::BeginDisabled();
-            ImGui::Checkbox(p.title.c_str(), &p.shown);
-            if (!p.enabled) {
-                ImGui::SameLine();
-                ImGui::TextDisabled("(disabled: failed)");
-                ImGui::EndDisabled();
-            }
-            ImGui::PopID();
-        }
-        ImGui::Separator();
-        ImGui::TextDisabled("F10 to close");
+void CUi::DrawWindowList() {
+  const CUiRect a = MenuArea();
+  ImGui::SetNextWindowPos(ImVec2(a.m_fX + 20, a.m_fY + 20),
+                          ImGuiCond_FirstUseEver);
+  ImGui::SetNextWindowSize(ImVec2(280, 0), ImGuiCond_FirstUseEver);
+  bool keep = true;
+  if (ImGui::Begin("gtasamf", &keep, ImGuiWindowFlags_AlwaysAutoResize)) {
+    ImGui::Text("gtasamf %s", m_Label.c_str());
+    if (!m_Info.m_Build.empty())
+      ImGui::TextDisabled("%s", m_Info.m_Build.c_str());
+    ImGui::Separator();
+    for (CPanel &p : m_Panels) {
+      ImGui::PushID(p.m_nId);
+      if (!p.m_bEnabled)
+        ImGui::BeginDisabled();
+      ImGui::Checkbox(p.m_Title.c_str(), &p.m_bShown);
+      if (!p.m_bEnabled) {
+        ImGui::SameLine();
+        ImGui::TextDisabled("(disabled: failed)");
+        ImGui::EndDisabled();
+      }
+      ImGui::PopID();
     }
-    ImGui::End();
-    if (!keep) set_open(false, "window");
+    ImGui::Separator();
+    ImGui::TextDisabled("F10 to close");
+  }
+  ImGui::End();
+  if (!keep)
+    SetOpen(false, "window");
 }
 
-void Ui::draw_panels()
-{
-    // A panel may be (un)registered from inside a draw: walk by id.
-    std::vector<int> ids;
-    for (const Panel& p : panels_) ids.push_back(p.id);
-    for (int id : ids) {
-        auto it = std::find_if(panels_.begin(), panels_.end(), [&](const Panel& p) { return p.id == id; });
-        if (it == panels_.end() || !it->enabled || !it->shown) continue;
-        const Draw draw = it->draw; // a copy: the panel may unregister itself
-        ImGuiErrorRecoveryState state;
-        ImGui::ErrorRecoveryStoreState(&state);
-        PanelCall call{&draw, {}};
-        unsigned long code = 0;
-        const int r = guard_(&call_panel, &call, &code);
-        if (r == 0) continue;
-        ImGui::ErrorRecoveryTryToRecoverState(&state);
-        it = std::find_if(panels_.begin(), panels_.end(), [&](const Panel& p) { return p.id == id; });
-        if (it == panels_.end()) continue;
-        it->enabled = false;
-        std::string fault = "exception";
-        if (r == 2) {
-            char buf[32];
-            std::snprintf(buf, sizeof buf, "seh 0x%08lx", code);
-            fault = buf;
-        }
-        log(LogLevel::Error, "UI_PANEL_FAULT",
-            "panel=\"" + it->title + "\" owner=" + it->owner + " fault=" + fault + " action=disabled");
-    }
-}
-
-void Ui::after_draw_menu(bool menu_active, std::uint32_t game_state)
-{
-    (void)game_state; // logged by the platform; both menus behave the same
-    if (!available_ || !menu_active) return;
-    menu_seen_ = true;
-    menu_frame_no_ = frame_no_;
-    ++stats_.menu_frames;
-    const std::uint64_t t0 = clock_ ? clock_() : 0;
-    begin_frame(t0);
-    ImGui::GetIO().MouseDrawCursor = open_; // on top of the windows, where the game's cursor is
-
-    // the notice, bottom-left, shortened to fit its box
-    std::string text = notice_text(label_);
-    ImVec2 size = ImGui::CalcTextSize(text.c_str());
-    const UiRect area = menu_area();
-    UiRect box = notice_rect(size.x, size.y, area);
-    const float pad = notice_pad(size.y);
-    if (size.x > box.w - 2 * pad) { // the hint goes first, then the label is shortened
-        text = "gtasamf " + label_;
-        size = ImGui::CalcTextSize(text.c_str());
-    }
-    if (size.x > box.w - 2 * pad) {
-        std::string l = label_;
-        while (!l.empty()) {
-            l.pop_back();
-            text = "gtasamf " + l + "...";
-            size = ImGui::CalcTextSize(text.c_str());
-            if (size.x <= box.w - 2 * pad) break;
-        }
-        if (size.x > box.w - 2 * pad) {
-            text = "gtasamf";
-            size = ImGui::CalcTextSize(text.c_str());
-        }
-    }
-    notice_ = box;
-    ImDrawList* dl = ImGui::GetForegroundDrawList();
-    dl->PushClipRect(ImVec2(box.x, box.y), ImVec2(box.x + box.w, box.y + box.h));
-    dl->AddRectFilled(ImVec2(box.x, box.y), ImVec2(box.x + box.w, box.y + box.h),
-                      IM_COL32(0, 0, 0, 150), pad);
-    dl->AddText(ImVec2(box.x + pad, box.y + (box.h - size.y) / 2), IM_COL32(230, 230, 230, 255),
-                text.c_str());
-    dl->PopClipRect();
-
-    if (open_) {
-        ++stats_.ui_frames;
-        draw_window_list();
-        draw_panels();
-    }
-    draw_overlay(true);
-    end_frame(t0);
-    if (available_) ++stats_.notice_frames;
-}
-
-void Ui::begin_frame(std::uint64_t t0)
-{
-    ImGui::SetCurrentContext(static_cast<ImGuiContext*>(ctx_));
-    ImGuiIO& io = ImGui::GetIO();
-    io.DisplaySize = ImVec2(static_cast<float>(screen_w_), static_cast<float>(screen_h_));
-    float dt = t0 > last_us_ ? static_cast<float>(t0 - last_us_) / 1e6f : 0.0f;
-    if (dt <= 0.0f || dt > 0.25f) dt = 1.0f / 60;
-    io.DeltaTime = dt;
-    last_us_ = t0;
-    io.MouseDrawCursor = false;
-    ImGui::GetStyle().FontScaleMain = std::max(1.0f, static_cast<float>(screen_h_) / 1080.0f);
-    ImGui::NewFrame();
-}
-
-void Ui::end_frame(std::uint64_t t0)
-{
-    ImGui::Render();
-    renderer_.render(ImGui::GetDrawData());
-    if (!renderer_.available()) {
-        available_ = false;
-        set_open(false, "window");
-        log(LogLevel::Warn, "UI", "state=unavailable reason=" + renderer_.reason());
-    }
-    const std::uint64_t t1 = clock_ ? clock_() : t0;
-    const std::uint64_t us = t1 > t0 ? t1 - t0 : 0;
-    stats_.total_us += us;
-    stats_.max_us = std::max(stats_.max_us, us);
-}
-
-namespace {
-struct OverlayCall {
-    UiRect screen;
-    bool in_menu;
-};
-void call_overlay(void* p)
-{
-    auto* c = static_cast<OverlayCall*>(p);
-    if (g_overlay) g_overlay(c->screen, c->in_menu);
-}
-} // namespace
-
-// The mods' notifications, on top; a fault disables the overlay for the session (logged once).
-void Ui::draw_overlay(bool in_menu)
-{
-    if (!g_overlay || overlay_faulted_) return;
+void CUi::DrawPanels() {
+  // A panel may be (un)registered from inside a draw: walk by id.
+  std::vector<int> ids;
+  ids.reserve(m_Panels.size());
+  for (const CPanel &p : m_Panels)
+    ids.push_back(p.m_nId);
+  for (int id : ids) {
+    auto it = std::find_if(m_Panels.begin(), m_Panels.end(),
+                           [&](const CPanel &p) { return p.m_nId == id; });
+    if (it == m_Panels.end() || !it->m_bEnabled || !it->m_bShown)
+      continue;
+    const Draw draw = it->m_Draw; // a copy: the panel may unregister itself
     ImGuiErrorRecoveryState state;
     ImGui::ErrorRecoveryStoreState(&state);
-    OverlayCall call{{0, 0, static_cast<float>(screen_w_), static_cast<float>(screen_h_)}, in_menu};
+    CPanelCall call{&draw, {}};
     unsigned long code = 0;
-    const int r = guard_(&call_overlay, &call, &code);
-    if (r == 0) return;
+    const int r = m_pGuard(&CallPanel, &call, &code);
+    if (r == 0)
+      continue;
     ImGui::ErrorRecoveryTryToRecoverState(&state);
-    overlay_faulted_ = true;
-    char buf[32];
-    std::snprintf(buf, sizeof buf, "seh 0x%08lx", code);
-    log(LogLevel::Error, "UI_PANEL_FAULT",
-        std::string("panel=\"notifications\" owner=core/mods fault=") + (r == 2 ? buf : "exception") +
-            " action=disabled");
-}
-
-void Ui::after_hud_draw(int screen_w, int screen_h)
-{
-    if (!available_ || !g_overlay || overlay_faulted_) return;
-    if (menu_seen_ && menu_frame_no_ == frame_no_) return; // the menu's frame drew it already
-    if (screen_w > 0 && screen_h > 0) {
-        screen_w_ = screen_w;
-        screen_h_ = screen_h;
+    it = std::find_if(m_Panels.begin(), m_Panels.end(),
+                      [&](const CPanel &p) { return p.m_nId == id; });
+    if (it == m_Panels.end())
+      continue;
+    it->m_bEnabled = false;
+    std::string fault = "exception";
+    if (r == 2) {
+      char buf[32];
+      std::snprintf(buf, sizeof buf, "seh 0x%08lx", code);
+      fault = buf;
     }
-    const std::uint64_t t0 = clock_ ? clock_() : 0;
-    begin_frame(t0);
-    draw_overlay(false);
-    end_frame(t0);
+    WriteLog(LOG_LEVEL_ERROR, "UI_PANEL_FAULT",
+             "panel=\"" + it->m_Title + "\" owner=" + it->m_Owner +
+                 " fault=" + fault + " action=disabled");
+  }
 }
 
-int Ui::register_panel(const std::string& owner, const std::string& title, Draw draw, bool shown)
-{
-    Panel p;
-    p.id = next_panel_++;
-    p.owner = owner;
-    p.title = title;
-    p.draw = std::move(draw);
-    p.shown = shown;
-    panels_.push_back(std::move(p));
-    return panels_.back().id;
+void CUi::AfterDrawMenu(bool menuActive, uint32_t gameState) {
+  (void)gameState; // logged by the platform; both menus behave the same
+  if (!m_bAvailable || !menuActive)
+    return;
+  m_bMenuSeen = true;
+  m_nMenuFrameNo = m_nFrameNo;
+  ++m_Stats.m_nMenuFrames;
+  const uint64_t t0 = m_Clock ? m_Clock() : 0;
+  BeginFrame(t0);
+  ImGui::GetIO().MouseDrawCursor =
+      m_bOpen; // on top of the windows, where the game's cursor is
+
+  // the notice, bottom-left, shortened to fit its box
+  std::string text = NoticeText(m_Label);
+  ImVec2 size = ImGui::CalcTextSize(text.c_str());
+  const CUiRect area = MenuArea();
+  CUiRect box = NoticeRect(size.x, size.y, area);
+  const float pad = NoticePad(size.y);
+  if (size.x >
+      box.m_fW - 2 * pad) { // the hint goes first, then the label is shortened
+    text = "gtasamf " + m_Label;
+    size = ImGui::CalcTextSize(text.c_str());
+  }
+  if (size.x > box.m_fW - 2 * pad) {
+    std::string l = m_Label;
+    while (!l.empty()) {
+      l.pop_back();
+      text = "gtasamf " + l + "...";
+      size = ImGui::CalcTextSize(text.c_str());
+      if (size.x <= box.m_fW - 2 * pad)
+        break;
+    }
+    if (size.x > box.m_fW - 2 * pad) {
+      text = "gtasamf";
+      size = ImGui::CalcTextSize(text.c_str());
+    }
+  }
+  m_Notice = box;
+  ImDrawList *pDl = ImGui::GetForegroundDrawList();
+  pDl->PushClipRect(ImVec2(box.m_fX, box.m_fY),
+                    ImVec2(box.m_fX + box.m_fW, box.m_fY + box.m_fH));
+  pDl->AddRectFilled(ImVec2(box.m_fX, box.m_fY),
+                     ImVec2(box.m_fX + box.m_fW, box.m_fY + box.m_fH),
+                     IM_COL32(0, 0, 0, 150), pad);
+  pDl->AddText(ImVec2(box.m_fX + pad, box.m_fY + (box.m_fH - size.y) / 2),
+               IM_COL32(230, 230, 230, 255), text.c_str());
+  pDl->PopClipRect();
+
+  if (m_bOpen) {
+    ++m_Stats.m_nUiFrames;
+    DrawWindowList();
+    DrawPanels();
+  }
+  DrawOverlay(true);
+  EndFrame(t0);
+  if (m_bAvailable)
+    ++m_Stats.m_nNoticeFrames;
 }
 
-void Ui::unregister_panel(int id)
-{
-    panels_.erase(std::remove_if(panels_.begin(), panels_.end(), [&](const Panel& p) { return p.id == id; }),
-                  panels_.end());
+void CUi::BeginFrame(uint64_t t0) {
+  ImGui::SetCurrentContext(static_cast<ImGuiContext *>(m_pCtx));
+  ImGuiIO &io = ImGui::GetIO();
+  io.DisplaySize =
+      ImVec2(static_cast<float>(m_nScreenW), static_cast<float>(m_nScreenH));
+  float dt = t0 > m_nLastUs ? static_cast<float>(t0 - m_nLastUs) / 1e6f : 0.0f;
+  if (dt <= 0.0f || dt > 0.25f)
+    dt = 1.0f / 60;
+  io.DeltaTime = dt;
+  m_nLastUs = t0;
+  io.MouseDrawCursor = false;
+  ImGui::GetStyle().FontScaleMain =
+      std::max(1.0f, static_cast<float>(m_nScreenH) / 1080.0f);
+  ImGui::NewFrame();
+}
+
+void CUi::EndFrame(uint64_t t0) {
+  ImGui::Render();
+  m_Renderer.Render(ImGui::GetDrawData());
+  if (!m_Renderer.Available()) {
+    m_bAvailable = false;
+    SetOpen(false, "window");
+    WriteLog(LOG_LEVEL_WARN, "UI",
+             "state=unavailable reason=" + m_Renderer.Reason());
+  }
+  const uint64_t t1 = m_Clock ? m_Clock() : t0;
+  const uint64_t us = t1 > t0 ? t1 - t0 : 0;
+  m_Stats.m_nTotalUs += us;
+  m_Stats.m_nMaxUs = std::max(m_Stats.m_nMaxUs, us);
+}
+
+namespace {
+struct COverlayCall {
+  CUiRect m_Screen;
+  bool m_bInMenu;
+};
+void CallOverlay(void *p_) {
+  auto *pC = static_cast<COverlayCall *>(p_);
+  if (g_overlay)
+    g_overlay(pC->m_Screen, pC->m_bInMenu);
+}
+} // namespace
+
+// The mods' notifications, on top; a fault disables the overlay for the session
+// (logged once).
+void CUi::DrawOverlay(bool inMenu) {
+  if (!g_overlay || m_bOverlayFaulted)
+    return;
+  ImGuiErrorRecoveryState state;
+  ImGui::ErrorRecoveryStoreState(&state);
+  COverlayCall call{
+      {0, 0, static_cast<float>(m_nScreenW), static_cast<float>(m_nScreenH)},
+      inMenu};
+  unsigned long code = 0;
+  const int r = m_pGuard(&CallOverlay, &call, &code);
+  if (r == 0)
+    return;
+  ImGui::ErrorRecoveryTryToRecoverState(&state);
+  m_bOverlayFaulted = true;
+  char buf[32];
+  std::snprintf(buf, sizeof buf, "seh 0x%08lx", code);
+  WriteLog(LOG_LEVEL_ERROR, "UI_PANEL_FAULT",
+           std::string("panel=\"notifications\" owner=core/mods fault=") +
+               (r == 2 ? buf : "exception") + " action=disabled");
+}
+
+void CUi::AfterHudDraw(int screenW, int screenH) {
+  if (!m_bAvailable || !g_overlay || m_bOverlayFaulted)
+    return;
+  if (m_bMenuSeen && m_nMenuFrameNo == m_nFrameNo)
+    return; // the menu's frame drew it already
+  if (screenW > 0 && screenH > 0) {
+    m_nScreenW = screenW;
+    m_nScreenH = screenH;
+  }
+  const uint64_t t0 = m_Clock ? m_Clock() : 0;
+  BeginFrame(t0);
+  DrawOverlay(false);
+  EndFrame(t0);
+}
+
+int CUi::RegisterPanel(const std::string &owner, const std::string &title,
+                       Draw draw, bool shown) {
+  CPanel p;
+  p.m_nId = m_nNextPanel++;
+  p.m_Owner = owner;
+  p.m_Title = title;
+  p.m_Draw = std::move(draw);
+  p.m_bShown = shown;
+  m_Panels.push_back(std::move(p));
+  return m_Panels.back().m_nId;
+}
+
+void CUi::UnregisterPanel(int id) {
+  m_Panels.erase(std::remove_if(m_Panels.begin(), m_Panels.end(),
+                                [&](const CPanel &p) { return p.m_nId == id; }),
+                 m_Panels.end());
 }
 
 } // namespace gtasamf::ui

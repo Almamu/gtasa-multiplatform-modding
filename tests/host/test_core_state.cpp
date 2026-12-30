@@ -6,66 +6,64 @@
 
 #include "common/core_state.h"
 
-using gtasamf::CoreOutcome;
-using gtasamf::CoreState;
-using gtasamf::CoreStateMachine;
+using gtasamf::CCoreStateMachine;
+using gtasamf::eCoreOutcome;
+using gtasamf::eCoreState;
 
-TEST_CASE("happy path: loaded -> detecting -> ready -> stopped")
-{
-    CoreStateMachine m;
-    CHECK(m.state() == CoreState::Loaded);
-    CHECK_FALSE(m.outcome().has_value());
-    CHECK(m.begin_start());
-    CHECK(m.state() == CoreState::Detecting);
-    CHECK(m.finish(CoreOutcome::Ready));
-    CHECK(m.state() == CoreState::Ready);
-    CHECK(m.stop());
-    CHECK(m.state() == CoreState::Stopped);
-    CHECK(m.outcome() == CoreOutcome::Ready);
+TEST_CASE("happy path: loaded -> detecting -> ready -> stopped") {
+  CCoreStateMachine m;
+  CHECK(m.State() == gtasamf::CORE_STATE_LOADED);
+  CHECK_FALSE(m.Outcome().has_value());
+  CHECK(m.BeginStart());
+  CHECK(m.State() == gtasamf::CORE_STATE_DETECTING);
+  CHECK(m.Finish(gtasamf::CORE_OUTCOME_READY));
+  CHECK(m.State() == gtasamf::CORE_STATE_READY);
+  CHECK(m.Stop());
+  CHECK(m.State() == gtasamf::CORE_STATE_STOPPED);
+  CHECK(m.Outcome() == gtasamf::CORE_OUTCOME_READY);
 }
 
-TEST_CASE("refused and failed outcomes")
-{
-    for (auto [outcome, state] : {std::pair{CoreOutcome::Refused, CoreState::Refused},
-                                  std::pair{CoreOutcome::Failed, CoreState::Failed}}) {
-        CoreStateMachine m;
-        REQUIRE(m.begin_start());
-        CHECK(m.finish(outcome));
-        CHECK(m.state() == state);
-        CHECK(m.stop());
-        CHECK(m.state() == CoreState::Stopped);
-    }
+TEST_CASE("refused and failed outcomes") {
+  for (auto [outcome, state] :
+       {std::pair{gtasamf::CORE_OUTCOME_REFUSED, gtasamf::CORE_STATE_REFUSED},
+        std::pair{gtasamf::CORE_OUTCOME_FAILED, gtasamf::CORE_STATE_FAILED}}) {
+    CCoreStateMachine m;
+    REQUIRE(m.BeginStart());
+    CHECK(m.Finish(outcome));
+    CHECK(m.State() == state);
+    CHECK(m.Stop());
+    CHECK(m.State() == gtasamf::CORE_STATE_STOPPED);
+  }
 }
 
-TEST_CASE("a second start does not transition and keeps the outcome")
-{
-    CoreStateMachine m;
-    REQUIRE(m.begin_start());
-    CHECK_FALSE(m.begin_start());
-    CHECK(m.state() == CoreState::Detecting);
-    REQUIRE(m.finish(CoreOutcome::Refused));
-    CHECK_FALSE(m.begin_start());
-    CHECK(m.state() == CoreState::Refused);
-    CHECK(m.outcome() == CoreOutcome::Refused);
+TEST_CASE("a second start does not transition and keeps the outcome") {
+  CCoreStateMachine m;
+  REQUIRE(m.BeginStart());
+  CHECK_FALSE(m.BeginStart());
+  CHECK(m.State() == gtasamf::CORE_STATE_DETECTING);
+  REQUIRE(m.Finish(gtasamf::CORE_OUTCOME_REFUSED));
+  CHECK_FALSE(m.BeginStart());
+  CHECK(m.State() == gtasamf::CORE_STATE_REFUSED);
+  CHECK(m.Outcome() == gtasamf::CORE_OUTCOME_REFUSED);
 }
 
-TEST_CASE("invalid transitions are rejected")
-{
-    CoreStateMachine m;
-    CHECK_FALSE(m.finish(CoreOutcome::Ready)); // not detecting
-    CHECK_FALSE(m.stop());                     // never started
-    CHECK(m.state() == CoreState::Loaded);
-    REQUIRE(m.begin_start());
-    CHECK_FALSE(m.stop()); // still detecting
-    REQUIRE(m.finish(CoreOutcome::Ready));
-    CHECK_FALSE(m.finish(CoreOutcome::Failed)); // already finished
-    REQUIRE(m.stop());
-    CHECK_FALSE(m.stop()); // already stopped
+TEST_CASE("invalid transitions are rejected") {
+  CCoreStateMachine m;
+  CHECK_FALSE(m.Finish(gtasamf::CORE_OUTCOME_READY)); // not detecting
+  CHECK_FALSE(m.Stop());                              // never started
+  CHECK(m.State() == gtasamf::CORE_STATE_LOADED);
+  REQUIRE(m.BeginStart());
+  CHECK_FALSE(m.Stop()); // still detecting
+  REQUIRE(m.Finish(gtasamf::CORE_OUTCOME_READY));
+  CHECK_FALSE(m.Finish(gtasamf::CORE_OUTCOME_FAILED)); // already finished
+  REQUIRE(m.Stop());
+  CHECK_FALSE(m.Stop()); // already stopped
 }
 
-TEST_CASE("state names")
-{
-    CHECK(std::string(gtasamf::to_string(CoreState::Ready)) == "ready");
-    CHECK(std::string(gtasamf::to_string(CoreState::Stopped)) == "stopped");
-    CHECK(std::string(gtasamf::to_string(CoreOutcome::Refused)) == "refused");
+TEST_CASE("state names") {
+  CHECK(std::string(gtasamf::ToString(gtasamf::CORE_STATE_READY)) == "ready");
+  CHECK(std::string(gtasamf::ToString(gtasamf::CORE_STATE_STOPPED)) ==
+        "stopped");
+  CHECK(std::string(gtasamf::ToString(gtasamf::CORE_OUTCOME_REFUSED)) ==
+        "refused");
 }
