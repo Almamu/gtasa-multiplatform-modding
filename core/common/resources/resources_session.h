@@ -39,9 +39,9 @@ struct CPaths {
   std::filesystem::path m_ModloaderDir;
 };
 
-// The build's call into the game's IDE loader (CFileLoader::LoadObjectTypes);
-// false if it couldn't.
-using IdeLoader = std::function<bool(const std::filesystem::path &file)>;
+// The host's check of an entry before it's used (spec 009 FR-008): true to
+// accept; false with a reason (UTF-8) to refuse it for this start.
+using EntryCheck = std::function<bool(const CEntry &entry, std::string &reason)>;
 
 // What this build can serve (research R9); a kind left out is logged
 // unavailable with its reason.
@@ -52,9 +52,10 @@ struct CKinds {
                                // (the track cache, Android)
   bool m_bTracksOggOnly = false; // the build streams replacement tracks only as
                                  // Ogg Vorbis (retail PC)
-  bool m_bIde =
-      false; // the build can load a pack's IDE files with the game's loader
-  IdeLoader m_LoadIde;       // that loader (with ide)
+  // Spec 009: data files, served where the game opens them (needs loose's
+  // point); streamed IPLs (needs archives').
+  bool m_bData = false, m_bIpl = false;
+  EntryCheck m_CheckEntry;   // the host's check (sa_modern), or none
   std::string m_Unavailable; // "kind:reason,..."
 };
 
@@ -77,8 +78,9 @@ void SetStreaming(
 CStreamingOverrides *Streaming(); // nullptr without the archives kind
 void DirectoryLoaded(
     int image);          // CStreaming::LoadCdDirectory(char const*,int), after
-void DirectoriesBegin(); // CStreaming::LoadCdDirectory(), before: the packs'
-                         // IDE files
+void DirectoriesBegin(); // CStreaming::LoadCdDirectory(), before (spec 008's
+                         // IDE files; since 009 they're in the generated
+                         // gta.dat, so nothing)
 void DirectoriesDone();  // CStreaming::LoadCdDirectory(), after
 // RwStreamOpen / CFileMgr::OpenFile, before: the pack file to open instead, or
 // nothing.
@@ -102,6 +104,27 @@ void SetOrder(const std::vector<CListItem> &order, bool inGame);
 std::string ChangeNote();
 CKinds Kinds();
 std::filesystem::path PacksDir();
+// The host's reason for refusing an entry this start, or empty (FR-008).
+std::string RefusedReason(const std::string &id);
+// An entry's data files as the start set them (FR-012): key, then how each is
+// used: "used", "merged" (with others), "overridden" (by an entry above), or
+// "not-loaded"; and the game's records its merged copies removed.
+struct CDataFileState {
+  std::string m_Key, m_State;
+  size_t m_nDropped = 0;
+};
+std::vector<CDataFileState> DataFiles(const std::string &id);
+
+// --- the host's queries (spec 009 FR-009), from the start's snapshot
+// ---------------------------------
+struct CEntryInfo {
+  std::string m_Id, m_Name, m_Version;
+  std::filesystem::path m_Folder;
+};
+std::vector<CEntryInfo> EntriesInUse();
+// Where a data file in effect came from: 0 the game's, 1 one entry's, 2 a merge
+// (ids highest first), -1 unknown. `file`: a file name or the game's path.
+int DataSource(std::string_view file, std::vector<std::string> &ids);
 
 // --- 006's mods
 // ---------------------------------------------------------------------------------

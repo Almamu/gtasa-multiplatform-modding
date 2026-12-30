@@ -23,9 +23,9 @@ enum eAssetKind {
                  // named like it: player.img/coach.dff
   ASSET_SOUND,   // <PAK>/Bank_N/sound_N.(wav|ogg), anywhere in the entry
   ASSET_TRACK,   // <PAK>/Track_N.(ogg|wav), anywhere in the entry
-  ASSET_IDE, // an .ide file an ASSET_IDE line of the entry's .txt files names
-             // (modloader's loader lines): loaded with the game's own ASSET_IDE
-             // loader before the archives' directories are read
+  ASSET_DATA, // a data file (spec 009, contracts/data-files.md): .ide, .ipl,
+              // gta.dat, handling.cfg..., matched by its name where the game
+              // opens it, or (a binary .ipl) where it streams it
 };
 
 struct CAssetFile {
@@ -73,6 +73,9 @@ struct CEntry {
   std::string m_Name, m_Author, m_Version, m_Description;
   std::vector<CAssetFile> m_Files;
   std::vector<CProblem> m_Problems;
+  // modloader's loader lines in the entry's .txt files (spec 009, research
+  // R5): the file names IDE <path> and IPL <path> give, lower case, in order
+  std::vector<std::string> m_IdeLines, m_IplLines;
 };
 
 // A mod's resources/ folder, as 006's mod manager knows it.

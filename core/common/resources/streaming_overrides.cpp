@@ -120,8 +120,9 @@ void CStreamingOverrides::DirectoryLoaded(const CIndex *pIndex, int image) {
   }
   for (const auto &[key, f] : pIndex->m_Files) {
     // a name goes where the game put it: the slot of the first archive that has
-    // it (research R2)
-    if (f.m_pFile->m_Kind != ASSET_NAMED || m_Matched.count(key))
+    // it (research R2); spec 009's streamed IPLs too (research R2 of 009)
+    if ((f.m_pFile->m_Kind != ASSET_NAMED && !IsStartOnly(key)) ||
+        m_Matched.count(key))
       continue;
     auto e = byName.find(f.m_pFile->m_Entry);
     if (e == byName.end())
@@ -262,6 +263,8 @@ int CStreamingOverrides::Remap(const CIndex *pIndex) {
   // file
   std::vector<uint32_t> drop;
   for (auto &[at, r] : m_Records) {
+    if (IsStartOnly(r.m_Key))
+      continue; // a streamed IPL keeps the start's file (spec 009 FR-010)
     if (r.m_nSlot < 0) {
       drop.push_back(at);
       continue;

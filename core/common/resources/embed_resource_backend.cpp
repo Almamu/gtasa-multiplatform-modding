@@ -129,14 +129,15 @@ session::CKinds Kinds() {
   k.m_bTracksOggOnly =
       k.m_bTracks &&
       !k.m_bTracksAsWav; // the pack's file as is: the build's Vorbis decoder
-  k.m_bIde = k.m_bArchives && g_table.load_ide != nullptr;
-  if (k.m_bIde)
-    k.m_LoadIde = [](const fs::path &file) {
-      g_table.load_ide(Utf8Of(file).c_str());
-      return true;
-    };
-  else
-    off(k.m_bArchives ? "ide:not-in-table" : "ide:needs-archives");
+  // spec 009: data files at the open point; streamed IPLs with the archives
+  // (load_ide is no longer called: IDE loader lines are in the generated
+  // gta.dat)
+  k.m_bData = k.m_bLoose;
+  if (!k.m_bData)
+    off("data:needs-loose");
+  k.m_bIpl = k.m_bArchives;
+  if (!k.m_bIpl)
+    off("ipl:needs-archives");
   k.m_Unavailable = why;
   return k;
 }

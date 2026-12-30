@@ -37,6 +37,8 @@ add_executable(gtasamf_host_tests
   test_game_values_memory.cpp
   test_resources_packs.cpp
   test_resources_streaming.cpp
+  test_resources_data.cpp
+  test_resources_data_merge.cpp
   test_resources_session.cpp
   test_ui_resource_packs.cpp
   test_resources_audio.cpp

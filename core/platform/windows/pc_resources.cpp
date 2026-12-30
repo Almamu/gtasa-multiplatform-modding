@@ -56,9 +56,6 @@ const char *const GET_MODEL_INFO =
                    "?GetModelInfo@CModelInfo@@SAPAVCBaseModelInfo@@PBDPAH@Z");
 const char *const FIND_TXD_SLOT = GTASAMF_SYMBOL(
     "CTxdStore::FindTxdSlot(char const*)", "?FindTxdSlot@CTxdStore@@SAHPBD@Z");
-const char *const LOAD_OBJECT_TYPES =
-    GTASAMF_SYMBOL("CFileLoader::LoadObjectTypes(char const*)",
-                   "?LoadObjectTypes@CFileLoader@@SAXPBD@Z");
 // sounds (Audio/AEPCBankLoader.cpp) and tracks (Audio/AEPCTrackLoader.cpp,
 // AEDataStream.cpp)
 const char *const GET_SOUND_BUFFER =
@@ -110,8 +107,6 @@ int32_t *g_buffer_size = nullptr;
 char **g_buffer = nullptr;
 using GetModelInfoFn = void *(__cdecl *)(const char *pName, int *pIndex);
 using FindTxdSlotFn = int(__cdecl *)(const char *pName);
-using LoadObjectTypesFn = void(__cdecl *)(const char *pFile);
-LoadObjectTypesFn g_load_object_types = nullptr;
 GetModelInfoFn g_get_model_info = nullptr;
 FindTxdSlotFn g_find_txd_slot = nullptr;
 std::filesystem::path g_root;
@@ -471,23 +466,15 @@ void CPcResources::Install(CCodePatcher &patcher, const CSymbolTable &table,
   }
   m_Kinds.m_bTracksOggOnly = true; // CAEStreamThread::Service plays game tracks
                                    // with CAEVorbisDecoder only
-  // IDE files: the game's own loader, called before its directories are read
-  // (with the archives kind)
-  g_load_object_types = reinterpret_cast<LoadObjectTypesFn>(
-      DataAt<void>(table, LOAD_OBJECT_TYPES));
-  m_Kinds.m_bIde = m_Kinds.m_bArchives && g_load_object_types;
-  if (m_Kinds.m_bIde)
-    m_Kinds.m_LoadIde = [](const std::filesystem::path &file) {
-      const std::optional<std::string> s =
-          resources::Ansi(file); // the narrow path CFileMgr::OpenFile takes
-      if (!s)
-        return false; // PACK_IDE loaded=0
-      g_load_object_types(s->c_str());
-      return true;
-    };
-  else
-    addUnavailable(m_Kinds.m_bArchives ? "ide:no-symbol"
-                                       : "ide:needs-archives");
+  // spec 009: data files where the game opens them (the loose kind's fopen
+  // hook); streamed IPLs with the archives. IDE loader lines are in the
+  // generated gta.dat, so the game's IDE loader isn't called any more.
+  m_Kinds.m_bData = m_Kinds.m_bLoose;
+  if (!m_Kinds.m_bData)
+    addUnavailable("data:needs-loose");
+  m_Kinds.m_bIpl = m_Kinds.m_bArchives;
+  if (!m_Kinds.m_bIpl)
+    addUnavailable("ipl:needs-archives");
   m_Kinds.m_Unavailable = unavailable;
 
   for (CHookRegistry *pR :

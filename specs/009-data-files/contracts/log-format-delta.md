@@ -7,7 +7,7 @@ Same line format as spec 008's (`<time> <LEVEL> [core] EVENT: key=value ...`).
 | `PACKS` | INFO | as before | `kinds=` gains `data` and `ipl` (binary IPLs) when available |
 | `PACK_REFUSED` | WARN | per entry the host's check refused, at start | `id=... reason="..."` |
 | `DATA_FILE` | INFO | per data file an entry supplies, at start | `key="name\|handling.cfg"` `from=entry\|merge` `ids="id1,id2"` (highest first) `cache=hit\|built\|none` |
-| `DATA_CONFLICT` | INFO | per record two copies changed differently (at most 200 lines, then a count) | `key="name\|handling.cfg"` `record="cars:INFERNUS"` `winner=id` `others="id,..."` |
+| `DATA_CONFLICT` | INFO | per record two copies changed differently (at most 200 lines, then a count) | `key="name\|handling.cfg"` `record="infernus"` (the key as compared, lower case; a sectioned file's `objs:400`) `winner=id` `others="id,..."` |
 | `DATA_DROPPED` | INFO | per copy that removed the game's records from a merge | `key=...` `id=...` `dropped=N` |
 | `DATA_LINE` | WARN | per line a merge couldn't read | `key=...` `id=...` `file="..."` `line=N` |
 | `DATA_NOT_LOADED` | WARN | per new `.ide` or `.ipl` no gta.dat or loader line names | `id=...` `file="..."` |

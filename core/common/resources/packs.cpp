@@ -1,6 +1,7 @@
 // Spec 008: finding packs and classifying their files
 // (contracts/pack-format.md).
 #include "common/resources/packs.h"
+#include "common/resources/data_kinds.h"
 #include "common/resources/path_text.h"
 
 #include "common/resources/img_directory.h"
@@ -142,8 +143,16 @@ std::optional<CAssetFile> Classify(const std::string &rel, std::string &problem,
     return std::nullopt;
   }
   if (IsData(name)) {
-    problem = "data-file-not-supported";
-    return std::nullopt;
+    // spec 009: a data file by its name, where the game opens (or streams) it;
+    // the kinds it leaves out stay reported
+    if (CDataKinds::RuleOf(name) == DATA_RULE_NONE) {
+      problem = "data-file-not-supported";
+      return std::nullopt;
+    }
+    a.m_Kind = ASSET_DATA;
+    a.m_Entry = name;
+    a.m_Key = "name|" + name;
+    return a;
   }
   if (!IsVisual(name)) {
     problem = "unknown-file";
@@ -269,9 +278,10 @@ std::string FileNameOf(std::string_view path) {
 }
 
 // modloader's loader lines in a .txt file ("IMG DATA/MAPS/x.IMG", "IDE
-// DATA/MAPS/x.ide"): the file names they give, in order
+// DATA/MAPS/x.ide", "IPL DATA/MAPS/x.ipl"): the file names they give, in order
 void LoaderLines(const std::string &text, std::vector<std::string> &img,
-                 std::vector<std::string> &ide) {
+                 std::vector<std::string> &ide,
+                 std::vector<std::string> &ipl) {
   std::istringstream in(text);
   std::string line;
   while (std::getline(in, line)) {
@@ -286,6 +296,8 @@ void LoaderLines(const std::string &text, std::vector<std::string> &img,
       img.push_back(target);
     if (tag == "ide" && EndsWith(target, ".ide"))
       ide.push_back(target);
+    if (tag == "ipl" && EndsWith(target, ".ipl"))
+      ipl.push_back(target);
   }
 }
 
@@ -320,10 +332,13 @@ void Scan(CEntry &entry) {
 
   // the loader lines first: they say which .ide files load and the archives'
   // order
-  std::vector<std::string> imgLines, ideLines;
+  std::vector<std::string> imgLines;
+  entry.m_IdeLines.clear();
+  entry.m_IplLines.clear();
   for (const auto &[rel, path] : found)
     if (EndsWith(Lower(rel), ".txt"))
-      LoaderLines(ReadText(path, 256 * 1024), imgLines, ideLines);
+      LoaderLines(ReadText(path, 256 * 1024), imgLines, entry.m_IdeLines,
+                  entry.m_IplLines);
   auto archiveRank = [&](const std::string &name) {
     if (name == "gta3.img")
       return 1; // the order the game registers them in: the first keeps a name
@@ -359,24 +374,6 @@ void Scan(CEntry &entry) {
         ++entry.m_nNotServed;
       continue;
     }
-    if (EndsWith(low, ".ide")) {
-      if (std::find(ideLines.begin(), ideLines.end(), name) == ideLines.end()) {
-        notServed(
-            rel,
-            "data-file-not-supported"); // only IDE files a loader line names
-        continue;
-      }
-      CCandidate c;
-      c.m_File.m_Kind = ASSET_IDE;
-      c.m_File.m_Entry = name;
-      c.m_File.m_Key =
-          "ide|" + entry.m_Id + "|" + low; // each entry's own: they all load
-      c.m_File.m_Path = path;
-      c.m_File.m_nSize = static_cast<uint64_t>(fs::file_size(path, ec));
-      c.m_Rel = rel;
-      cands.push_back(std::move(c));
-      continue;
-    }
     if (EndsWith(low, ".img")) {
       // an archive: its entries by name, served from inside it (player.img's
       // kept apart)
@@ -388,10 +385,14 @@ void Scan(CEntry &entry) {
       ++entry.m_nArchives;
       const bool player = name == "player.img" || name == "player_img.img";
       for (const CImgEntry &e : dir->m_Entries) {
-        if (e.m_Name.empty() || e.m_nSize == 0 || !IsVisual(e.m_Name))
+        // visual entries, and (spec 009) the streamed IPLs
+        const bool ipl = !player && EndsWith(e.m_Name, ".ipl");
+        if (e.m_Name.empty() || e.m_nSize == 0 || (!IsVisual(e.m_Name) && !ipl))
           continue;
         CCandidate c;
-        c.m_File.m_Kind = player ? ASSET_ARCHIVE : ASSET_NAMED;
+        c.m_File.m_Kind = player ? ASSET_ARCHIVE
+                          : ipl  ? ASSET_DATA
+                                 : ASSET_NAMED;
         c.m_File.m_Entry = e.m_Name;
         c.m_File.m_Archive = player ? "player.img" : std::string();
         c.m_File.m_Key = (player ? "player.img|" : "name|") + e.m_Name;

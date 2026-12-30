@@ -36,7 +36,7 @@ TEST_CASE("resource session: PACKS, PACK_FOUND, PACK_ORDER, PACK_CONFLICT; "
   CScratch s;
   s.Write("game/resourcepacks/high/models/hud.txd", "high");
   s.Write("game/resourcepacks/low/models/hud.txd", "low");
-  s.Write("game/resourcepacks/low/data/gta.dat", "data");
+  s.Write("game/resourcepacks/low/data/main.scm", "data"); // left out (spec 009)
   s.Write("game/mods/m1/resources/models/gta3.img/bmx.txd", "bmx");
   CLogged log;
   session::CKinds kinds;
@@ -56,7 +56,7 @@ TEST_CASE("resource session: PACKS, PACK_FOUND, PACK_ORDER, PACK_CONFLICT; "
   CHECK(log.Has("PACK_FOUND", "id=mod:m1 kind=mod name=\"Mod One\""));
   CHECK(
       log.Has("PACK_PROBLEM",
-              "id=low file=\"data/gta.dat\" problem=data-file-not-supported"));
+              "id=low file=\"data/main.scm\" problem=data-file-not-supported"));
   CHECK(log.Has("PACK_ORDER", "order=\"high,low,mod:m1\" changed=start"));
   CHECK(log.Has("PACK_CONFLICT",
                 "key=\"name|hud.txd\" winner=high others=\"low\""));
@@ -154,31 +154,32 @@ TEST_CASE("resource session: modloader's mods are entries, unless modloader "
   }
 }
 
-TEST_CASE("resource session: a pack's IDE files load once, lowest priority "
-          "first, before the directories") {
+TEST_CASE("resource session: IDE loader lines go into the generated gta.dat, "
+          "lowest priority first (spec 009 research R5)") {
   CScratch s;
+  s.Write("game/data/gta.dat", "IDE DATA\\VEHICLES.IDE\r\nIPL DATA\\MAPS\\A.IPL\r\n");
   s.Write("game/resourcepacks/high/loader.txt", "IDE DATA/MAPS/high.ide\n");
   s.Write("game/resourcepacks/high/high.ide", "txdp\nend\n");
   s.Write("game/resourcepacks/low/loader.txt", "IDE low.ide\n");
   s.Write("game/resourcepacks/low/low.ide", "txdp\nend\n");
-  std::vector<std::string> loaded;
   session::CKinds kinds;
-  kinds.m_bArchives = kinds.m_bIde = true;
-  kinds.m_LoadIde = [&](const std::filesystem::path &f) {
-    loaded.push_back(f.filename().string());
-    return true;
-  };
+  kinds.m_bArchives = kinds.m_bLoose = kinds.m_bData = true;
   CLogged log;
   session::Start({s.m_Root / "game/resourcepacks", s.m_Root / "game/gtasamf",
                   s.m_Root / "game"},
                  kinds, {}, {}, log.Sink());
-  CHECK(log.Has("PACKS", "kinds=archives,ide"));
-  session::DirectoriesBegin();
-  session::DirectoriesBegin(); // once
-  REQUIRE(loaded.size() == 2);
-  CHECK(loaded[0] == "low.ide");
-  CHECK(loaded[1] == "high.ide");
-  CHECK(log.Has("PACK_IDE", "id=high file=\"high.ide\" loaded=1"));
+  CHECK(log.Has("PACKS", "kinds=archives,loose,data"));
+  CHECK(log.Has("DATA_GTA_DAT", "from=generated ide_lines=2 ipl_lines=0"));
+  auto dat = session::OpenPath("DATA\\GTA.DAT", "r");
+  REQUIRE(dat);
+  CHECK(s.Read(*dat) == "IDE DATA\\VEHICLES.IDE\r\n"
+                        "IDE DATA\\GTASAMF\\low.ide\r\n"
+                        "IDE DATA\\GTASAMF\\high.ide\r\n"
+                        "IPL DATA\\MAPS\\A.IPL\r\n");
+  auto high = session::OpenPath("DATA\\GTASAMF\\high.ide", "rb");
+  REQUIRE(high);
+  CHECK(high->filename() == "high.ide");
+  session::DirectoriesBegin(); // spec 008's loading point: nothing now
   session::Stop();
 }
 

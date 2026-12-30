@@ -125,6 +125,11 @@ private:
     return uint32_t((bytes + SECTOR_BYTES - 1) / SECTOR_BYTES);
   }
   uint32_t ReadPosition(int image, uint32_t posn) const;
+  // A key whose file is set at start and kept (spec 009 FR-010): the streamed
+  // IPLs, data the game reads once.
+  static bool IsStartOnly(const std::string &key) {
+    return key.size() > 4 && key.compare(key.size() - 4, 4, ".ipl") == 0;
+  }
 
   CStreamingAccess &m_Access;
   std::map<int, CImgDirectory> m_Directories; // by image
