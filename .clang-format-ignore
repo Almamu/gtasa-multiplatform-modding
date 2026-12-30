@@ -1,0 +1,10 @@
+# Files clang-format leaves alone (tools/format.py, CONTRIBUTING.md's "Code style"). clang-format 18 and later
+# read this file: one pattern per line, relative to this folder.
+#
+# Written by the generators, which cmake/CheckHostInterfaceDrift.cmake compares byte for byte with what they write:
+include/gtasamf/mod/game.h
+include/gtasamf/mod/game_models.h
+include/gtasamf/mod/gtasamf.h
+# Third-party and vendored code, kept as its authors wrote it:
+third_party/*
+runtimes/*
