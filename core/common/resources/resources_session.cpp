@@ -216,7 +216,8 @@ void directories_done()
     g->streaming->directories_done(g->holder.current());
     for (const StreamingProblem& p : g->streaming->problems())
         write(LogLevel::Warn, "PACK_PROBLEM", "file=" + qstr(p.key) + " problem=" + p.problem);
-    write(LogLevel::Info, "PACK_ARCHIVES", "overridden=" + std::to_string(g->streaming->overridden_count()));
+    write(LogLevel::Info, "PACK_ARCHIVES",
+          "overridden=" + std::to_string(g->streaming->overridden_count()) + " added=" + std::to_string(g->streaming->added_count()));
 }
 
 std::optional<fs::path> open_path(std::string_view path, std::string_view mode)

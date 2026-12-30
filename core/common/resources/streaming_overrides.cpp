@@ -154,6 +154,7 @@ void StreamingOverrides::directories_done(const Index* index)
         std::uint32_t& next = next_added_.try_emplace(0, dir->end_sector).first->second;
         Record r{slot, 0, next, sectors, f.file->path, key, f.file->offset};
         next += sectors;
+        ++added_;
         if (!fits(r.sectors)) {
             problems_.push_back({key, "too-big-until-restart"});
             continue;
@@ -261,7 +262,17 @@ int StreamingOverrides::remap(const Index* index)
 bool StreamingOverrides::read(int channel, void* buffer, std::uint32_t posn, std::uint32_t sectors)
 {
     auto it = records_.find(posn);
-    if (it == records_.end()) return false;
+    if (it == records_.end()) {
+        // a read past an archive's end, where only added entries are: one the records don't have
+        for (const auto& [image, next] : next_added_) {
+            if (!read_failed_ || (posn >> 24) != access_.archive_handle(image) || (posn & 0xffffffu) >= next) continue;
+            const ImgDirectory* dir = directory(image);
+            if (dir && (posn & 0xffffffu) >= dir->end_sector)
+                read_failed_("key=\"?\" posn=" + std::to_string(posn) + " sectors=" + std::to_string(sectors) +
+                             " records=" + std::to_string(records_.size()) + " unrecorded=1");
+        }
+        return false;
+    }
     {
         std::lock_guard<std::mutex> lock(mutex_);
         channels_[channel] = Channel::Busy;

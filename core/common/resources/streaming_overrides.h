@@ -63,6 +63,7 @@ public:
 
     const std::vector<StreamingProblem>& problems() const { return problems_; }
     std::size_t overridden_count() const { return records_.size(); }
+    std::size_t added_count() const { return added_; } // names no archive has, placed past an archive's end
 
     void stop(); // joins the reader
 
@@ -109,6 +110,7 @@ private:
     std::vector<int> pred_;                         // per slot: the slot whose next on CD it is, or -1
     std::vector<StreamingProblem> problems_;
     std::set<std::string> matched_; // named keys applied to an archive's slot
+    std::size_t added_ = 0;
     std::function<void(const std::string&)> read_failed_;
     const Index* kept_index_ = nullptr; // the latest index (snapshots live until the session stops)
     std::set<int> kept_checked_;         // archives kept_apart has looked at
