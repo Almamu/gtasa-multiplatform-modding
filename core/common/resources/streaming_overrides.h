@@ -52,6 +52,9 @@ public:
     // CdStreamGetStatus / CdStreamSync for a channel the core is reading for; nothing otherwise.
     std::optional<int> status(int channel);
     std::optional<int> sync(int channel);
+    // Whether the core's read on `channel` is still going (true) or done with its result not yet taken (false);
+    // nothing when the channel isn't the core's. Takes nothing (sa_modern's CdStreamWait).
+    std::optional<bool> busy(int channel);
     // CStreaming::RequestFile(index, posn, size, image, flags): the recorded size for a player.img entry.
     // (The first request for an archive the game registered late, player.img, matches the packs' entries of it.)
     std::optional<std::uint32_t> request_file_size(std::uint32_t posn, int image);

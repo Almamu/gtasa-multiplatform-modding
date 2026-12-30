@@ -824,10 +824,14 @@ int run_resources()
     std::vector<char> buf(3 * 2048, 'z');
     gtasamf_i32 result = -1;
     check(gtasamf_embed_cd_read(0, buf.data(), (3u << 24) | 1u, 3) == 1, "a read at the entry's position is the core's");
+    gtasamf_i32 busy = gtasamf_embed_cd_busy(0);
+    check(busy == 1 || busy == 0, "the channel is the core's while its read goes on or waits to be taken");
+    check(gtasamf_embed_cd_busy(1) == -1, "another channel isn't");
     check(gtasamf_embed_cd_sync(0, &result) == 1 && result == 0, "sync waits for it: done");
     check(buf[0] == 'X' && buf[4999] == 'X' && buf[5000] == 0 && buf[3 * 2048 - 1] == 0, "the pack's file, zero-padded");
     check(completions == 1 && completion_errors == 0, "cd_complete told the host");
     check(gtasamf_embed_cd_status(0, &result) == 0, "the channel is the game's again");
+    check(gtasamf_embed_cd_busy(0) == -1, "and isn't the core's once its result is taken");
     check(gtasamf_embed_cd_read(0, buf.data(), (3u << 24) | 7u, 1) == 0, "another position is the game's");
     gtasamf_i32 size = 0;
     check(gtasamf_embed_request_file_size((3u << 24) | 1u, 0, &size) == 0 || size == 3, "request_file_size answers sizes only");

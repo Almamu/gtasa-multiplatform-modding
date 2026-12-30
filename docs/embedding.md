@@ -197,6 +197,7 @@ at the functions retail hooks:
 | `gtasamf_embed_cd_directory_loaded(image)`, `gtasamf_embed_cd_directories_done()` | right after `CStreaming::LoadCdDirectory(const char*, int)` and `CStreaming::LoadCdDirectory()` return | after-hooks on both |
 | `gtasamf_embed_cd_read(ch, buf, posn, sectors)` | the first statement of `CdStreamRead`, returning 1 at once when it answers 1 | a before-hook on `CdStreamRead` |
 | `gtasamf_embed_cd_status(ch, &r)`, `gtasamf_embed_cd_sync(ch, &r)` | the first statement of `CdStreamGetStatus` and `CdStreamSync`, returning `r` when they answer 1 | before-hooks on both |
+| `gtasamf_embed_cd_busy(ch)` | in a wait that mustn't take a read's result (sa_modern's `CdStreamWait`): 1 while the core's read goes on, 0 when done, -1 not the core's channel | none (retail has no such wait) |
 | `gtasamf_embed_request_file_size(posn, image, &size)` | the first statement of `CStreaming::RequestFile` (use `size` when it answers 1) | a before-hook |
 | `gtasamf_embed_open_path(path, mode, out, cap)` | the first statement of `RwStreamOpen` (a file, for reading) and `CFileMgr::OpenFile`: open `out` instead | before-hooks on both |
 | `gtasamf_embed_sound(bank, sound, loop, &pcm, &samples, &rate, &loop_start)` | `CAEMP3BankLoader::GetSoundBuffer` (and its loop): a buffer from the core's 16-bit mono PCM | after-hooks on `GetSoundBuffer` and `GetLoopOffset` |

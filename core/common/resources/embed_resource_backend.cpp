@@ -210,6 +210,14 @@ extern "C" gtasamf_i32 GTASAMF_CDECL gtasamf_embed_cd_sync(gtasamf_i32 channel, 
     return 1;
 }
 
+extern "C" gtasamf_i32 GTASAMF_CDECL gtasamf_embed_cd_busy(gtasamf_i32 channel)
+{
+    gtasamf::resources::StreamingOverrides* o = rs::streaming();
+    if (!o) return -1;
+    std::optional<bool> b = o->busy(channel);
+    return b ? (*b ? 1 : 0) : -1;
+}
+
 extern "C" gtasamf_i32 GTASAMF_CDECL gtasamf_embed_request_file_size(gtasamf_u32 posn, gtasamf_i32 image,
                                                                     gtasamf_i32* size)
 {

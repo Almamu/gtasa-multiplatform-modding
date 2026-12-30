@@ -65,6 +65,8 @@ host to stream (no `data_stream_new` or `wave_decoder_new`). The host chooses WA
 `GTASAMF_EMBED_RES_TRACKS_WAV`. The core entries are listed in `docs/embedding.md` "Resource packs", and
 the embed harness case `resources` drives each one. Appended for the `ide` kind (T054): the table's
 `load_ide(path)` (the game's `CFileLoader::LoadObjectTypes`) and the entry
-`gtasamf_embed_cd_directories_begin()`, called at the start of `CStreaming::LoadCdDirectory()`.
+`gtasamf_embed_cd_directories_begin()`, called at the start of `CStreaming::LoadCdDirectory()`. Also
+`gtasamf_embed_cd_busy(ch)`, for sa_modern's `CdStreamWait` (a bounded wait that doesn't take the read's
+result, which retail doesn't have).
 
 Each sa_modern source change names its row above (VIII); the core's start and stop stay exempt.

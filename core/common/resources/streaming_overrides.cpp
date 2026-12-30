@@ -276,6 +276,14 @@ std::optional<int> StreamingOverrides::status(int channel)
     }
 }
 
+std::optional<bool> StreamingOverrides::busy(int channel)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto it = channels_.find(channel);
+    if (it == channels_.end() || it->second == Channel::Idle) return std::nullopt;
+    return it->second == Channel::Busy;
+}
+
 std::optional<int> StreamingOverrides::sync(int channel)
 {
     std::unique_lock<std::mutex> lock(mutex_);

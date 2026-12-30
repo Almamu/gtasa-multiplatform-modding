@@ -277,6 +277,10 @@ gtasamf_i32 GTASAMF_CDECL gtasamf_embed_cd_read(gtasamf_i32 channel, void* buffe
 /* At the start of CdStreamGetStatus and CdStreamSync: 1 with *result for a channel the core reads for. */
 gtasamf_i32 GTASAMF_CDECL gtasamf_embed_cd_status(gtasamf_i32 channel, gtasamf_i32* result);
 gtasamf_i32 GTASAMF_CDECL gtasamf_embed_cd_sync(gtasamf_i32 channel, gtasamf_i32* result);
+/* For a wait that mustn't take the result (sa_modern's CdStreamWait): 1 while the core's read on the channel
+ * goes on, 0 when it's done (CdStreamGetStatus or CdStreamSync then gives its result), -1 when the channel
+ * isn't the core's. */
+gtasamf_i32 GTASAMF_CDECL gtasamf_embed_cd_busy(gtasamf_i32 channel);
 /* At the start of CStreaming::RequestFile: 1 with *size (sectors) for a player.img entry a pack replaces. */
 gtasamf_i32 GTASAMF_CDECL gtasamf_embed_request_file_size(gtasamf_u32 posn, gtasamf_i32 image, gtasamf_i32* size);
 /* At the start of RwStreamOpen (file, read) and CFileMgr::OpenFile: 1 and the pack file's path (UTF-8,
