@@ -234,6 +234,7 @@ const Pcm* AudioOverrides::sound(const Index* index, int bank, int sound)
         else if (problem_) problem_("id=" + index->entries[std::size_t(f->entry)].id + " key=\"" + f->file->key + "\" file=\"" + utf8(f->file->path.filename()) + "\" problem=undecodable detail=\"" + error + "\"");
         it = sounds_.emplace(path, std::move(mono)).first; // a failure is kept too: decoded once
     }
+    if (it->second) note_served(key, "sound");
     return it->second.get();
 }
 
@@ -244,16 +245,19 @@ std::optional<fs::path> AudioOverrides::track(const Index* index, int track)
     if (key.empty()) return std::nullopt;
     const IndexedFile* f = index->find(key);
     if (!f) return std::nullopt;
-    return cache_->get(f->file->path);
+    std::optional<fs::path> wav = cache_->get(f->file->path);
+    if (wav) note_served(key, "track");
+    return wav;
 }
 
-std::optional<fs::path> AudioOverrides::track_source(const Index* index, int track) const
+std::optional<fs::path> AudioOverrides::track_source(const Index* index, int track)
 {
     if (!index) return std::nullopt;
     const std::string key = keys_.track_key(track);
     if (key.empty()) return std::nullopt;
     const IndexedFile* f = index->find(key);
     if (!f) return std::nullopt;
+    note_served(key, "track");
     return f->file->path;
 }
 
@@ -270,6 +274,17 @@ void AudioOverrides::prepare(const Index* index)
     if (!index || !cache_) return;
     for (const auto& [key, f] : index->files)
         if (f.file->kind == AssetKind::Track) cache_->prepare(f.file->path);
+}
+
+} // namespace gtasamf::resources
+
+namespace gtasamf::resources {
+
+void AudioOverrides::note_served(const std::string& key, const char* kind)
+{
+    if (!served_) return;
+    std::lock_guard<std::mutex> lock(served_mutex_);
+    if (served_keys_.insert(key).second) served_(key, kind);
 }
 
 } // namespace gtasamf::resources
