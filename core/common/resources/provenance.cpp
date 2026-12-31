@@ -12,7 +12,8 @@ namespace fs = std::filesystem;
 std::string CProvenance::Key(std::string_view name) {
   std::string k(name);
   const size_t dot = k.rfind('.');
-  if (dot != std::string::npos && k.compare(dot, std::string::npos, ".dff") == 0)
+  if (dot != std::string::npos &&
+      k.compare(dot, std::string::npos, ".dff") == 0)
     k.erase(dot);
   for (char &c : k)
     c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
@@ -43,8 +44,7 @@ bool CProvenance::Update(const CIndex &index) {
     if (!index.m_State[e].m_bEnabled)
       continue;
     const CEntry &en = index.m_Entries[e];
-    const CProvider who{en.m_Id,
-                        en.m_Name.empty() ? en.m_Id : en.m_Name};
+    const CProvider who{en.m_Id, en.m_Name.empty() ? en.m_Id : en.m_Name};
     for (const CAssetFile &f : en.m_Files) {
       if (f.m_Kind != ASSET_NAMED || f.m_Entry.size() < 5 ||
           f.m_Entry.compare(f.m_Entry.size() - 4, 4, ".dff") != 0)
