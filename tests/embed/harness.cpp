@@ -1018,7 +1018,12 @@ int RunResources() {
         "no pack sound: the game's");
   Check(gtasamf_embed_track(0, out, sizeof out) == 0,
         "tracks aren't called by this host: none");
+  // since 0.7: what a load hid (no installed entry has it)
+  gtasamf_embed_missing_begin();
+  gtasamf_embed_missing_report("vehicle", "supergt2", "garage");
+  gtasamf_embed_missing_report("vehicle", 0, "garage"); // no name: ignored
   gtasamf_embed_stop();
+  gtasamf_embed_missing_report("vehicle", "after", "stop"); // a no-op
   Check(gtasamf_embed_cd_read(0, buf.data(), (3u << 24) | 1u, 3) == 0,
         "after stop: the game's");
 
@@ -1033,6 +1038,10 @@ int RunResources() {
   Check(Has(ev, "PACK_FOUND: id=p kind=pack"), "the pack found");
   Check(Has(ev, "PACK_REFUSED: id=a-refused reason=\"mixed disc files\""),
         "the refused entry and the host's reason logged");
+  Check(Has(ev, "SAVE_MISSING: kind=\"vehicle\" name=\"supergt2\" "
+                "where=\"garage\" last=none"),
+        "a hidden item logged, its last provider unknown");
+  Check(!Has(ev, "name=\"after\""), "nothing reported after stop");
   Check(Has(ev, "PACK_ARCHIVES: overridden=1"), "one archive entry overridden");
   Check(Has(ev, "PACK_AUDIO: banks=0 tracks=0 cache=none"),
         "the sounds kind read the (absent) lookup files");

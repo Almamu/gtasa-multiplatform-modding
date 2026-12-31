@@ -355,6 +355,18 @@ gtasamf_embed_data_source(const char *pFile, const char **pIds, gtasamf_u32 cap,
   return from;
 }
 
+extern "C" void GTASAMF_CDECL gtasamf_embed_missing_begin(void) {
+  rs::MissingBegin();
+}
+
+extern "C" void GTASAMF_CDECL gtasamf_embed_missing_report(const char *pKind,
+                                                           const char *pName,
+                                                           const char *pWhere) {
+  if (!pName || !*pName)
+    return;
+  rs::MissingReport(pKind ? pKind : "", pName, pWhere ? pWhere : "");
+}
+
 extern "C" gtasamf_i32 GTASAMF_CDECL gtasamf_embed_sound(
     gtasamf_i32 bank, gtasamf_i32 sound, gtasamf_i32 originalLoop,
     const gtasamf_i16 **pPcm, gtasamf_u32 *pSamples, gtasamf_u32 *pRate,

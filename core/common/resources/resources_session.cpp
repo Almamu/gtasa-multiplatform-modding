@@ -59,6 +59,11 @@ struct CState {
   std::map<std::string, fs::path> m_GameData; // the game's data files by name
   std::map<std::string, std::vector<CDataFileState>> m_DataStates; // by id
   const CIndex *m_pStartIndex = nullptr; // kept alive by m_Holder
+  // the models' last providers (gtasamf/provenance.tsv), and this load's
+  // hidden items
+  CProvenance m_Provenance;
+  std::vector<CMissingItem> m_Missing;
+  size_t m_nMissingDropped = 0;
 };
 
 std::unique_ptr<CState> g;
@@ -499,6 +504,9 @@ void Start(const CPaths &paths, const CKinds &kinds,
   }
   Rebuild("start");
   g->m_pStartIndex = g->m_Holder.Current();
+  g->m_Provenance.Load(paths.m_StateDir / "provenance.tsv");
+  if (g->m_pStartIndex && g->m_Provenance.Update(*g->m_pStartIndex))
+    g->m_Provenance.Save(paths.m_StateDir / "provenance.tsv");
   CDataStart::Build(g->m_pStartIndex);
   SaveList(paths.m_StateDir / "resourcepacks.ini", g->m_Order);
 }
@@ -672,6 +680,37 @@ std::vector<CEntryInfo> EntriesInUse() {
            en.m_Version, en.m_Folder});
     }
   return out;
+}
+
+void MissingBegin() {
+  std::lock_guard<std::mutex> lock(g_ui_mutex);
+  if (!g)
+    return;
+  g->m_Missing.clear();
+  g->m_nMissingDropped = 0;
+}
+
+void MissingReport(std::string_view kind, std::string_view name,
+                   std::string_view where) {
+  std::lock_guard<std::mutex> lock(g_ui_mutex);
+  if (!g)
+    return;
+  CMissingItem item{std::string(kind), std::string(name), std::string(where),
+                    g->m_Provenance.Find(name)};
+  Write(LOG_LEVEL_INFO, "SAVE_MISSING",
+        "kind=" + Qstr(item.m_Kind) + " name=" + Qstr(item.m_Name) +
+            " where=" + Qstr(item.m_Where) + " last=" +
+            (item.m_LastProvider ? Qstr(item.m_LastProvider->m_Id)
+                                 : std::string("none")));
+  if (g->m_Missing.size() < MISSING_ITEMS_MAX)
+    g->m_Missing.push_back(std::move(item));
+  else
+    ++g->m_nMissingDropped;
+}
+
+std::vector<CMissingItem> Missing() {
+  std::lock_guard<std::mutex> lock(g_ui_mutex);
+  return g ? g->m_Missing : std::vector<CMissingItem>{};
 }
 
 int DataSource(std::string_view file, std::vector<std::string> &ids) {

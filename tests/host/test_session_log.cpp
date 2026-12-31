@@ -158,6 +158,12 @@ TEST_CASE("after go_async, a slow disk never holds the logging thread") {
   CHECK(took < std::chrono::milliseconds(
                    500)); // the disk is stuck: only queueing happened
   CHECK(log.WriterStarted());
+  // the writer thread takes its first batch and waits at the stuck disk; on a
+  // busy machine it may not have run yet, and a flush now would drain the queue
+  // on this thread instead (the check below is about the writer's write)
+  for (int i = 0; i < 5000 && r->m_Waiting.load() == 0; ++i)
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  CHECK(r->m_Waiting.load() > 0);
   r->OpenGate();
   log.Flush();
   std::string expect;

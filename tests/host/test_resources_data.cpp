@@ -7,7 +7,9 @@
 #include <vector>
 
 #include "common/resources/data_kinds.h"
+#include "common/resources/provenance.h"
 #include "common/resources/resources_session.h"
+#include "common/ui/ui_resource_packs.h"
 #include "resources_fixture.h"
 
 using namespace gtasamf::resources;
@@ -242,4 +244,61 @@ TEST_CASE("data files: a modloader mod's are served and no longer counted "
     CHECK(CScratch::Read(*t) == "mod's\n");
     session::Stop();
   }
+}
+
+TEST_CASE("missing from this save: the list per load, with the entry that "
+          "last provided each name, remembered across sessions") {
+  CScratch s;
+  s.Write("game/resourcepacks/cars/pack.ini", "[pack]\nname = Car Pack\n");
+  s.Write("game/resourcepacks/cars/supergt2.dff", "dff");
+  s.Write("game/resourcepacks/cars/supergt2.txd", "txd");
+  {
+    CLogged log;
+    session::Start(Paths(s), DataKinds(), {}, {}, log.Sink());
+    session::Stop();
+  }
+  // the pack is gone; a save still names its car
+  std::filesystem::remove_all(s.m_Root / "game/resourcepacks/cars");
+  CLogged log;
+  session::Start(Paths(s), DataKinds(), {}, {}, log.Sink());
+  session::MissingBegin();
+  session::MissingReport("vehicle", "SUPERGT2", "garage");
+  session::MissingReport("object", "nothere", "map");
+  auto items = gtasamf::ui::SortedMissing(session::Missing());
+  REQUIRE(items.size() == 2);
+  CHECK(items[0].m_Kind == "object");
+  CHECK_FALSE(items[0].m_LastProvider);
+  CHECK(items[1].m_Name == "SUPERGT2");
+  REQUIRE(items[1].m_LastProvider);
+  CHECK(items[1].m_LastProvider->m_Id == "cars");
+  CHECK(items[1].m_LastProvider->m_Name == "Car Pack");
+  CHECK(log.Has("SAVE_MISSING", "kind=\"vehicle\" name=\"SUPERGT2\" "
+                                "where=\"garage\" last=\"cars\""));
+  CHECK(log.Has("SAVE_MISSING", "name=\"nothere\" where=\"map\" last=none"));
+  session::MissingBegin(); // the next load starts a new list
+  CHECK(session::Missing().empty());
+  session::Stop();
+  CHECK(session::Missing().empty()); // after stop: nothing
+}
+
+TEST_CASE("provenance: the highest entry provides a name; a name no entry has "
+          "any more keeps its last provider") {
+  CScratch s;
+  s.Write("packs/high/x.dff", "h");
+  s.Write("packs/low/x.dff", "l");
+  s.Write("packs/low/y.dff", "l");
+  auto idx = BuildIndex(Discover(s.m_Root / "packs", {}),
+                        {{"high", true}, {"low", true}});
+  CProvenance p;
+  CHECK(p.Update(*idx));
+  CHECK(p.Find("X")->m_Id == "high");
+  CHECK(p.Find("y.dff")->m_Id == "low");
+  CHECK_FALSE(p.Update(*idx)); // nothing new
+  REQUIRE(p.Save(s.m_Root / "state/provenance.tsv"));
+  CProvenance q;
+  q.Load(s.m_Root / "state/provenance.tsv");
+  CHECK(q.Size() == 2);
+  auto none = BuildIndex({}, {});
+  CHECK_FALSE(q.Update(*none));
+  CHECK(q.Find("y")->m_Id == "low");
 }

@@ -230,6 +230,21 @@ What's new for a host:
 `load_ide` is no longer called: an entry's `IDE` (and `IPL`) loader lines go into a generated `gta.dat`, which the
 game reads itself. Details: [contracts/embed-data.md](../specs/009-data-files/contracts/embed-data.md).
 
+### Missing from this save (since gtasamf 0.7)
+
+A host that keeps a save's mod content by name (sa_modern's dynamic model ids) can tell gtasamf what a load hid
+because no installed entry has it. The Mods window lists those items in a "Missing from this save" tab, only while
+there are some, with the pack or mod that last provided each name when gtasamf knows it. gtasamf remembers, across
+sessions, which entry provided each model (`.dff`) name (`gtasamf/provenance.tsv`).
+
+| Host call | When |
+|---|---|
+| `gtasamf_embed_missing_begin()` | at the start of each load: the last load's list goes |
+| `gtasamf_embed_missing_report(kind, name, where)` | once per hidden item: `kind` (`"vehicle"`, `"object"`, `"pickup"`, `"colour"`...), the model's name, `where` (`"garage"`, `"car generator"`...); UTF-8; at most 1000 per load |
+
+Both are main-thread calls and no-ops before start and after stop. Each report is logged as `SAVE_MISSING: kind=...
+name=... where=... last="<entry id>"|none`.
+
 ## Windows: when gtasamf.asi is also installed
 
 The glue exports `gtasamf_embed_note_entrypoint` from the game executable. A `gtasamf.asi` of ABI

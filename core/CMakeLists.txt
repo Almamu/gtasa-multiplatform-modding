@@ -73,6 +73,7 @@ set(GTASAMF_CORE_MODS
   common/resources/data_merge.cpp
   common/resources/data_cache.cpp
   common/resources/gta_dat.cpp
+  common/resources/provenance.cpp
   common/resources/path_text.cpp
   common/resources/priority_list.cpp
   common/resources/index.cpp
