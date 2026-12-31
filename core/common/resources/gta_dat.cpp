@@ -45,7 +45,7 @@ std::string CGtaDat::Generate(std::string_view base,
   auto emit = [&](std::string &out, const char *pTag,
                   const std::vector<std::string> &names) {
     for (const std::string &n : names)
-      out += std::string(pTag) + " DATA\\GTASAMF\\" + n + eol;
+      out.append(pTag).append(" DATA\\GTASAMF\\").append(n).append(eol);
   };
   std::string out;
   bool ideDone = false, iplDone = false;
@@ -81,8 +81,8 @@ std::set<std::string> CGtaDat::NamedFiles(std::string_view text) {
     start = end + 1;
     if (LineTag(l).empty())
       continue;
-    while (!l.empty() && (l.back() == '\r' || l.back() == ' ' ||
-                          l.back() == '\t'))
+    while (!l.empty() &&
+           (l.back() == '\r' || l.back() == ' ' || l.back() == '\t'))
       l.remove_suffix(1);
     const size_t slash = l.find_last_of("\\/ \t");
     std::string name(slash == std::string_view::npos ? l : l.substr(slash + 1));

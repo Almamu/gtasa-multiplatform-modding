@@ -57,7 +57,7 @@ TEST_CASE("packs: discovery, pack.ini, classification by name, kept-apart "
           "wav"); // no pak: GENRL, warned
   s.Write("resourcepacks/b-cars/radio/CH/Track_004.ogg", "ogg");
   s.Write("resourcepacks/b-cars/music/Track_001.ogg",
-          "ogg"); // not a stream pak
+          "ogg");                                        // not a stream pak
   s.Write("resourcepacks/b-cars/data/main.scm", "data"); // left out (spec 009)
   s.Write("resourcepacks/b-cars/readme.txt", "hi");
   s.Write("resourcepacks/b-cars/other/INFERNUS.txd",
@@ -128,7 +128,7 @@ TEST_CASE("packs: modloader's folder, modloader.ini's priority and ignores") {
           "99 ; another profile's\n");
   s.Write("modloader/nsx/infernus.dff", "dff");
   s.Write("modloader/nsx/another folder/infernus.txd", "txd");
-  s.Write("modloader/nsx/nsx.cs", "cleo");            // not served: counted
+  s.Write("modloader/nsx/nsx.cs", "cleo");        // not served: counted
   s.Write("modloader/nsx/data/main.scm", "data"); // not served: counted
   s.Write("modloader/HD Cars/cars.img/bmx.txd", "bmx");
   s.Write("modloader/Old/a.txd", "a");

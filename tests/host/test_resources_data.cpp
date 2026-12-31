@@ -211,3 +211,35 @@ TEST_CASE("host check: a refused entry serves nothing that start, with its "
   CHECK(mixedOn);
   session::Stop();
 }
+
+TEST_CASE("data files: a modloader mod's are served and no longer counted "
+          "as not served; a mod's only while it's on (US4)") {
+  CScratch s;
+  s.Write("game/data/handling.cfg", "INFERNUS 1400 1 1\n");
+  s.Write("game/modloader/vehicles/data/handling.cfg", "INFERNUS 1600 1 1\n");
+  s.Write("game/modloader/vehicles/data/main.scm", "script"); // not served
+  s.Write("game/mods/m1/resources/timecyc.dat", "mod's\n");
+  session::CPaths p = Paths(s);
+  p.m_ModloaderDir = s.m_Root / "game/modloader";
+  const std::vector<CModResources> mods{
+      {"m1", "Mod One", "", "", "", s.m_Root / "game/mods/m1/resources"}};
+  {
+    CLogged log;
+    session::Start(p, DataKinds(), mods, {}, log.Sink()); // m1 not running
+    CHECK(log.Has("PACK_FOUND", "id=modloader:vehicles kind=modloader"));
+    CHECK(log.Has("PACK_FOUND", "not_served=1"));
+    auto h = session::OpenPath("DATA\\HANDLING.CFG", "rb");
+    REQUIRE(h);
+    CHECK(CScratch::Read(*h) == "INFERNUS 1600 1 1\n");
+    CHECK_FALSE(session::OpenPath("DATA\\TIMECYC.DAT", "rb"));
+    session::Stop();
+  }
+  {
+    CLogged log;
+    session::Start(p, DataKinds(), mods, {"m1"}, log.Sink()); // m1 running
+    auto t = session::OpenPath("DATA\\TIMECYC.DAT", "rb");
+    REQUIRE(t);
+    CHECK(CScratch::Read(*t) == "mod's\n");
+    session::Stop();
+  }
+}

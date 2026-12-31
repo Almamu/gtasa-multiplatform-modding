@@ -31,7 +31,7 @@ gtasamf_i32 (*check_entry)(const char *folder, const char *const *files, gtasamf
  * cap of them to out; returns how many there are. Strings are the core's until it stops. */
 typedef struct gtasamf_embed_entry {
   gtasamf_u32 struct_size;   /* sizeof(gtasamf_embed_entry) as the host passes it */
-  const char *id;            /* the list's id: "pack:PS2 (your disc)", "mod:...", "modloader:..." */
+  const char *id;            /* the list's id: a pack's folder name ("PS2 (your disc)"), "mod:<id>", "modloader:<folder>" */
   const char *folder;        /* absolute, UTF-8 */
   const char *name;          /* pack.ini's name, else the folder's */
   const char *version;       /* pack.ini's version, else "" */
@@ -63,8 +63,9 @@ matches data files by its file name (contracts/data-files.md). sa_modern's PS2 c
 - `check_entry`: its SHA-1 identity checks of the PS2 disc's files; a mixed PC and PS2 set is refused with its
   message.
 - `gtasamf_embed_data_source("gta.dat", ...)` and the map's IDEs: its save translation knows the map in effect.
-- `slot_for_name` answers `.ipl` names (`CIplStore::FindIplSlot` + `RESOURCE_ID_IPL`, the dynamic IPL slots of
-  Almamu/sa_modern#6065 included), for the streamed IPLs (research R2).
+- No `slot_for_name` change: a pack's streamed IPL replaces the archive entry of its name, which the core matches
+  when the game reads the archive's directory, as for models (implementation finding, 2026-12-31). `slot_for_name`
+  is only asked about names no archive has, and new streamed IPLs aren't added.
 - `load_ide` is no longer called from 0.6; sa_modern drops its implementation when it moves to 0.6.
 
 ## Versioning

@@ -40,8 +40,9 @@ itself, so nothing about its formats is reimplemented except what a merge must r
 **Decision.** Add `.ipl` to the kinds spec 008's streaming override serves by name (`packs.cpp`'s classification).
 A pack's `foo_stream3.ipl` replaces the entry of that name, read by the core's reader as any entry. Unlike models,
 it is **not remapped live** (FR-010): an index change while running leaves IPL slots as they were at start.
-sa_modern's `slot_for_name` gains IPL names (`CIplStore::FindIplSlot` + `RESOURCE_ID_IPL`); until it does, the
-kind is reported unavailable there.
+No `slot_for_name` change is needed (found when implementing, 2026-12-31): an overridden entry is matched by its
+name in the archive's directory when the game reads it, for any type; `slot_for_name` is only asked about names no
+archive has, and a new streamed IPL isn't added (nothing would load it).
 
 **Rationale.** It's spec 008's mechanism; only the classification and the live rule change.
 
@@ -83,11 +84,12 @@ an `ide=replace` option (sa_modern's proposal): not needed once removal follows 
 ## R4. The cache
 
 **Decision.** `<state dir>/cache/data/<file name>`, plus a listing next to it: the inputs (the game's file and each
-entry's, with size, modification time and SHA-256), the order, and gtasamf's version. At start, a listing that
+entry's, with size, modification time and a 64-bit FNV-1a content hash), the order, and gtasamf's version. FNV-1a,
+not SHA-256: it only has to tell a changed file, and the embedded core is built without the SHA-256 code. At start, a listing that
 matches is used as it is; otherwise the merge is rebuilt and written (temporary file, then rename). The state dir is
 spec 008's (`gtasamf/` next to the user files); the cache is never the game's folder (FR-007).
 
-**Rationale.** Hashing the inputs makes the reuse exact; data files are small (the largest, `vehicles.ide`, is tens
+**Rationale.** Hashing the inputs makes the reuse exact (a changed byte changes the hash); data files are small (the largest, `vehicles.ide`, is tens
 of kilobytes; a full map's IPLs aren't merged, R3), so hashing them at start is cheap (SC-004).
 
 ## R5. `gta.dat` and the loader lines
@@ -147,5 +149,5 @@ loose files.
 ## R10. sa_modern's side
 
 No new call points: `CFileMgr::OpenFile` already calls `gtasamf_embed_open_path`, and its streaming calls cover the
-binary IPLs. sa_modern adds: IPL names in `slot_for_name` (R2), `check_entry` (its SHA-1 disc identity checks), and
+binary IPLs. sa_modern adds `check_entry` (its SHA-1 disc identity checks) and
 its save translation keyed on `gtasamf_embed_data_source` for the map's files. Its copied-over layout keeps working.

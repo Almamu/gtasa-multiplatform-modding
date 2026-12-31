@@ -39,7 +39,8 @@ struct CScratch {
   }
   static std::string Read(const fs::path &p) {
     std::ifstream f(p, std::ios::binary);
-    return {std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>()};
+    return {std::istreambuf_iterator<char>(f),
+            std::istreambuf_iterator<char>()};
   }
 };
 

@@ -280,8 +280,7 @@ std::string FileNameOf(std::string_view path) {
 // modloader's loader lines in a .txt file ("IMG DATA/MAPS/x.IMG", "IDE
 // DATA/MAPS/x.ide", "IPL DATA/MAPS/x.ipl"): the file names they give, in order
 void LoaderLines(const std::string &text, std::vector<std::string> &img,
-                 std::vector<std::string> &ide,
-                 std::vector<std::string> &ipl) {
+                 std::vector<std::string> &ide, std::vector<std::string> &ipl) {
   std::istringstream in(text);
   std::string line;
   while (std::getline(in, line)) {

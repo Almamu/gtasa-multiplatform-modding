@@ -87,10 +87,9 @@ CDataParsed CDataMerge::Parse(eDataFormat format, std::string_view text) {
       line.m_Section = section;
       line.m_Value = fields;
       const std::string first = fields.substr(0, fields.find(' '));
-      const std::string rest =
-          fields.find(' ') == std::string::npos
-              ? std::string()
-              : fields.substr(fields.find(' ') + 1);
+      const std::string rest = fields.find(' ') == std::string::npos
+                                   ? std::string()
+                                   : fields.substr(fields.find(' ') + 1);
       switch (format) {
       case DATA_FORMAT_IDE: {
         if (section == "txdp") {
@@ -100,7 +99,8 @@ CDataParsed CDataMerge::Parse(eDataFormat format, std::string_view text) {
           size_t cut = 0;
           for (int f = 0; f < 5 && cut != std::string::npos; ++f)
             cut = fields.find(' ', cut + (f ? 1 : 0));
-          line.m_Key = cut == std::string::npos ? fields : fields.substr(0, cut);
+          line.m_Key =
+              cut == std::string::npos ? fields : fields.substr(0, cut);
         } else if (section == "objs" || section == "tobj" ||
                    section == "hier" || section == "anim" ||
                    section == "weap" || section == "cars" ||
@@ -182,7 +182,8 @@ CDataMergeResult CDataMerge::Merge(eDataFormat format, std::string_view game,
                       const CDataLine *pGame) -> const CDataLine * {
     auto it = inCopies.find(id);
     const std::vector<CCopyValue> none;
-    const std::vector<CCopyValue> &values = it == inCopies.end() ? none : it->second;
+    const std::vector<CCopyValue> &values =
+        it == inCopies.end() ? none : it->second;
     std::set<size_t> has;
     for (const CCopyValue &v : values)
       has.insert(v.m_nCopy);
@@ -203,16 +204,17 @@ CDataMergeResult CDataMerge::Merge(eDataFormat format, std::string_view game,
     for (const CCopyValue &v : values) { // highest entry first
       if (pGame && v.m_pLine->m_Value == pGame->m_Value)
         continue;
-      if (!pBest ||
-          count[v.m_pLine->m_Value] < count[pBest->m_pLine->m_Value])
+      if (!pBest || count[v.m_pLine->m_Value] < count[pBest->m_pLine->m_Value])
         pBest = &v;
     }
+    if (!pBest) // count isn't empty, so a copy has a changed value
+      return pGame;
     if (count.size() > 1) {
       CDataConflict conflict;
-      conflict.m_Record =
-          (pBest->m_pLine->m_Section.empty() ? std::string()
-                                              : pBest->m_pLine->m_Section + ":") +
-          pBest->m_pLine->m_Key;
+      conflict.m_Record = (pBest->m_pLine->m_Section.empty()
+                               ? std::string()
+                               : pBest->m_pLine->m_Section + ":") +
+                          pBest->m_pLine->m_Key;
       conflict.m_nWinner = pBest->m_nCopy;
       std::set<std::string> seen{pBest->m_pLine->m_Value};
       for (const CCopyValue &v : values)
@@ -239,8 +241,7 @@ CDataMergeResult CDataMerge::Merge(eDataFormat format, std::string_view game,
       if (inGame.count(id) || !addedIds.insert(id).second)
         continue;
       if (const CDataLine *pLine = dominant(id, nullptr)) {
-        if (!gameSections.count(l.m_Section) &&
-            !added.count(l.m_Section))
+        if (!gameSections.count(l.m_Section) && !added.count(l.m_Section))
           addedSections.push_back(l.m_Section);
         added[l.m_Section].push_back(pLine);
       }

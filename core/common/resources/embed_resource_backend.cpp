@@ -5,7 +5,9 @@
 
 #include <cctype>
 #include <cstring>
+#include <set>
 #include <string>
+#include <vector>
 
 namespace gtasamf::resources::embed {
 namespace fs = std::filesystem;
@@ -138,6 +140,42 @@ session::CKinds Kinds() {
   k.m_bIpl = k.m_bArchives;
   if (!k.m_bIpl)
     off("ipl:needs-archives");
+  // the host's check before an entry is used (spec 009 FR-008)
+  if (g_table.check_entry)
+    k.m_CheckEntry = [](const CEntry &entry, std::string &reason) {
+      std::vector<std::string> rel;
+      std::set<std::string> seen;
+      std::error_code ec;
+      for (const CAssetFile &f : entry.m_Files) {
+        const std::string r =
+            Utf8Generic(fs::relative(f.m_Path, entry.m_Folder, ec));
+        if (seen.insert(r).second) // an archive's entries share its file
+          rel.push_back(r);
+      }
+      std::vector<const char *> files;
+      for (const std::string &r : rel)
+        files.push_back(r.c_str());
+      char buf[256] = {};
+      const std::string folder = Utf8Of(entry.m_Folder);
+      const gtasamf_i32 ok = g_table.check_entry(
+          folder.c_str(), files.data(), static_cast<gtasamf_u32>(files.size()),
+          buf, sizeof buf);
+      buf[sizeof buf - 1] = '\0';
+      reason = buf;
+      // a reason cut by the buffer ends at a character's boundary
+      size_t end = reason.size();
+      size_t lead = end;
+      while (lead > 0 &&
+             (static_cast<unsigned char>(reason[lead - 1]) & 0xC0) == 0x80)
+        --lead;
+      if (lead > 0) {
+        const unsigned char c = static_cast<unsigned char>(reason[lead - 1]);
+        const size_t need = c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : c >= 0xC0 ? 2 : 1;
+        if (end - (lead - 1) < need)
+          reason.resize(lead - 1);
+      }
+      return ok != 0;
+    };
   k.m_Unavailable = why;
   return k;
 }
@@ -270,6 +308,51 @@ extern "C" gtasamf_i32 GTASAMF_CDECL gtasamf_embed_open_path(const char *pPath,
     return 0;
   std::optional<std::filesystem::path> p = rs::OpenPath(pPath, pMode);
   return p ? gtasamf::resources::embed::CopyPath(*p, pOut, cap) : 0;
+}
+
+namespace {
+// The strings gtasamf_embed_entries hands out, kept until the next start
+struct CEntryStrings {
+  std::string m_Id, m_Folder, m_Name, m_Version;
+};
+std::vector<CEntryStrings> g_entry_strings;
+std::vector<std::string> g_source_ids;
+} // namespace
+
+extern "C" gtasamf_u32 GTASAMF_CDECL
+gtasamf_embed_entries(gtasamf_embed_entry *pOut, gtasamf_u32 cap) {
+  if (!rs::Started())
+    return 0;
+  const std::vector<rs::CEntryInfo> used = rs::EntriesInUse();
+  g_entry_strings.clear();
+  for (const rs::CEntryInfo &e : used)
+    g_entry_strings.push_back(
+        {e.m_Id, gtasamf::resources::Utf8(e.m_Folder), e.m_Name, e.m_Version});
+  for (gtasamf_u32 i = 0; pOut && i < cap && i < g_entry_strings.size(); ++i) {
+    gtasamf_embed_entry &o = pOut[i];
+    if (o.struct_size < sizeof(gtasamf_embed_entry))
+      continue; // a host built with a smaller struct: nothing it can't hold
+    o.id = g_entry_strings[i].m_Id.c_str();
+    o.folder = g_entry_strings[i].m_Folder.c_str();
+    o.name = g_entry_strings[i].m_Name.c_str();
+    o.version = g_entry_strings[i].m_Version.c_str();
+  }
+  return static_cast<gtasamf_u32>(g_entry_strings.size());
+}
+
+extern "C" gtasamf_i32 GTASAMF_CDECL
+gtasamf_embed_data_source(const char *pFile, const char **pIds, gtasamf_u32 cap,
+                          gtasamf_u32 *pCount) {
+  if (pCount)
+    *pCount = 0;
+  if (!pFile || !rs::Started())
+    return -1;
+  const int from = rs::DataSource(pFile, g_source_ids);
+  if (pCount)
+    *pCount = static_cast<gtasamf_u32>(g_source_ids.size());
+  for (gtasamf_u32 i = 0; pIds && i < cap && i < g_source_ids.size(); ++i)
+    pIds[i] = g_source_ids[i].c_str();
+  return from;
 }
 
 extern "C" gtasamf_i32 GTASAMF_CDECL gtasamf_embed_sound(

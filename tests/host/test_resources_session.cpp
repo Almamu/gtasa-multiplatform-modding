@@ -36,7 +36,8 @@ TEST_CASE("resource session: PACKS, PACK_FOUND, PACK_ORDER, PACK_CONFLICT; "
   CScratch s;
   s.Write("game/resourcepacks/high/models/hud.txd", "high");
   s.Write("game/resourcepacks/low/models/hud.txd", "low");
-  s.Write("game/resourcepacks/low/data/main.scm", "data"); // left out (spec 009)
+  s.Write("game/resourcepacks/low/data/main.scm",
+          "data"); // left out (spec 009)
   s.Write("game/mods/m1/resources/models/gta3.img/bmx.txd", "bmx");
   CLogged log;
   session::CKinds kinds;
@@ -157,7 +158,8 @@ TEST_CASE("resource session: modloader's mods are entries, unless modloader "
 TEST_CASE("resource session: IDE loader lines go into the generated gta.dat, "
           "lowest priority first (spec 009 research R5)") {
   CScratch s;
-  s.Write("game/data/gta.dat", "IDE DATA\\VEHICLES.IDE\r\nIPL DATA\\MAPS\\A.IPL\r\n");
+  s.Write("game/data/gta.dat",
+          "IDE DATA\\VEHICLES.IDE\r\nIPL DATA\\MAPS\\A.IPL\r\n");
   s.Write("game/resourcepacks/high/loader.txt", "IDE DATA/MAPS/high.ide\n");
   s.Write("game/resourcepacks/high/high.ide", "txdp\nend\n");
   s.Write("game/resourcepacks/low/loader.txt", "IDE low.ide\n");

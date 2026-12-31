@@ -40,7 +40,8 @@ TEST_CASE("data merge: handling.cfg, different records from two copies both "
   const std::string b = "LANDSTAL 1900.0 5008.3 2.5\r\n" // B changes LANDSTAL
                         "INFERNUS 1400.0 2725.3 1.5\r\n"
                         "! BIKE 0.2 0.5\r\n;the end\r\n";
-  CDataMergeResult r = CDataMerge::Merge(DATA_FORMAT_HANDLING, HANDLING, {a, b});
+  CDataMergeResult r =
+      CDataMerge::Merge(DATA_FORMAT_HANDLING, HANDLING, {a, b});
   CHECK(r.m_Text == "; the game's\r\n"
                     "LANDSTAL 1900.0 5008.3 2.5\r\n"
                     "INFERNUS 1500.0 2725.3 1.5\r\n"
@@ -54,7 +55,8 @@ TEST_CASE("data merge: handling.cfg, different records from two copies both "
   r = CDataMerge::Merge(DATA_FORMAT_HANDLING, HANDLING, {a, c});
   CHECK(r.m_Text.find("INFERNUS 1500.0") != std::string::npos);
   REQUIRE(r.m_Conflicts.size() == 1);
-  CHECK(r.m_Conflicts[0].m_Record == "infernus"); // keys as compared: lower case
+  CHECK(r.m_Conflicts[0].m_Record ==
+        "infernus"); // keys as compared: lower case
   CHECK(r.m_Conflicts[0].m_nWinner == 0);
 }
 
@@ -170,7 +172,7 @@ TEST_CASE("data cache: a hit for the same inputs; a change rebuilds") {
   CHECK_FALSE(cache.Find("handling.cfg", inputs, "game,q")); // the order
   CHECK_FALSE(CDataCache(s.m_Root / "cache", "0.6.1")
                   .Find("handling.cfg", inputs, "game,p")); // the version
-  s.Write("p/handling.cfg", "INFERNUS 1600 1 1\n");          // an input
+  s.Write("p/handling.cfg", "INFERNUS 1600 1 1\n");         // an input
   CHECK_FALSE(cache.Find("handling.cfg", inputs, "game,p"));
   std::filesystem::remove_all(s.m_Root / "cache");
   CHECK_FALSE(cache.Find("handling.cfg", inputs, "game,p")); // safe to delete

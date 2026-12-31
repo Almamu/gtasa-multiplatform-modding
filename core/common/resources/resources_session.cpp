@@ -21,6 +21,9 @@
 #ifndef GTASAMF_CORE_VERSION
 #define GTASAMF_CORE_VERSION "0.0.0"
 #endif
+#ifndef GTASAMF_CORE_REVISION
+#define GTASAMF_CORE_REVISION ""
+#endif
 
 namespace gtasamf::resources::session {
 namespace fs = std::filesystem;
@@ -185,242 +188,251 @@ std::string KindsList(const CKinds &k) {
   return s;
 }
 
-bool EndsWith(std::string_view s, std::string_view suffix) {
-  return s.size() >= suffix.size() &&
-         s.substr(s.size() - suffix.size()) == suffix;
-}
-
-std::string Lower(std::string s) {
-  for (char &c : s)
-    c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-  return s;
-}
-
-std::string ReadAll(const fs::path &p) {
-  std::ifstream in(p, std::ios::binary);
-  return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-}
-
-// The game's data files by name, under its data folder (any case)
-std::map<std::string, fs::path> GameDataFiles(const fs::path &root) {
-  std::map<std::string, fs::path> files;
-  std::error_code ec;
-  for (fs::directory_iterator it(root, ec), end; !ec && it != end;
-       it.increment(ec)) {
-    if (!it->is_directory(ec) || Lower(Utf8(it->path().filename())) != "data")
-      continue;
-    for (fs::recursive_directory_iterator d(it->path(), ec), e2;
-         !ec && d != e2; d.increment(ec))
-      if (d->is_regular_file(ec)) {
-        const std::string name = Lower(Utf8(d->path().filename()));
-        if (CDataKinds::RuleOf(name) != DATA_RULE_NONE)
-          files.emplace(name, d->path());
-      }
+// Spec 009: the data files a start serves (research R1, R3-R6).
+class CDataStart {
+public:
+  static bool EndsWith(std::string_view s, std::string_view suffix) {
+    return s.size() >= suffix.size() &&
+           s.substr(s.size() - suffix.size()) == suffix;
   }
-  return files;
-}
 
-bool IsBinaryIpl(const fs::path &p) {
-  std::ifstream in(p, std::ios::binary);
-  char magic[4] = {};
-  in.read(magic, 4);
-  return in.gcount() == 4 && std::string_view(magic, 4) == "bnry";
-}
-
-// Spec 009: what each data key serves this start (research R1, R3-R6). Run
-// once, after the start's index: data files don't change while the game runs.
-void BuildData(const CIndex *pIdx) {
-  if (!g->m_Kinds.m_bData || !pIdx)
-    return;
-  g->m_GameData = GameDataFiles(g->m_Paths.m_GameRoot);
-  struct CCopy {
-    size_t m_nEntry;
-    const CAssetFile *m_pFile;
-  };
-  std::map<std::string, std::vector<CCopy>> copies; // highest first
-  std::vector<std::string> ideLines, iplLines;      // lowest first
-  std::vector<std::string> lineIds;
-  for (size_t e = pIdx->m_Entries.size(); e-- > 0;) {
-    if (!pIdx->m_State[e].m_bEnabled)
-      continue;
-    const CEntry &en = pIdx->m_Entries[e];
-    ideLines.insert(ideLines.end(), en.m_IdeLines.begin(), en.m_IdeLines.end());
-    iplLines.insert(iplLines.end(), en.m_IplLines.begin(), en.m_IplLines.end());
-    if (!en.m_IdeLines.empty() || !en.m_IplLines.empty())
-      lineIds.insert(lineIds.begin(), en.m_Id);
+  static std::string Lower(std::string s) {
+    for (char &c : s)
+      c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return s;
   }
-  for (size_t e = 0; e < pIdx->m_Entries.size(); ++e) {
-    if (!pIdx->m_State[e].m_bEnabled)
-      continue;
-    for (const CAssetFile &f : pIdx->m_Entries[e].m_Files) {
-      if (f.m_Kind != ASSET_DATA || f.m_bInArchive)
+
+  static std::string ReadAll(const fs::path &p) {
+    std::ifstream in(p, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in),
+            std::istreambuf_iterator<char>()};
+  }
+
+  // The game's data files by name, under its data folder (any case)
+  static std::map<std::string, fs::path> GameDataFiles(const fs::path &root) {
+    std::map<std::string, fs::path> files;
+    std::error_code ec;
+    for (fs::directory_iterator it(root, ec), end; !ec && it != end;
+         it.increment(ec)) {
+      if (!it->is_directory(ec) || Lower(Utf8(it->path().filename())) != "data")
         continue;
-      if (CDataKinds::IsNeverOpened(f.m_Entry)) {
-        Write(LOG_LEVEL_INFO, "DATA_UNUSED",
-              "id=" + pIdx->m_Entries[e].m_Id + " file=" + Qstr(f.m_Entry));
+      for (fs::recursive_directory_iterator d(it->path(), ec), e2;
+           !ec && d != e2; d.increment(ec))
+        if (d->is_regular_file(ec)) {
+          const std::string name = Lower(Utf8(d->path().filename()));
+          if (CDataKinds::RuleOf(name) != DATA_RULE_NONE)
+            files.emplace(name, d->path());
+        }
+    }
+    return files;
+  }
+
+  static bool IsBinaryIpl(const fs::path &p) {
+    std::ifstream in(p, std::ios::binary);
+    char magic[4] = {};
+    in.read(magic, 4);
+    return in.gcount() == 4 && std::string_view(magic, 4) == "bnry";
+  }
+
+  // Spec 009: what each data key serves this start (research R1, R3-R6). Run
+  // once, after the start's index: data files don't change while the game runs.
+  static void Build(const CIndex *pIdx) {
+    if (!g->m_Kinds.m_bData || !pIdx)
+      return;
+    g->m_GameData = GameDataFiles(g->m_Paths.m_GameRoot);
+    struct CCopy {
+      size_t m_nEntry;
+      const CAssetFile *m_pFile;
+    };
+    std::map<std::string, std::vector<CCopy>> copies; // highest first
+    std::vector<std::string> ideLines, iplLines;      // lowest first
+    std::vector<std::string> lineIds;
+    for (size_t e = pIdx->m_Entries.size(); e-- > 0;) {
+      if (!pIdx->m_State[e].m_bEnabled)
+        continue;
+      const CEntry &en = pIdx->m_Entries[e];
+      ideLines.insert(ideLines.end(), en.m_IdeLines.begin(),
+                      en.m_IdeLines.end());
+      iplLines.insert(iplLines.end(), en.m_IplLines.begin(),
+                      en.m_IplLines.end());
+      if (!en.m_IdeLines.empty() || !en.m_IplLines.empty())
+        lineIds.insert(lineIds.begin(), en.m_Id);
+    }
+    for (size_t e = 0; e < pIdx->m_Entries.size(); ++e) {
+      if (!pIdx->m_State[e].m_bEnabled)
+        continue;
+      for (const CAssetFile &f : pIdx->m_Entries[e].m_Files) {
+        if (f.m_Kind != ASSET_DATA || f.m_bInArchive)
+          continue;
+        if (CDataKinds::IsNeverOpened(f.m_Entry)) {
+          Write(LOG_LEVEL_INFO, "DATA_UNUSED",
+                "id=" + pIdx->m_Entries[e].m_Id + " file=" + Qstr(f.m_Entry));
+          continue;
+        }
+        if (EndsWith(f.m_Entry, ".ipl") && IsBinaryIpl(f.m_Path))
+          continue; // a streamed IPL: the archives' (research R2)
+        copies[f.m_Key].push_back({e, &f});
+      }
+    }
+    auto idOf = [&](size_t e) { return pIdx->m_Entries[e].m_Id; };
+    auto state = [&](size_t e, const std::string &key, const char *pState,
+                     size_t dropped = 0) {
+      g->m_DataStates[idOf(e)].push_back({key, pState, dropped});
+    };
+    // gta.dat in effect, and the files it and the loader lines name (FR-004)
+    const auto gtaCopies = copies.find("name|gta.dat");
+    const fs::path gtaGame =
+        g->m_GameData.count("gta.dat") ? g->m_GameData["gta.dat"] : fs::path();
+    const fs::path gtaBase = gtaCopies != copies.end()
+                                 ? gtaCopies->second.front().m_pFile->m_Path
+                                 : gtaGame;
+    std::set<std::string> named = CGtaDat::NamedFiles(ReadAll(gtaBase));
+    named.insert(ideLines.begin(), ideLines.end());
+    named.insert(iplLines.begin(), iplLines.end());
+    if (g->m_GameData.count("default.dat"))
+      for (const std::string &n :
+           CGtaDat::NamedFiles(ReadAll(g->m_GameData["default.dat"])))
+        named.insert(n);
+
+    // the version and the build's revision: a merge rule can change between
+    // builds of one version
+    const CDataCache cache(g->m_Paths.m_StateDir / "cache" / "data",
+                           std::string(GTASAMF_CORE_VERSION) + "+" +
+                               GTASAMF_CORE_REVISION);
+    for (auto &[key, list] : copies) {
+      const std::string name = key.substr(5); // after "name|"
+      if ((EndsWith(name, ".ide") || EndsWith(name, ".ipl")) &&
+          !g->m_GameData.count(name) && !named.count(name)) {
+        for (const CCopy &c : list) {
+          Write(LOG_LEVEL_WARN, "DATA_NOT_LOADED",
+                "id=" + idOf(c.m_nEntry) + " file=" + Qstr(name));
+          state(c.m_nEntry, key, "not-loaded");
+        }
         continue;
       }
-      if (EndsWith(f.m_Entry, ".ipl") && IsBinaryIpl(f.m_Path))
-        continue; // a streamed IPL: the archives' (research R2)
-      copies[f.m_Key].push_back({e, &f});
-    }
-  }
-  auto idOf = [&](size_t e) { return pIdx->m_Entries[e].m_Id; };
-  auto state = [&](size_t e, const std::string &key, const char *pState,
-                   size_t dropped = 0) {
-    g->m_DataStates[idOf(e)].push_back({key, pState, dropped});
-  };
-  // gta.dat in effect, and the files it and the loader lines name (FR-004)
-  const auto gtaCopies = copies.find("name|gta.dat");
-  const fs::path gtaGame = g->m_GameData.count("gta.dat")
-                               ? g->m_GameData["gta.dat"]
-                               : fs::path();
-  const fs::path gtaBase = gtaCopies != copies.end()
-                               ? gtaCopies->second.front().m_pFile->m_Path
-                               : gtaGame;
-  std::set<std::string> named = CGtaDat::NamedFiles(ReadAll(gtaBase));
-  named.insert(ideLines.begin(), ideLines.end());
-  named.insert(iplLines.begin(), iplLines.end());
-  if (g->m_GameData.count("default.dat"))
-    for (const std::string &n :
-         CGtaDat::NamedFiles(ReadAll(g->m_GameData["default.dat"])))
-      named.insert(n);
-
-  const CDataCache cache(g->m_Paths.m_StateDir / "cache" / "data",
-                         GTASAMF_CORE_VERSION);
-  for (auto &[key, list] : copies) {
-    const std::string name = key.substr(5); // after "name|"
-    if ((EndsWith(name, ".ide") || EndsWith(name, ".ipl")) &&
-        !g->m_GameData.count(name) && !named.count(name)) {
-      for (const CCopy &c : list) {
-        Write(LOG_LEVEL_WARN, "DATA_NOT_LOADED",
-              "id=" + idOf(c.m_nEntry) + " file=" + Qstr(name));
-        state(c.m_nEntry, key, "not-loaded");
-      }
-      continue;
-    }
-    CState::CServed served;
-    const bool merge = list.size() > 1 &&
-                       CDataKinds::RuleOf(name) == DATA_RULE_MERGE;
-    if (!merge) {
-      served.m_Path = list.front().m_pFile->m_Path;
-      served.m_Ids = {idOf(list.front().m_nEntry)};
-      state(list.front().m_nEntry, key, "used");
-      for (size_t i = 1; i < list.size(); ++i)
-        state(list[i].m_nEntry, key, "overridden");
-      g->m_Data[key] = served;
-      if (key != "name|gta.dat")
-        Write(LOG_LEVEL_INFO, "DATA_FILE",
-              "key=" + Qstr(key) + " from=entry ids=" + Qstr(served.m_Ids[0]) +
-                  " cache=none");
-      continue;
-    }
-    // two or more copies of a mergeable file: three-way against the game's
-    std::vector<fs::path> inputs;
-    std::string order;
-    const auto game = g->m_GameData.find(name);
-    if (game != g->m_GameData.end())
-      inputs.push_back(game->second);
-    order = game != g->m_GameData.end() ? "game" : "none";
-    std::vector<std::string> texts;
-    for (const CCopy &c : list) {
-      inputs.push_back(c.m_pFile->m_Path);
-      texts.push_back(ReadAll(c.m_pFile->m_Path));
-      served.m_Ids.push_back(idOf(c.m_nEntry));
-      order += "," + idOf(c.m_nEntry);
-    }
-    const CDataMergeResult merged = CDataMerge::Merge(
-        CDataKinds::FormatOf(name),
-        game != g->m_GameData.end() ? ReadAll(game->second) : std::string(),
-        texts);
-    std::optional<fs::path> out = cache.Find(name, inputs, order);
-    const bool hit = out.has_value();
-    if (!out)
-      out = cache.Store(name, inputs, order, merged.m_Text);
-    if (!out) {
-      Write(LOG_LEVEL_WARN, "PACK_PROBLEM",
-            "file=" + Qstr(name) + " problem=cache-unwritable");
-      continue;
-    }
-    served.m_Path = *out;
-    served.m_nFrom = 2;
-    g->m_Data[key] = served;
-    std::string ids;
-    for (const std::string &i : served.m_Ids)
-      ids += (ids.empty() ? "" : ",") + i;
-    Write(LOG_LEVEL_INFO, "DATA_FILE",
-          "key=" + Qstr(key) + " from=merge ids=" + Qstr(ids) +
-              " cache=" + (hit ? "hit" : "built"));
-    size_t n = 0;
-    for (const CDataConflict &c : merged.m_Conflicts) {
-      if (++n > 200) {
-        Write(LOG_LEVEL_INFO, "DATA_CONFLICT",
-              "key=" + Qstr(key) +
-                  " more=" + std::to_string(merged.m_Conflicts.size() - 200));
-        break;
-      }
-      std::string others;
-      for (size_t o : c.m_Others)
-        others += (others.empty() ? "" : ",") + served.m_Ids[o];
-      Write(LOG_LEVEL_INFO, "DATA_CONFLICT",
-            "key=" + Qstr(key) + " record=" + Qstr(c.m_Record) +
-                " winner=" + served.m_Ids[c.m_nWinner] +
-                " others=" + Qstr(others));
-    }
-    for (size_t c = 0; c < list.size(); ++c) {
-      state(list[c].m_nEntry, key, "merged", merged.m_Dropped[c]);
-      if (merged.m_Dropped[c])
-        Write(LOG_LEVEL_INFO, "DATA_DROPPED",
-              "key=" + Qstr(key) + " id=" + served.m_Ids[c] +
-                  " dropped=" + std::to_string(merged.m_Dropped[c]));
-      for (size_t line : merged.m_Malformed[c])
-        Write(LOG_LEVEL_WARN, "DATA_LINE",
-              "key=" + Qstr(key) + " id=" + served.m_Ids[c] + " file=" +
-                  Qstr(Utf8(list[c].m_pFile->m_Path.filename())) +
-                  " line=" + std::to_string(line));
-    }
-  }
-  // gta.dat: the one in effect, or generated with the loader lines (research
-  // R5)
-  const bool fromEntry = gtaCopies != copies.end();
-  if (!ideLines.empty() || !iplLines.empty()) {
-    std::string order = "ide";
-    for (const std::string &l : ideLines)
-      order += "," + l;
-    order += ";ipl";
-    for (const std::string &l : iplLines)
-      order += "," + l;
-    const std::vector<fs::path> inputs{gtaBase};
-    std::optional<fs::path> out = cache.Find("gta.dat", inputs, order);
-    if (!out)
-      out = cache.Store("gta.dat", inputs, order,
-                        CGtaDat::Generate(ReadAll(gtaBase), ideLines, iplLines));
-    if (out) {
       CState::CServed served;
+      const bool merge =
+          list.size() > 1 && CDataKinds::RuleOf(name) == DATA_RULE_MERGE;
+      if (!merge) {
+        served.m_Path = list.front().m_pFile->m_Path;
+        served.m_Ids = {idOf(list.front().m_nEntry)};
+        state(list.front().m_nEntry, key, "used");
+        for (size_t i = 1; i < list.size(); ++i)
+          state(list[i].m_nEntry, key, "overridden");
+        g->m_Data[key] = served;
+        if (key != "name|gta.dat")
+          Write(LOG_LEVEL_INFO, "DATA_FILE",
+                "key=" + Qstr(key) +
+                    " from=entry ids=" + Qstr(served.m_Ids[0]) + " cache=none");
+        continue;
+      }
+      // two or more copies of a mergeable file: three-way against the game's
+      std::vector<fs::path> inputs;
+      std::string order;
+      const auto game = g->m_GameData.find(name);
+      if (game != g->m_GameData.end())
+        inputs.push_back(game->second);
+      order = game != g->m_GameData.end() ? "game" : "none";
+      std::vector<std::string> texts;
+      for (const CCopy &c : list) {
+        inputs.push_back(c.m_pFile->m_Path);
+        texts.push_back(ReadAll(c.m_pFile->m_Path));
+        served.m_Ids.push_back(idOf(c.m_nEntry));
+        order += "," + idOf(c.m_nEntry);
+      }
+      const CDataMergeResult merged = CDataMerge::Merge(
+          CDataKinds::FormatOf(name),
+          game != g->m_GameData.end() ? ReadAll(game->second) : std::string(),
+          texts);
+      std::optional<fs::path> out = cache.Find(name, inputs, order);
+      const bool hit = out.has_value();
+      if (!out)
+        out = cache.Store(name, inputs, order, merged.m_Text);
+      if (!out) {
+        Write(LOG_LEVEL_WARN, "PACK_PROBLEM",
+              "file=" + Qstr(name) + " problem=cache-unwritable");
+        continue;
+      }
       served.m_Path = *out;
       served.m_nFrom = 2;
-      if (fromEntry)
-        served.m_Ids.push_back(idOf(gtaCopies->second.front().m_nEntry));
-      for (const std::string &id : lineIds)
-        if (std::find(served.m_Ids.begin(), served.m_Ids.end(), id) ==
-            served.m_Ids.end())
-          served.m_Ids.push_back(id);
-      g->m_Data["name|gta.dat"] = served;
+      g->m_Data[key] = served;
+      std::string ids;
+      for (const std::string &i : served.m_Ids)
+        ids += (ids.empty() ? "" : ",") + i;
+      Write(LOG_LEVEL_INFO, "DATA_FILE",
+            "key=" + Qstr(key) + " from=merge ids=" + Qstr(ids) +
+                " cache=" + (hit ? "hit" : "built"));
+      size_t n = 0;
+      for (const CDataConflict &c : merged.m_Conflicts) {
+        if (++n > 200) {
+          Write(LOG_LEVEL_INFO, "DATA_CONFLICT",
+                "key=" + Qstr(key) +
+                    " more=" + std::to_string(merged.m_Conflicts.size() - 200));
+          break;
+        }
+        std::string others;
+        for (size_t o : c.m_Others)
+          others += (others.empty() ? "" : ",") + served.m_Ids[o];
+        Write(LOG_LEVEL_INFO, "DATA_CONFLICT",
+              "key=" + Qstr(key) + " record=" + Qstr(c.m_Record) + " winner=" +
+                  served.m_Ids[c.m_nWinner] + " others=" + Qstr(others));
+      }
+      for (size_t c = 0; c < list.size(); ++c) {
+        state(list[c].m_nEntry, key, "merged", merged.m_Dropped[c]);
+        if (merged.m_Dropped[c])
+          Write(LOG_LEVEL_INFO, "DATA_DROPPED",
+                "key=" + Qstr(key) + " id=" + served.m_Ids[c] +
+                    " dropped=" + std::to_string(merged.m_Dropped[c]));
+        for (size_t line : merged.m_Malformed[c])
+          Write(LOG_LEVEL_WARN, "DATA_LINE",
+                "key=" + Qstr(key) + " id=" + served.m_Ids[c] +
+                    " file=" + Qstr(Utf8(list[c].m_pFile->m_Path.filename())) +
+                    " line=" + std::to_string(line));
+      }
     }
-    Write(LOG_LEVEL_INFO, "DATA_GTA_DAT",
-          std::string("from=generated") +
-              (fromEntry ? " id=" + idOf(gtaCopies->second.front().m_nEntry)
-                         : std::string()) +
-              " ide_lines=" + std::to_string(ideLines.size()) +
-              " ipl_lines=" + std::to_string(iplLines.size()));
-  } else {
-    Write(LOG_LEVEL_INFO, "DATA_GTA_DAT",
-          std::string("from=") + (fromEntry ? "entry" : "game") +
-              (fromEntry ? " id=" + idOf(gtaCopies->second.front().m_nEntry)
-                         : std::string()) +
-              " ide_lines=0 ipl_lines=0");
+    // gta.dat: the one in effect, or generated with the loader lines (research
+    // R5)
+    const bool fromEntry = gtaCopies != copies.end();
+    if (!ideLines.empty() || !iplLines.empty()) {
+      std::string order = "ide";
+      for (const std::string &l : ideLines)
+        order += "," + l;
+      order += ";ipl";
+      for (const std::string &l : iplLines)
+        order += "," + l;
+      const std::vector<fs::path> inputs{gtaBase};
+      std::optional<fs::path> out = cache.Find("gta.dat", inputs, order);
+      if (!out)
+        out = cache.Store(
+            "gta.dat", inputs, order,
+            CGtaDat::Generate(ReadAll(gtaBase), ideLines, iplLines));
+      if (out) {
+        CState::CServed served;
+        served.m_Path = *out;
+        served.m_nFrom = 2;
+        if (fromEntry)
+          served.m_Ids.push_back(idOf(gtaCopies->second.front().m_nEntry));
+        for (const std::string &id : lineIds)
+          if (std::find(served.m_Ids.begin(), served.m_Ids.end(), id) ==
+              served.m_Ids.end())
+            served.m_Ids.push_back(id);
+        g->m_Data["name|gta.dat"] = served;
+      }
+      Write(LOG_LEVEL_INFO, "DATA_GTA_DAT",
+            std::string("from=generated") +
+                (fromEntry ? " id=" + idOf(gtaCopies->second.front().m_nEntry)
+                           : std::string()) +
+                " ide_lines=" + std::to_string(ideLines.size()) +
+                " ipl_lines=" + std::to_string(iplLines.size()));
+    } else {
+      Write(LOG_LEVEL_INFO, "DATA_GTA_DAT",
+            std::string("from=") + (fromEntry ? "entry" : "game") +
+                (fromEntry ? " id=" + idOf(gtaCopies->second.front().m_nEntry)
+                           : std::string()) +
+                " ide_lines=0 ipl_lines=0");
+    }
   }
-}
+};
 
 } // namespace
 
@@ -487,7 +499,7 @@ void Start(const CPaths &paths, const CKinds &kinds,
   }
   Rebuild("start");
   g->m_pStartIndex = g->m_Holder.Current();
-  BuildData(g->m_pStartIndex);
+  CDataStart::Build(g->m_pStartIndex);
   SaveList(paths.m_StateDir / "resourcepacks.ini", g->m_Order);
 }
 
@@ -559,7 +571,8 @@ std::optional<fs::path> OpenPath(std::string_view path, std::string_view mode) {
     cwd = g->m_Paths.m_GameRoot;
   // spec 009: a data file is the start's (FR-010), whatever the order now
   const std::string looseKey = LooseKey(path, g->m_Paths.m_GameRoot, cwd);
-  const std::string dataKey = looseKey.empty() ? std::string() : NamedKey(looseKey);
+  const std::string dataKey =
+      looseKey.empty() ? std::string() : NamedKey(looseKey);
   if (!dataKey.empty() &&
       CDataKinds::RuleOf(dataKey.substr(5)) != DATA_RULE_NONE) {
     if (mode.find('w') != std::string_view::npos ||
@@ -567,8 +580,8 @@ std::optional<fs::path> OpenPath(std::string_view path, std::string_view mode) {
         mode.find('+') != std::string_view::npos)
       return std::nullopt;
     auto it = g->m_Data.find(dataKey);
-    if (it == g->m_Data.end() ||
-        fs::path(path).lexically_normal() == it->second.m_Path.lexically_normal())
+    if (it == g->m_Data.end() || fs::path(path).lexically_normal() ==
+                                     it->second.m_Path.lexically_normal())
       return std::nullopt;
     Write(LOG_LEVEL_DEBUG, "PACK_SERVED",
           "key=" + Qstr(dataKey) +
@@ -614,7 +627,7 @@ void SetOrder(const std::vector<CListItem> &order, bool inGame) {
   g->m_Note = inGame ? "Textures and models change as the game loads them "
                        "again; sounds at their next play, "
                        "tracks at their next start. The HUD, fonts and other "
-                       "textures loaded at start, and IDE "
+                       "textures loaded at start, and data "
                        "files, change at the next start."
                      : "";
   Rebuild("ui");
@@ -653,9 +666,10 @@ std::vector<CEntryInfo> EntriesInUse() {
   for (size_t e = 0; e < pIdx->m_Entries.size(); ++e)
     if (pIdx->m_State[e].m_bEnabled) {
       const CEntry &en = pIdx->m_Entries[e];
-      out.push_back({en.m_Id, en.m_Name.empty() ? Utf8(en.m_Folder.filename())
-                                                : en.m_Name,
-                     en.m_Version, en.m_Folder});
+      out.push_back(
+          {en.m_Id,
+           en.m_Name.empty() ? Utf8(en.m_Folder.filename()) : en.m_Name,
+           en.m_Version, en.m_Folder});
     }
   return out;
 }
@@ -668,7 +682,7 @@ int DataSource(std::string_view file, std::vector<std::string> &ids) {
   const size_t slash = name.find_last_of("\\/");
   if (slash != std::string::npos)
     name.erase(0, slash + 1);
-  name = Lower(name);
+  name = CDataStart::Lower(name);
   auto it = g->m_Data.find("name|" + name);
   if (it != g->m_Data.end()) {
     ids = it->second.m_Ids;

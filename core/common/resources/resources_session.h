@@ -41,7 +41,8 @@ struct CPaths {
 
 // The host's check of an entry before it's used (spec 009 FR-008): true to
 // accept; false with a reason (UTF-8) to refuse it for this start.
-using EntryCheck = std::function<bool(const CEntry &entry, std::string &reason)>;
+using EntryCheck =
+    std::function<bool(const CEntry &entry, std::string &reason)>;
 
 // What this build can serve (research R9); a kind left out is logged
 // unavailable with its reason.

@@ -76,7 +76,8 @@ the rest; within each, byte-wise path order. Two loose files with one name (`a/i
 (`archive_shadowed`), as big archive packs have many.
 
 **Ignored**: everything else (reported `unknown-file`). `.txt` files aren't reported (readmes, loader
-lines). Data files (`.dat .ide .ipl .cfg .zon .scm .rrr`...) are logged as not supported yet.
+lines). Data files are served since spec 009 ([data-files.md](../../009-data-files/contracts/data-files.md)); the
+ones it leaves out (`.scm .rrr .gxt`, `nodes*.dat`) are logged as not supported yet.
 
 ## modloader's folder
 

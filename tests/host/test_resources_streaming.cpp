@@ -298,3 +298,30 @@ TEST_CASE("streaming: a late player.img entry bigger than the allocated buffer "
   REQUIRE(o.Problems().size() == 1);
   CHECK(o.Problems()[0].m_Problem == "too-big-until-restart");
 }
+
+TEST_CASE("streaming: a pack's streamed IPL replaces the archive's entry by "
+          "name and keeps it through a live remap (spec 009 FR-010)") {
+  CScratch s;
+  auto gta3 = s.Write(
+      "game/models/gta3.img",
+      resources_test::MakeImg({{"a.txd", 1, 2}, {"lan_stream0.ipl", 3, 1}}));
+  CFakeStreaming game;
+  game.m_Archives = {{"MODELS\\GTA3.IMG", gta3, 3}};
+  game.m_Slots.resize(2);
+  game.m_Slots[0] = {0, 1, 2, 0, -1};
+  game.m_Slots[1] = {0, 3, 1, 0, -1}; // the IPL's slot
+  s.Write("packs/p/maps/lan_stream0.ipl", "bnry" + std::string(4996, 'I'));
+  auto found = Discover(s.m_Root / "packs", {});
+  auto idx = BuildIndex(found, {{"p", true}});
+  CStreamingOverrides o(game);
+  o.DirectoryLoaded(idx.get(), 0);
+  CHECK(game.m_Slots[1].m_nSize == 3); // the pack's file, three sectors
+  // the pack turned off while the game runs: the IPL keeps the start's file
+  auto off = BuildIndex(Discover(s.m_Root / "packs", {}), {{"p", false}});
+  CHECK(o.Remap(off.get()) == 0);
+  CHECK(game.m_Slots[1].m_nSize == 3);
+  std::vector<char> buf(3 * 2048);
+  REQUIRE(o.Read(0, buf.data(), (3u << 24) | 3u, 3));
+  CHECK(o.Sync(0) == 0);
+  CHECK(buf[0] == 'b');
+}

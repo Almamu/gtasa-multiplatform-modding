@@ -53,7 +53,7 @@ States: `none` (no entry has the file: the game's), `single` (one entry: its fil
 | field | |
 |---|---|
 | file | the merged key, or `gta.dat` when generated |
-| inputs | (path, size, modification time, SHA-256) of the game's file and each copy, in order |
+| inputs | (path, size, modification time, 64-bit FNV-1a content hash) of the game's file and each copy, in order |
 | version | gtasamf's version |
 | output | the cached file |
 

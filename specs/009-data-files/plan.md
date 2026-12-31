@@ -26,7 +26,7 @@ list and nothing else.
 **Language/Version**: C++20 in the core (`core/common/resources/`), as spec 008; the C ABI (`include/gtasamf/embed.h`)
 in C.
 
-**Primary Dependencies**: none new. SHA-256 is the core's (`common/sha256`).
+**Primary Dependencies**: none new (the cache's content hash is a 64-bit FNV-1a: the embedded core has no SHA-256).
 
 **Storage**: the priority list (`gtasamf/resourcepacks.ini`, spec 008); the merge cache in `gtasamf/cache/data/`
 (R4).
@@ -53,12 +53,12 @@ only (FR-010); the game's files are never written (FR-013).
 |---|---|
 | I. One API, every platform | No new mod-facing API; packs work the same on retail and sa_modern (FR-014). |
 | II. Strict layering | The resource layer stays in `core/common/resources/`; the loader is untouched. |
-| III. Platform isolation & capability | A data kind a build can't serve is reported unavailable (FR-014): sa_modern's binary IPLs until its `slot_for_name` knows them (R2). |
+| III. Platform isolation & capability | A data kind a build can't serve is reported unavailable (FR-014): `data` needs the loose kind's open point, `ipl` the archives' (R2). |
 | IV. Hook safety & lifecycle | No new hooks: the existing `fopen`/`OpenFile` and CdStream hooks (R1, R2). |
 | V. Public API stability | The embed interface grows at the end of `gtasamf_embed_resources` (`struct_size`) and by one call; a MINOR bump of the embed ABI, documented in `docs/embedding.md` (contracts/embed-data.md). The mods' host interface is unchanged. |
 | VI. Verifiable on every target | Host tests per kind; retail and sa_modern runs recorded in `docs/verification/` (quickstart.md). |
 | VII. WASM sandbox | Not touched. |
-| VIII. Game-source changes as hooks | Retail: no new hook (R1). sa_modern: no new call point; `slot_for_name` and `check_entry` are table members (R10). |
+| VIII. Game-source changes as hooks | Retail: no new hook (R1). sa_modern: no new call point; `check_entry` is a table member (R10). |
 | Code style (2.5.0) | New code follows docs/code-style.md; `tools/tidy.py` and `tools/format.py` pass. |
 
 No violation; nothing for Complexity Tracking.

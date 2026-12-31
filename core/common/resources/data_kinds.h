@@ -1,6 +1,6 @@
 // Spec 009: the game's data files by name (data-model.md "Data kind", research
-// R1, R3, R7): whether gtasamf serves one, and whether two entries' copies merge
-// or the highest replaces the rest.
+// R1, R3, R7): whether gtasamf serves one, and whether two entries' copies
+// merge or the highest replaces the rest.
 #pragma once
 
 #include <string_view>

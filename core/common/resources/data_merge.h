@@ -16,10 +16,10 @@
 namespace gtasamf::resources {
 
 struct CDataLine {
-  std::string m_Text;        // the line as written, without its line end
-  std::string m_Section;     // "objs", "car"..., or "" (sectionless formats)
-  std::string m_Key;         // the record's key; empty: not a record
-  std::string m_Value;       // the fields as the game reads them, normalised
+  std::string m_Text;         // the line as written, without its line end
+  std::string m_Section;      // "objs", "car"..., or "" (sectionless formats)
+  std::string m_Key;          // the record's key; empty: not a record
+  std::string m_Value;        // the fields as the game reads them, normalised
   bool m_bSectionEnd = false; // the line that ends its section ("end")
   bool m_bFileEnd = false;    // ";the end" (handling.cfg, object.dat)
 };
@@ -31,15 +31,15 @@ struct CDataParsed {
 };
 
 struct CDataConflict {
-  std::string m_Record;      // "cars:INFERNUS", "objs:400"
-  size_t m_nWinner = 0;      // copy index (0: the highest entry)
+  std::string m_Record; // as compared, lower case: "infernus", "objs:400"
+  size_t m_nWinner = 0; // copy index (0: the highest entry)
   std::vector<size_t> m_Others;
 };
 
 struct CDataMergeResult {
-  std::string m_Text;                    // the merged file
+  std::string m_Text; // the merged file
   std::vector<CDataConflict> m_Conflicts;
-  std::vector<size_t> m_Dropped;         // per copy: the game's records it removed
+  std::vector<size_t> m_Dropped; // per copy: the game's records it removed
   std::vector<std::vector<size_t>> m_Malformed; // per copy: lines left out
 };
 

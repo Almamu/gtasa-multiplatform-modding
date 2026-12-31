@@ -23,9 +23,9 @@ enum eAssetKind {
                  // named like it: player.img/coach.dff
   ASSET_SOUND,   // <PAK>/Bank_N/sound_N.(wav|ogg), anywhere in the entry
   ASSET_TRACK,   // <PAK>/Track_N.(ogg|wav), anywhere in the entry
-  ASSET_DATA, // a data file (spec 009, contracts/data-files.md): .ide, .ipl,
-              // gta.dat, handling.cfg..., matched by its name where the game
-              // opens it, or (a binary .ipl) where it streams it
+  ASSET_DATA,    // a data file (spec 009, contracts/data-files.md): .ide, .ipl,
+                 // gta.dat, handling.cfg..., matched by its name where the game
+                 // opens it, or (a binary .ipl) where it streams it
 };
 
 struct CAssetFile {

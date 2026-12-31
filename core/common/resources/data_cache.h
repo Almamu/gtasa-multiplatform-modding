@@ -1,8 +1,8 @@
 // Spec 009: merged and generated data files kept between runs (research R4,
 // data-model.md "Cache listing"): <dir>/<file name> and a listing beside it of
-// its inputs (path, size, modification time, SHA-256), the order and gtasamf's
-// version. Reused only when all of them match; never the game's folder; safe to
-// delete.
+// its inputs (path, size, modification time, a content hash), the order and
+// gtasamf's version. Reused only when all of them match; never the game's
+// folder; safe to delete.
 #pragma once
 
 #include <filesystem>

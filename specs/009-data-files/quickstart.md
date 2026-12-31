@@ -41,7 +41,7 @@ merge (the game's default handling for missing data applies, or the game reports
 ## D4. A text IPL and a streamed IPL
 
 A pack with a text `.ipl` that moves one object in Grove Street, and a `lan_stream0.ipl` copy with one object moved.
-Expected: both objects where the pack puts them, on retail and on sa_modern (after its `slot_for_name` change).
+Expected: both objects where the pack puts them, on retail and on sa_modern.
 Toggling the pack in game: the window says it applies at the next start, and nothing moves until then.
 
 ## D5. Loader lines

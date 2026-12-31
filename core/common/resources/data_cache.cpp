@@ -2,12 +2,12 @@
 #include "common/resources/data_cache.h"
 
 #include <chrono>
+#include <cstdint>
 #include <fstream>
 #include <iterator>
 #include <system_error>
 
 #include "common/resources/path_text.h"
-#include "common/sha256.h"
 
 namespace gtasamf::resources {
 namespace fs = std::filesystem;
@@ -22,15 +22,18 @@ std::string CDataCache::Listing(const std::vector<fs::path> &inputs,
     std::error_code ec;
     const auto size = fs::file_size(p, ec);
     const auto time = fs::last_write_time(p, ec);
+    // a content hash, 64-bit FNV-1a: it only has to tell a changed file
+    // (the embedded core has no SHA-256, core/CMakeLists.txt)
     std::ifstream in(p, std::ios::binary);
-    CSha256 sha;
+    uint64_t hash = 14695981039346656037ull;
     char buf[64 * 1024];
     while (in.read(buf, sizeof buf) || in.gcount() > 0)
-      sha.Update(buf, static_cast<size_t>(in.gcount()));
+      for (std::streamsize i = 0; i < in.gcount(); ++i)
+        hash = (hash ^ static_cast<unsigned char>(buf[i])) * 1099511628211ull;
     listing += "input\t" + Utf8Generic(p) + "\t" +
                std::to_string(ec ? 0 : size) + "\t" +
                std::to_string(time.time_since_epoch().count()) + "\t" +
-               ToHex(sha.Finish()) + "\n";
+               std::to_string(hash) + "\n";
   }
   return listing;
 }
@@ -53,7 +56,7 @@ bool CDataCache::WriteFile(const fs::path &path, const std::string &text) {
 std::optional<fs::path> CDataCache::Find(const std::string &name,
                                          const std::vector<fs::path> &inputs,
                                          const std::string &order) const {
-  const fs::path file = m_Dir / FromUtf8(name);
+  fs::path file = m_Dir / FromUtf8(name); // not const: returned by move
   fs::path listing = file;
   listing += ".listing";
   std::ifstream in(listing, std::ios::binary);
@@ -70,7 +73,7 @@ std::optional<fs::path> CDataCache::Store(const std::string &name,
                                           const std::vector<fs::path> &inputs,
                                           const std::string &order,
                                           const std::string &text) const {
-  const fs::path file = m_Dir / FromUtf8(name);
+  fs::path file = m_Dir / FromUtf8(name); // not const: returned by move
   fs::path listing = file;
   listing += ".listing";
   if (!WriteFile(file, text) || !WriteFile(listing, Listing(inputs, order)))
