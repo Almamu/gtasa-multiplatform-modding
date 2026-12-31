@@ -1,8 +1,10 @@
 cmake_minimum_required(VERSION 3.25)
 project(gtasamf LANGUAGES C CXX)
 
-set(GTASAMF_LOADER_VERSION "0.3.0" CACHE STRING "Version of the entrypoints (gtasamf.asi, embed glue)")
-set(GTASAMF_CORE_VERSION "0.3.0" CACHE STRING "Version of the core")
+# The versions, bumped with every merged change to what they name (CONTRIBUTING.md). Plain variables, not cache
+# entries: a bump applies to existing build folders too.
+set(GTASAMF_LOADER_VERSION "0.3.0") # the entrypoints (gtasamf.asi, the embed glue)
+set(GTASAMF_CORE_VERSION "0.7.1") # the core
 # The source commit, shown where no version is set (specs/005-pause-menu-ui research R8).
 set(GTASAMF_CORE_REVISION "unknown")
 find_package(Git QUIET)

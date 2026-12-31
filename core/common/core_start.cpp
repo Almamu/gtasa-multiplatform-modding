@@ -117,12 +117,20 @@ gtasamf_i32 CCoreSession::Start(const gtasamf_loader_info *pInfo) {
   // 005: the UI, from the host's RenderWare table (contracts/embed-ui.md)
   if (id.m_Decision.m_Outcome == CORE_OUTCOME_READY) {
     const gtasamf_host_identity *pH = pInfo->host;
-    std::string build;
-    if (pH)
+    std::string build, game;
+    if (pH) {
       build = std::string(pH->product ? pH->product : "") + " " +
               (pH->version ? pH->version : "") + " (" +
               (pH->target ? pH->target : "") + ")";
-    ui::EmbedStart({GTASAMF_CORE_VERSION, GTASAMF_CORE_REVISION, build},
+      // the notice's game: the host's own name and version ("sa_modern
+      // v0.5.0")
+      game = pH->product ? pH->product : "";
+      if (pH->version && *pH->version)
+        game += std::string(game.empty() ? "" : " ") +
+                (pH->version[0] == 'v' || pH->version[0] == 'V' ? "" : "v") +
+                pH->version;
+    }
+    ui::EmbedStart({GTASAMF_CORE_VERSION, GTASAMF_CORE_REVISION, build, game},
                    [this](eLogLevel l, const char *pE, const std::string &m) {
                      m_Services.Write(l, pE, m);
                    });

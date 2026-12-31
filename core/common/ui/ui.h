@@ -25,12 +25,17 @@ struct CUiInfo {
   std::string m_Revision; // GTASAMF_CORE_REVISION (short commit, "-dirty", or
                           // "unknown")
   std::string m_Build; // the detected game build, as the session log names it
+  // The game and its version, first in the notice: the host's product and
+  // version on an embedded build ("sa_modern v0.5.0"), the detected build on
+  // retail ("GTA:SA PC 1.0 US (compact)"); empty: not shown.
+  std::string m_Game;
 };
 
 // research R8: the version, or the commit when no version is set.
 std::string NoticeLabel(const CUiInfo &info);
-// "gtasamf <label> - F10 or click to open"
-std::string NoticeText(const std::string &label);
+// "<game> - gtasamf v0.7 - Press F10 to open menu": a version's ".0" patch is
+// left out; a label that isn't a version (a commit) is shown as it is.
+std::string NoticeText(const std::string &game, const std::string &label);
 
 struct CUiRect {
   float m_fX, m_fY, m_fW, m_fH;
@@ -166,6 +171,7 @@ private:
   int m_nNextPanel = 1;
   CUiStats m_Stats;
   std::string m_Label;
+  std::string m_Game; // CUiInfo::m_Game, before gtasamf's version
   bool m_bStatsLogged = false;
 };
 
