@@ -32,8 +32,10 @@ std::string CDataCache::Listing(const std::vector<fs::path> &inputs,
         hash = (hash ^ static_cast<unsigned char>(buf[i])) * 1099511628211ull;
     listing += "input\t" + Utf8Generic(p) + "\t" +
                std::to_string(ec ? 0 : size) + "\t" +
-               std::to_string(time.time_since_epoch().count()) + "\t" +
-               std::to_string(hash) + "\n";
+               // libc++ counts file time in a 128-bit integer
+               std::to_string(
+                   static_cast<long long>(time.time_since_epoch().count())) +
+               "\t" + std::to_string(hash) + "\n";
   }
   return listing;
 }
