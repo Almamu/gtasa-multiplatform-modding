@@ -52,6 +52,14 @@ std::string NoticeLabel(const CUiInfo &info) {
   return info.m_Version.empty() ? info.m_Revision : info.m_Version;
 }
 
+std::string NoticeGame(const std::string &product, const std::string &version) {
+  if (version.empty() || version == "unknown")
+    return product;
+  const bool digit = version[0] >= '0' && version[0] <= '9';
+  return (product.empty() ? std::string() : product + " ") +
+         (digit ? "v" : "") + version;
+}
+
 std::string NoticeText(const std::string &game, const std::string &label) {
   // ASCII hyphens: ImGui's built-in font has no dash
   std::string version = label;
