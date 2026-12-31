@@ -121,11 +121,34 @@ IDE DATA/MAPS/txdp.ide
 Only the file names matter, so `my_textures.img` and `txdp.ide` can sit anywhere in your pack. `IMG`
 lines put your archives in that order, after `gta3.img` and `gta_int.img`. An `IDE` line makes the game
 read that IDE file as one of its own, at start, before it reads its archives. Texture packs use this for
-their texture-parent (`txdp`) lists.
+their texture-parent (`txdp`) lists. An `IPL DATA/MAPS/myplace.ipl` line does the same for an IPL file,
+read after the game's.
+
+### Data files
+
+Your pack can also change the game's data files: `gta.dat`, `.ide` and `.ipl` files, `handling.cfg`,
+`carcols.dat`, `object.dat`, `timecyc.dat` and the others in `data/`. They're matched by file name, like
+everything else, and read when the game starts: a change applies at the next start.
+
+- **Ship a whole copy** of each data file you change, as you would for modloader, not only the lines you
+  changed. A `handling.cfg` with one car in it would leave the game with one car's handling.
+- **One pack with a file**: your copy is used whole.
+- **Two or more packs with the same file**:
+  - `.ide`, `handling.cfg`, `carcols.dat` and `object.dat` are merged as modloader merges them. Each pack's
+    changes to different records (objects, vehicles, cars) apply, and for the same record the higher pack
+    wins.
+  - A record your copy leaves out is removed.
+  - The rest (`gta.dat`, `.ipl`, `timecyc.dat`...) come whole from the highest pack.
+- **A new `.ide` or `.ipl`** (one the game hasn't got) is read only if your `gta.dat` or an `IDE`/`IPL` line
+  names it.
+- **A binary `.ipl`** named like one inside the game's archives (`lae_stream0.ipl`) replaces it, as models do.
+
+A pack can replace the whole map this way: its own `gta.dat`, the IDE and IPL files it names, and the
+archives' entries. Packs above it still win by name.
 
 ### What isn't read
 
-Other data files (`.dat`, `.ipl`, `.cfg`, `.scm`, and `.ide` files no `IDE` line names) aren't supported
+Scripts (`main.scm`), paths (`nodes*.dat`), recordings (`.rrr`), text (`.gxt`) and cutscenes aren't served
 yet. The log lists them, and the game uses its own. Other files are listed as unknown, except `.txt`
 files.
 
@@ -134,8 +157,8 @@ files.
 Each folder in `modloader/` is listed as a modloader mod and read with the rules above. The first
 time gtasamf sees it, it takes the order from `modloader.ini` (higher priority first). It starts off
 if `modloader.ini` ignores it, or if its folder is named `_ignore`. After that, the order you set in
-the window is kept. gtasamf only serves models, textures, collisions, animations and sounds. The
-window shows how many of a mod's other files (scripts, data files...) aren't used.
+the window is kept. gtasamf serves models, textures, collisions, animations, sounds and data files. The
+window shows how many of a mod's other files (scripts, plugins, readmes...) aren't used.
 
 If modloader itself is installed (`modloader.asi`), gtasamf leaves the `modloader/` folder to it, so
 nothing is loaded twice. The log says so on its `PACKS` line.

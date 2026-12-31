@@ -10,6 +10,7 @@
 
 #include "common/resources/index.h"
 #include "common/resources/priority_list.h"
+#include "common/resources/resources_session.h"
 
 namespace gtasamf::ui {
 
@@ -22,6 +23,10 @@ struct CPackRow {
   size_t m_nFiles = 0, m_nInUse = 0;
   std::vector<std::string> m_Overridden; // keys a higher entry supplies
   std::vector<std::string> m_Problems;   // "file: problem"
+  // spec 009: the host's reason for not using it this start (FR-008), and its
+  // data files as the start set them (FR-012)
+  std::string m_Refused;
+  std::vector<resources::session::CDataFileState> m_Data;
 };
 
 std::vector<CPackRow> PackRows(const resources::CIndex *pIndex);

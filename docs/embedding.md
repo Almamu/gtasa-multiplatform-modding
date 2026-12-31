@@ -210,6 +210,26 @@ gtasamf calls it on its reader thread when a read it made finishes. `game_dir` i
 relative paths start, and archives are found in it without regard to case.
 Details: [contracts/embed-resources.md](../specs/008-resource-packs/contracts/embed-resources.md).
 
+### Data files (since gtasamf 0.6, spec 009)
+
+Packs, mods' `resources/` and modloader's folder also carry the game's data files (`gta.dat`, `.ide`, `.ipl`,
+`handling.cfg`, `carcols.dat`, `object.dat`, `timecyc.dat`...). They need no new call: text data files come through
+`gtasamf_embed_open_path` (the host's `CFileMgr::OpenFile` call), the winning entry's file or a merged one from the
+core's cache, and streamed IPLs through the CdStream calls, as archive entries. The path the host passes is the
+game's own, relative to `game_dir`, as `gta.dat` writes it (`DATA\MAPS\LA\LAn.ide`), any case. Data files are set at
+start and don't change while the game runs.
+
+What's new for a host:
+
+| | |
+|---|---|
+| `gtasamf_embed_resources.check_entry(folder, files, count, reason, cap)` | optional, at the table's end: called once per enabled entry at the session's start, before the game opens a data file. Return 0 and a UTF-8 reason (at most 256 bytes) to refuse it: none of its files is used that start, and the reason shows in the window and the log (`PACK_REFUSED`) |
+| `gtasamf_embed_entries(out, cap)` | the entries in use this start (id, folder, `pack.ini` name and version) |
+| `gtasamf_embed_data_source(file, ids, cap, &count)` | where a data file in effect came from: 0 the game's, 1 one entry's, 2 merged or generated (with the entries), -1 unknown; `file` a name or the game's path (`DATA\GTA.DAT`) |
+
+`load_ide` is no longer called: an entry's `IDE` (and `IPL`) loader lines go into a generated `gta.dat`, which the
+game reads itself. Details: [contracts/embed-data.md](../specs/009-data-files/contracts/embed-data.md).
+
 ## Windows: when gtasamf.asi is also installed
 
 The glue exports `gtasamf_embed_note_entrypoint` from the game executable. A `gtasamf.asi` of ABI

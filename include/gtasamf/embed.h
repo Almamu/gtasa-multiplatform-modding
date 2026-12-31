@@ -185,10 +185,19 @@ typedef struct gtasamf_embed_resources {
      CdStream that waits on completions rather than polling CdStreamGetStatus;
      called on the core's reader thread */
   void (*cd_complete)(gtasamf_i32 channel, gtasamf_i32 error);
-  /* optional: the game's IDE loader (CFileLoader::LoadObjectTypes) for a pack's
-     IDE file (UTF-8 path); called from gtasamf_embed_cd_directories_begin.
-     NULL: packs' IDE files aren't loaded */
+  /* optional: the game's IDE loader (CFileLoader::LoadObjectTypes). Since
+     gtasamf 0.6 it isn't called: IDE loader lines are in the generated gta.dat
+     (spec 009) */
   void (*load_ide)(const char *path);
+  /* Since gtasamf 0.6, spec 009 (contracts/embed-data.md). Optional: NULL (or
+     an older struct_size) and every entry is used. Called once per enabled
+     entry when the resources session starts, before the game opens its data
+     files, on the thread that starts the core. folder: absolute, UTF-8; files:
+     count UTF-8 paths relative to it. Return 1 to accept; 0 to refuse, with a
+     UTF-8 reason in reason[cap] (NUL-terminated; cap is 256), shown in the
+     window for the session and in the session log. */
+  gtasamf_i32 (*check_entry)(const char *folder, const char *const *files,
+                             gtasamf_u32 count, char *reason, gtasamf_u32 cap);
 } gtasamf_embed_resources;
 
 typedef struct gtasamf_embed_game {
@@ -367,6 +376,34 @@ gtasamf_i32 GTASAMF_CDECL gtasamf_embed_cd_busy(gtasamf_i32 channel);
 gtasamf_i32 GTASAMF_CDECL gtasamf_embed_request_file_size(gtasamf_u32 posn,
                                                           gtasamf_i32 image,
                                                           gtasamf_i32 *size);
+/* Spec 009 (contracts/embed-data.md), since gtasamf 0.6: what the start uses,
+ * for a host that depends on it (sa_modern's save translation). Both answer
+ * from the start's snapshot; before start, or with the resources unavailable,
+ * they answer 0 and -1. Strings are the core's until it stops. */
+typedef struct gtasamf_embed_entry {
+  gtasamf_u32
+      struct_size; /* sizeof(gtasamf_embed_entry) as the host passes it */
+  const char
+      *id; /* the list's id: "PS2 (your disc)", "mod:...", "modloader:..." */
+  const char *folder;  /* absolute, UTF-8 */
+  const char *name;    /* pack.ini's name, else the folder's */
+  const char *version; /* pack.ini's version, else "" */
+} gtasamf_embed_entry;
+/* The entries in use this start (enabled, not refused), highest first: up to
+ * cap of them into out (each out[i].struct_size set by the host); returns how
+ * many there are. */
+gtasamf_u32 GTASAMF_CDECL gtasamf_embed_entries(gtasamf_embed_entry *out,
+                                                gtasamf_u32 cap);
+/* Where the data file `file` in effect came from (a file name, "LAn.ide", or
+ * the game's path, "DATA\\GTA.DAT"; its file name is looked up without regard
+ * to case): 0 the game's; 1 one entry's (ids[0]); 2 merged or generated (ids:
+ * the entries, highest first); -1 no data file of that name. Up to cap ids into
+ * ids, how many in *count. */
+gtasamf_i32 GTASAMF_CDECL gtasamf_embed_data_source(const char *file,
+                                                    const char **ids,
+                                                    gtasamf_u32 cap,
+                                                    gtasamf_u32 *count);
+
 /* At the start of RwStreamOpen (file, read) and CFileMgr::OpenFile: 1 and the
  * pack file's path (UTF-8, NUL-terminated, in out[cap]) to open instead. */
 gtasamf_i32 GTASAMF_CDECL gtasamf_embed_open_path(const char *path,

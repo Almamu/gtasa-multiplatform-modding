@@ -7,6 +7,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <random>
 #include <string>
 #include <vector>
@@ -35,6 +36,11 @@ struct CScratch {
     std::ofstream f(p, std::ios::binary);
     f << bytes;
     return p;
+  }
+  static std::string Read(const fs::path &p) {
+    std::ifstream f(p, std::ios::binary);
+    return {std::istreambuf_iterator<char>(f),
+            std::istreambuf_iterator<char>()};
   }
 };
 

@@ -832,10 +832,19 @@ void CdComplete(gtasamf_i32, gtasamf_i32 error) {
   completion_errors += error;
 }
 int ides = 0;
-std::string last_ide;
-void LoadIde(const char *pPath) {
-  ++ides;
-  last_ide = pPath;
+void LoadIde(const char *) { ++ides; } // spec 009: no longer called
+std::vector<std::string> checked;
+gtasamf_i32 CheckEntry(const char *pFolder, const char *const *pFiles,
+                       gtasamf_u32 count, char *pReason, gtasamf_u32 cap) {
+  checked.push_back(pFolder);
+  const std::string folder(pFolder);
+  if (folder.find("a-refused") == std::string::npos)
+    return 1;
+  bool hasHud = false;
+  for (gtasamf_u32 i = 0; i < count; ++i)
+    hasHud |= std::string(pFiles[i]).find("hud.txd") != std::string::npos;
+  std::snprintf(pReason, cap, "%s", hasHud ? "mixed disc files" : "no hud");
+  return 0;
 }
 
 // a VER2 archive with one entry, infernus.txd at sector 1 (one sector)
@@ -881,6 +890,15 @@ int RunResources() {
   std::ofstream(base / "resourcepacks" / "p" / "loader.txt")
       << "IDE DATA/MAPS/extra.ide\n";
   std::ofstream(base / "resourcepacks" / "p" / "extra.ide") << "txdp\nend\n";
+  // spec 009: the game's gta.dat, and a pack the host refuses (sorted first:
+  // it would win if it were used)
+  fs::create_directories(base / "game" / "data", ec);
+  std::ofstream(base / "game" / "data" / "gta.dat", std::ios::binary)
+      << "IDE DATA\\VEHICLES.IDE\nIPL DATA\\MAPS\\A.IPL\n";
+  fs::create_directories(base / "resourcepacks" / "a-refused" / "models", ec);
+  std::ofstream(base / "resourcepacks" / "a-refused" / "models" / "hud.txd",
+                std::ios::binary)
+      << "refused";
   const std::string gameDir = (base / "game").string();
 
   using namespace fake_streaming;
@@ -901,6 +919,7 @@ int RunResources() {
   r.slot_for_name = &SlotForName;
   r.cd_complete = &CdComplete;
   r.load_ide = &LoadIde;
+  r.check_entry = &CheckEntry;
   gtasamf_embed_game g;
   std::memset(&g, 0, sizeof g);
   g.struct_size = sizeof g;
@@ -911,10 +930,44 @@ int RunResources() {
   char out[1024];
   Check(gtasamf_embed_open_path("models\\hud.txd", "rb", out, sizeof out) == 0,
         "before start: nothing served");
+  Check(gtasamf_embed_data_source("DATA\\GTA.DAT", 0, 0, 0) == -1,
+        "before start: no data source");
   Check(gtasamf_embed_start(&h) == GTASAMF_START_READY, "start returns ready");
   gtasamf_embed_cd_directories_begin();
-  Check(ides == 1 && last_ide.find("extra.ide") != std::string::npos,
-        "the pack's IDE file went to the game's loader");
+  Check(ides == 0, "load_ide isn't called (spec 009: the generated gta.dat)");
+  Check(checked.size() == 2, "check_entry ran once per enabled entry");
+  Check(gtasamf_embed_open_path("DATA\\GTA.DAT", "r", out, sizeof out) == 1,
+        "gta.dat is the generated one");
+  {
+    std::ifstream dat(out, std::ios::binary);
+    const std::string text{std::istreambuf_iterator<char>(dat),
+                           std::istreambuf_iterator<char>()};
+    Check(text == "IDE DATA\\VEHICLES.IDE\nIDE DATA\\GTASAMF\\extra.ide\n"
+                  "IPL DATA\\MAPS\\A.IPL\n",
+          "the pack's IDE line after the game's IDE lines: " + text);
+  }
+  Check(gtasamf_embed_open_path("DATA\\GTASAMF\\extra.ide", "rb", out,
+                                sizeof out) == 1 &&
+            std::string(out).find("extra.ide") != std::string::npos,
+        "the IDE line's file is the pack's");
+  {
+    gtasamf_embed_entry entries[4];
+    std::memset(entries, 0, sizeof entries);
+    for (gtasamf_embed_entry &e : entries)
+      e.struct_size = sizeof e;
+    Check(gtasamf_embed_entries(entries, 4) == 1 &&
+              std::string(entries[0].id) == "p" &&
+              std::string(entries[0].folder).find("resourcepacks") !=
+                  std::string::npos,
+          "the entries in use: the refused one isn't");
+    const char *ids[4] = {};
+    gtasamf_u32 count = 0;
+    Check(gtasamf_embed_data_source("DATA\\GTA.DAT", ids, 4, &count) == 2 &&
+              count == 1 && std::string(ids[0]) == "p",
+          "gta.dat's source: generated, from p's loader line");
+    Check(gtasamf_embed_data_source("timecyc.dat", ids, 4, &count) == -1,
+          "a data file nobody has: unknown");
+  }
   gtasamf_embed_cd_directory_loaded(0);
   gtasamf_embed_cd_directories_done();
   Check(slots[2].m_Size == 3 && slots[2].m_Posn == 1 && slots[2].m_Image == 0,
@@ -973,10 +1026,13 @@ int RunResources() {
   Check(Has(ev, "PACKS: state=available"), "PACKS logged");
   for (auto &e : ev)
     if (e.rfind("PACKS:", 0) == 0)
-      Check(e.find("kinds=archives,loose,sounds") != std::string::npos &&
+      Check(e.find("kinds=archives,loose,sounds,data,ipl") !=
+                    std::string::npos &&
                 e.find("tracks:not-called") != std::string::npos,
             e);
   Check(Has(ev, "PACK_FOUND: id=p kind=pack"), "the pack found");
+  Check(Has(ev, "PACK_REFUSED: id=a-refused reason=\"mixed disc files\""),
+        "the refused entry and the host's reason logged");
   Check(Has(ev, "PACK_ARCHIVES: overridden=1"), "one archive entry overridden");
   Check(Has(ev, "PACK_AUDIO: banks=0 tracks=0 cache=none"),
         "the sounds kind read the (absent) lookup files");

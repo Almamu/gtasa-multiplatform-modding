@@ -18,7 +18,7 @@ TEST_CASE(
   s.Write("packs/high/models/hud.txd", "h");
   s.Write("packs/low/models/hud.txd", "l");
   s.Write("packs/low/models/fonts.txd", "f");
-  s.Write("packs/low/data/x.dat", "d");
+  s.Write("packs/low/data/main.scm", "d");
   s.Write("mods/m1/resources/models/gta3.img/bmx.txd", "b");
   auto found =
       Discover(s.m_Root / "packs",
@@ -35,7 +35,7 @@ TEST_CASE(
   REQUIRE(rows[1].m_Overridden.size() == 1);
   CHECK(rows[1].m_Overridden[0] == "name|hud.txd");
   REQUIRE(rows[1].m_Problems.size() == 1);
-  CHECK(rows[1].m_Problems[0] == "data/x.dat: data-file-not-supported");
+  CHECK(rows[1].m_Problems[0] == "data/main.scm: data-file-not-supported");
   CHECK(rows[2].m_bIsMod);
   CHECK(rows[2].m_Name == "Mod One");
   CHECK(rows[2].m_Folder == "mods/m1/resources");

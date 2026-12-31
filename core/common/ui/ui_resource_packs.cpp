@@ -36,6 +36,8 @@ std::vector<CPackRow> PackRows(const resources::CIndex *pIndex) {
     r.m_nFiles = st.m_nFiles;
     r.m_nInUse = st.m_nInUse;
     r.m_Overridden = st.m_Overridden;
+    r.m_Refused = resources::session::RefusedReason(en.m_Id);
+    r.m_Data = resources::session::DataFiles(en.m_Id);
     for (const resources::CProblem &p : en.m_Problems)
       r.m_Problems.push_back(p.m_File + ": " + p.m_Problem);
     rows.push_back(std::move(r));
@@ -140,13 +142,29 @@ void DrawResourcePacksPage(bool inGame) {
         }
       }
       ImGui::TextDisabled("%s", r.m_Folder.c_str());
+      if (!r.m_Refused.empty())
+        ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.4f, 1.0f),
+                           "Not used this start: %s", r.m_Refused.c_str());
       ImGui::TableNextColumn();
       ImGui::Text("%zu files, %zu overridden by packs above", r.m_nFiles,
                   r.m_Overridden.size());
       if (r.m_nNotServed)
-        ImGui::TextDisabled("%zu other files (scripts, data files...) aren't "
-                            "served: gtasamf serves models, textures and audio",
+        ImGui::TextDisabled("%zu other files (scripts, plugins, readmes...) "
+                            "aren't served",
                             r.m_nNotServed);
+      if (!r.m_Data.empty() && ImGui::TreeNode("data files")) {
+        // as the start set them (spec 009): data files change at the next
+        // start
+        for (const resources::session::CDataFileState &d : r.m_Data) {
+          const std::string name = d.m_Key.substr(d.m_Key.find('|') + 1);
+          if (d.m_nDropped)
+            ImGui::BulletText("%s: %s, drops %zu of the game's records",
+                              name.c_str(), d.m_State.c_str(), d.m_nDropped);
+          else
+            ImGui::BulletText("%s: %s", name.c_str(), d.m_State.c_str());
+        }
+        ImGui::TreePop();
+      }
       if (!r.m_Overridden.empty() && ImGui::TreeNode("overridden")) {
         for (const std::string &key : r.m_Overridden)
           ImGui::BulletText("%s", key.c_str());

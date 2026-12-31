@@ -69,6 +69,10 @@ set(GTASAMF_CORE_MODS
   common/mods/gang_wars.cpp
   common/mods/game_values.cpp
   common/resources/packs.cpp
+  common/resources/data_kinds.cpp
+  common/resources/data_merge.cpp
+  common/resources/data_cache.cpp
+  common/resources/gta_dat.cpp
   common/resources/path_text.cpp
   common/resources/priority_list.cpp
   common/resources/index.cpp

@@ -57,8 +57,8 @@ TEST_CASE("packs: discovery, pack.ini, classification by name, kept-apart "
           "wav"); // no pak: GENRL, warned
   s.Write("resourcepacks/b-cars/radio/CH/Track_004.ogg", "ogg");
   s.Write("resourcepacks/b-cars/music/Track_001.ogg",
-          "ogg"); // not a stream pak
-  s.Write("resourcepacks/b-cars/data/handling.cfg", "data");
+          "ogg");                                        // not a stream pak
+  s.Write("resourcepacks/b-cars/data/main.scm", "data"); // left out (spec 009)
   s.Write("resourcepacks/b-cars/readme.txt", "hi");
   s.Write("resourcepacks/b-cars/other/INFERNUS.txd",
           "dup"); // the same name twice
@@ -105,7 +105,7 @@ TEST_CASE("packs: discovery, pack.ini, classification by name, kept-apart "
   REQUIRE(pTrk);
   CHECK(pTrk->m_nTrack == 4);
   CHECK(HasProblem(cars, "music/Track_001.ogg", "unknown-file"));
-  CHECK(HasProblem(cars, "data/handling.cfg", "data-file-not-supported"));
+  CHECK(HasProblem(cars, "data/main.scm", "data-file-not-supported"));
   CHECK_FALSE(
       HasProblem(cars, "readme.txt",
                  "unknown-file")); // readmes (and loader lines) aren't problems
@@ -128,8 +128,8 @@ TEST_CASE("packs: modloader's folder, modloader.ini's priority and ignores") {
           "99 ; another profile's\n");
   s.Write("modloader/nsx/infernus.dff", "dff");
   s.Write("modloader/nsx/another folder/infernus.txd", "txd");
-  s.Write("modloader/nsx/nsx.cs", "cleo");            // not served: counted
-  s.Write("modloader/nsx/data/handling.cfg", "data"); // not served: counted
+  s.Write("modloader/nsx/nsx.cs", "cleo");        // not served: counted
+  s.Write("modloader/nsx/data/main.scm", "data"); // not served: counted
   s.Write("modloader/HD Cars/cars.img/bmx.txd", "bmx");
   s.Write("modloader/Old/a.txd", "a");
   s.Write("modloader/skipme/b.txd", "b");
@@ -312,7 +312,7 @@ TEST_CASE("packs: .img archives in a pack, loader lines, IDE files, which file "
   s.Write("p/x/loader.txt",
           "IMG DATA/MAPS/rosa_a.IMG\r\nIDE DATA\\MAPS\\txdp.ide\n");
   s.Write("p/x/data/maps/txdp.ide", "txdp\na51, countn2_gene\nend\n");
-  s.Write("p/x/data/maps/other.ide", "objs\nend\n"); // no loader line names it
+  s.Write("p/x/data/maps/other.ide", "objs\nend\n"); // a data file (spec 009)
   s.Write("p/x/broken.img", "VER1");
   auto found = Discover(s.m_Root / "p", {});
   REQUIRE(found.size() == 1);
@@ -340,13 +340,14 @@ TEST_CASE("packs: .img archives in a pack, loader lines, IDE files, which file "
   CHECK(pCoach->m_bInArchive);
   CHECK_FALSE(FileWith(e, "name|notes.txt")); // not a visual entry
   CHECK(e.m_nArchiveShadowed == 2); // rosa_a's infernus.txd, gta3.img's bmx.dff
-  bool ide = false;
-  for (const CAssetFile &f : e.m_Files)
-    ide |= f.m_Kind == ASSET_IDE && f.m_Entry == "txdp.ide";
-  CHECK(ide);
-  CHECK(HasProblem(e, "data/maps/other.ide", "data-file-not-supported"));
+  // spec 009: .ide files are data files by name; the loader lines are kept
+  const CAssetFile *pTxdp = FileWith(e, "name|txdp.ide");
+  REQUIRE(pTxdp);
+  CHECK(pTxdp->m_Kind == ASSET_DATA);
+  REQUIRE(FileWith(e, "name|other.ide"));
+  CHECK(e.m_IdeLines == std::vector<std::string>{"txdp.ide"});
   CHECK(HasProblem(e, "broken.img", "archive-unreadable"));
-  CHECK(e.m_Problems.size() == 2);
+  CHECK(e.m_Problems.size() == 1);
 }
 
 // A real modloader folder, when GTASAMF_REAL_MODLOADER_DIR names one
@@ -372,7 +373,7 @@ TEST_CASE("packs: a real modloader folder (GTASAMF_REAL_MODLOADER_DIR)") {
       named += f.m_Kind == ASSET_NAMED;
       archive += f.m_Kind == ASSET_ARCHIVE;
       sounds += f.m_Kind == ASSET_SOUND || f.m_Kind == ASSET_TRACK;
-      ides += f.m_Kind == ASSET_IDE;
+      ides += f.m_Kind == ASSET_DATA;
       inImg += f.m_bInArchive;
     }
     MESSAGE(e.m_Id << ": priority=" << e.m_nModloaderPriority << " on="
