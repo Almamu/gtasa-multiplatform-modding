@@ -374,7 +374,14 @@ void CUi::AfterDrawMenu(bool menuActive, uint32_t gameState) {
   const CUiRect area = MenuArea();
   CUiRect box = NoticeRect(size.x, size.y, area);
   const float pad = NoticePad(size.y);
-  if (size.x > box.m_fW - 2 * pad) { // the game goes first
+  if (size.x > box.m_fW - 2 * pad && !m_Game.empty()) {
+    // on a small screen: the game on a line of its own
+    text = m_Game + "\n" + NoticeText("", m_Label);
+    size = ImGui::CalcTextSize(text.c_str());
+    box = NoticeRect(size.x, size.y, area);
+  }
+  if (size.x > box.m_fW - 2 * pad || size.y > box.m_fH - 2 * pad) {
+    // then the game goes
     text = NoticeText("", m_Label);
     size = ImGui::CalcTextSize(text.c_str());
     box = NoticeRect(size.x, size.y, area);
