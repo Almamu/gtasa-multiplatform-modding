@@ -404,6 +404,20 @@ gtasamf_i32 GTASAMF_CDECL gtasamf_embed_data_source(const char *file,
                                                     gtasamf_u32 cap,
                                                     gtasamf_u32 *count);
 
+/* Since gtasamf 0.7: what a save names that no installed entry has any more
+ * (sa_modern's dynamic model ids hide such items and keep them in the save).
+ * The Mods window lists them, with the entry that last provided each name when
+ * gtasamf knows it. Strings are UTF-8. Main thread; no-ops before start and
+ * after stop. */
+/* At the start of each load: the last load's list goes. */
+void GTASAMF_CDECL gtasamf_embed_missing_begin(void);
+/* Once per hidden item of the load: kind ("vehicle", "object", "pickup",
+ * "colour"...), the model's (or colour's) name, and where it was ("garage",
+ * "car generator"...). At most 1000 are kept per load. */
+void GTASAMF_CDECL gtasamf_embed_missing_report(const char *kind,
+                                                const char *name,
+                                                const char *where);
+
 /* At the start of RwStreamOpen (file, read) and CFileMgr::OpenFile: 1 and the
  * pack file's path (UTF-8, NUL-terminated, in out[cap]) to open instead. */
 gtasamf_i32 GTASAMF_CDECL gtasamf_embed_open_path(const char *path,

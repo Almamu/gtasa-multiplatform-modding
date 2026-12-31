@@ -181,4 +181,49 @@ void DrawResourcePacksPage(bool inGame) {
     ImGui::TextWrapped("%s", note.c_str());
 }
 
+std::vector<resources::session::CMissingItem>
+SortedMissing(std::vector<resources::session::CMissingItem> items) {
+  std::stable_sort(items.begin(), items.end(),
+                   [](const resources::session::CMissingItem &a,
+                      const resources::session::CMissingItem &b) {
+                     return a.m_Kind != b.m_Kind ? a.m_Kind < b.m_Kind
+                                                 : a.m_Name < b.m_Name;
+                   });
+  return items;
+}
+
+void DrawSaveMissingPage() {
+  const auto items = SortedMissing(resources::session::Missing());
+  ImGui::TextWrapped(
+      "The last save names these, but no installed pack or mod has them, so "
+      "the game hides them. They stay in the save: reinstall or turn on what "
+      "provided them and they come back.");
+  ImGui::Separator();
+  if (ImGui::BeginTable("missing", 4,
+                        ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH |
+                            ImGuiTableFlags_ScrollY)) {
+    ImGui::TableSetupColumn("Kind", ImGuiTableColumnFlags_WidthFixed);
+    ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+    ImGui::TableSetupColumn("Where", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+    ImGui::TableSetupColumn("Last provided by",
+                            ImGuiTableColumnFlags_WidthStretch, 1.4f);
+    ImGui::TableHeadersRow();
+    for (const resources::session::CMissingItem &m : items) {
+      ImGui::TableNextRow();
+      ImGui::TableNextColumn();
+      ImGui::TextUnformatted(m.m_Kind.c_str());
+      ImGui::TableNextColumn();
+      ImGui::TextUnformatted(m.m_Name.c_str());
+      ImGui::TableNextColumn();
+      ImGui::TextUnformatted(m.m_Where.c_str());
+      ImGui::TableNextColumn();
+      if (m.m_LastProvider)
+        ImGui::TextUnformatted(m.m_LastProvider->m_Name.c_str());
+      else
+        ImGui::TextDisabled("not known");
+    }
+    ImGui::EndTable();
+  }
+}
+
 } // namespace gtasamf::ui

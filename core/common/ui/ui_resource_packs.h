@@ -43,4 +43,10 @@ ToggleItem(std::vector<resources::CListItem> order, size_t i, bool on);
 // driving the session.
 void DrawResourcePacksPage(bool inGame);
 
+// The "Missing from this save" page: what the last load hid because no
+// installed entry has it, by kind then name.
+std::vector<resources::session::CMissingItem>
+SortedMissing(std::vector<resources::session::CMissingItem> items);
+void DrawSaveMissingPage();
+
 } // namespace gtasamf::ui

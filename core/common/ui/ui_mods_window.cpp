@@ -89,6 +89,16 @@ void DrawModsWindow(mods::CModManager *pManager, const CUiInfo &info,
     DrawResourcePacksPage(mods::session::GameRunning());
     ImGui::EndTabItem();
   }
+  // what the last load hid (sa_modern's dynamic model ids): only when there's
+  // something
+  if (const size_t missing = resources::session::Missing().size()) {
+    const std::string tab =
+        "Missing from this save (" + std::to_string(missing) + ")###missing";
+    if (ImGui::BeginTabItem(tab.c_str(), nullptr, ImGuiTabItemFlags_Trailing)) {
+      DrawSaveMissingPage();
+      ImGui::EndTabItem();
+    }
+  }
   if (!ImGui::BeginTabItem("Mods")) {
     ImGui::EndTabBar();
     ImGui::End();

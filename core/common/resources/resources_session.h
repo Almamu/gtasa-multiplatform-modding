@@ -19,6 +19,7 @@
 #include "common/resources/index.h"
 #include "common/resources/packs.h"
 #include "common/resources/priority_list.h"
+#include "common/resources/provenance.h"
 #include "common/resources/resource_backend.h"
 #include "common/resources/streaming_overrides.h"
 
@@ -126,6 +127,23 @@ std::vector<CEntryInfo> EntriesInUse();
 // Where a data file in effect came from: 0 the game's, 1 one entry's, 2 a merge
 // (ids highest first), -1 unknown. `file`: a file name or the game's path.
 int DataSource(std::string_view file, std::vector<std::string> &ids);
+
+// --- items a save names but no installed entry has (sa_modern's dynamic model
+// ids hide them; the Mods window lists them)
+// ------------------------------------------
+struct CMissingItem {
+  std::string m_Kind;  // "vehicle", "object", "pickup", "colour"...
+  std::string m_Name;  // the model's (or colour's) name
+  std::string m_Where; // "garage", "car generator"...
+  std::optional<CProvider> m_LastProvider; // the entry that last provided it
+};
+// At the start of each load: the last load's list goes.
+void MissingBegin();
+// One hidden item of this load (at most MISSING_ITEMS_MAX are kept).
+void MissingReport(std::string_view kind, std::string_view name,
+                   std::string_view where);
+std::vector<CMissingItem> Missing();
+inline constexpr size_t MISSING_ITEMS_MAX = 1000;
 
 // --- 006's mods
 // ---------------------------------------------------------------------------------
