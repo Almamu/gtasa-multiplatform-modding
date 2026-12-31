@@ -24,6 +24,9 @@
 
 #if defined(GTASAMF_EMBEDDED)
 #include "common/declared_build.h"
+#if defined(GTASAMF_EMBEDDED)
+#include "common/resources/embed_resource_backend.h"
+#endif
 #else
 #include "common/build_catalog.h"
 #include "exe_fingerprint.h"
@@ -144,6 +147,21 @@ public:
     if (n == 0 || n >= sizeof exe / sizeof exe[0])
       return std::nullopt;
     std::filesystem::path game = std::filesystem::path(exe).parent_path();
+#if defined(GTASAMF_EMBEDDED)
+    // Since 0.7.3: the host's game folder (gtasamf_embed_resources.game_dir)
+    // when it gives one, and the state in it, not in the user folder (which
+    // can be the game's data folder, sa_modern#6219): the state a version
+    // before kept there (the log's folder's parent) is copied in once
+    if (auto host = resources::embed::GameDir())
+      game = *host;
+    mods::CStoragePaths paths{game / L"mods", game / L"gtasamf"};
+    if (info.log_path && info.log_path[0])
+      paths.AdoptState(std::filesystem::path(
+                           reinterpret_cast<const wchar_t *>(info.log_path))
+                           .parent_path()
+                           .parent_path());
+    return paths;
+#else
     std::filesystem::path state = game / L"gtasamf";
     if (info.log_path && info.log_path[0])
       state = std::filesystem::path(
@@ -151,6 +169,7 @@ public:
                   .parent_path()
                   .parent_path();
     return mods::CStoragePaths{game / L"mods", state};
+#endif
   }
 #if !defined(GTASAMF_EMBEDDED)
   // 003: the game build's symbols file next to the exe, for the exe that was

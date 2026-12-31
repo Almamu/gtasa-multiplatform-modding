@@ -1,4 +1,5 @@
 #include "common/core_start.h"
+#include "common/resources/path_text.h"
 
 #include <exception>
 #include <stdexcept>
@@ -146,6 +147,12 @@ gtasamf_i32 CCoreSession::Start(const gtasamf_loader_info *pInfo) {
   };
   if (id.m_Decision.m_Outcome == CORE_OUTCOME_READY)
     if (auto paths = m_Services.ModPaths(*pInfo)) {
+      // a read-only game folder (a system-wide install): packs and mods are
+      // read, the order and on/off aren't saved
+      if (!paths->StateWritable())
+        m_Services.Write(LOG_LEVEL_WARN, "STATE_READ_ONLY",
+                         "folder=\"" + resources::Utf8(paths->m_StateDir) +
+                             "\" saved=0");
       mods::session::Start(
           *paths, mods::DevModeRequested(paths->m_StateDir), modsBackend(),
           [this](eLogLevel l, const char *pE, const std::string &m) {

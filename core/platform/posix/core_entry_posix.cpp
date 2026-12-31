@@ -6,6 +6,7 @@
 
 #include "common/core_start.h"
 #include "common/declared_build.h"
+#include "common/resources/embed_resource_backend.h"
 #include "gtasamf/boundary.h"
 #include "log_sink_posix.h"
 
@@ -35,18 +36,25 @@ public:
   CIdentification Identify(const gtasamf_loader_info &info) override {
     return IdentifyDeclared(info);
   }
-  // 006: <user_dir>/mods, and gtasamf's state in <user_dir>/gtasamf (the log is
-  // in its logs/)
+  // Since 0.7.3, as on Windows: <game dir>/mods, and gtasamf's state in <game
+  // dir>/gtasamf. The game dir is the host's (gtasamf_embed_resources.game_dir:
+  // sa_modern's data folder), else the working folder. The state a version
+  // before kept in <user_dir>/gtasamf (the log's folder's parent) is copied in
+  // once.
   std::optional<mods::CStoragePaths>
   ModPaths(const gtasamf_loader_info &info) override {
+    std::error_code ec;
+    const std::filesystem::path game =
+        resources::embed::GameDir().value_or(std::filesystem::current_path(ec));
+    if (game.empty())
+      return std::nullopt;
+    mods::CStoragePaths paths{game / "mods", game / "gtasamf"};
     const char *pLog = info.struct_size >= GTASAMF_LOADER_INFO_V1_1_SIZE
                            ? info.log_path_utf8
                            : nullptr;
-    if (!pLog || !*pLog)
-      return std::nullopt;
-    std::filesystem::path state =
-        std::filesystem::path(pLog).parent_path().parent_path();
-    return mods::CStoragePaths{state.parent_path() / "mods", state};
+    if (pLog && *pLog)
+      paths.AdoptState(std::filesystem::path(pLog).parent_path().parent_path());
+    return paths;
   }
 
 private:
