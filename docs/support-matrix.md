@@ -61,7 +61,7 @@ that aren't.
 |---|---|---|---|---|---|---|
 | host tests (Linux x86-64) | supported (the core's logic: index, remap, reads; 2026-12-29) | supported (2026-12-29) | supported (decode, keys; 2026-12-29) | supported (decode, cache; 2026-12-29) | supported (serving, merges, cache, generated gta.dat; 2026-12-31) | supported (matched by name, kept at start; 2026-12-31) |
 | retail PC 1.0 | supported (verified 2026-12-30: R1, R2, R5 on Windows 11 natively) | supported (verified 2026-12-30: R1, R2) | supported (verified 2026-12-30: R4, by the log; no audio device) | built (Ogg only), not verified | built, not verified in game | built, not verified in game |
-| sa_modern | supported on Windows x64 (verified 2026-12-30: RoSA Evolved, R8); Linux x86-64 plays it | supported on Windows x64 (verified 2026-12-30) | not called yet | not called yet | built, not verified in game | built, not verified in game |
+| sa_modern | supported on Windows x64 (verified 2026-12-30: RoSA Evolved, R8); Linux x86-64 plays it | supported on Windows x64 (verified 2026-12-30) | not called yet | not called yet | supported on Linux x86-64 (verified 2026-12-31: D6, the PS2 map pack) | supported on Linux x86-64 (verified 2026-12-31: D6, 92 added) |
 
 Verification: [verification/resource-packs.md](verification/resource-packs.md) (quickstart R1–R7).
 

@@ -140,7 +140,7 @@ leaves no game record in its `.ide`s.
 ## Phase 7: Retail, sa_modern and verification
 
 - [ ] T032 Retail: build with MSVC x86 on the Windows laptop (`C:\gtasa-test\`, a folder of this session's own) and run quickstart D1-D5 and D7 on retail PC 1.0, recording results in `docs/verification/data-files.md`. For SC-002's modloader comparison, run modloader once on a copy of the game with T002-like inputs, and save its merged outputs as host-test reference files in `tests/host/data/datafiles/modloader/`. That modloader download needs the user's OK
-- [ ] T033 Tell the sa_modern session there's a gtasamf version to bump to: commit, 0.6, contracts/embed-data.md. Its side is `slot_for_name` for `.ipl`, `check_entry`, save translation on `gtasamf_embed_data_source`, and the PS2 pack folder. Then run D6 with it and record the result in `docs/verification/data-files.md`
+- [X] T033 Tell the sa_modern session there's a gtasamf version to bump to: commit, 0.6, contracts/embed-data.md. Its side is `slot_for_name` for `.ipl`, `check_entry`, save translation on `gtasamf_embed_data_source`, and the PS2 pack folder. Then run D6 with it and record the result in `docs/verification/data-files.md` (as built: D6 run by sa_modern 2026-12-31, docs/verification/data-files.md; it found the added-IPL bug, fixed in #24)
 - [ ] T034 D8 (start time, SC-004): hold until the user says the measuring machine is free
 
 ---
