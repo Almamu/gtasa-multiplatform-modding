@@ -11,5 +11,6 @@ anything, and follow their rules in every task. The ones agents most often miss:
   [docs/code-style.md](docs/code-style.md) (sa_modern's names: `CClass`, `eEnum`, `m_nCount`, `pPointer`, PascalCase
   methods, no loose globals or free functions).
 - **Bump the version with every change** (`GTASAMF_CORE_VERSION` in `CMakeLists.txt`: MINOR for a feature or an
-  embed ABI addition, PATCH otherwise; `GTASAMF_LOADER_VERSION` when the entrypoints change).
+  embed ABI addition, PATCH otherwise; `GTASAMF_LOADER_VERSION` when the entrypoints change; documentation-only
+  changes don't bump).
 - **Keep the documents true:** the spec, plan, tasks, support matrix and `docs/verification/` change with the code.
