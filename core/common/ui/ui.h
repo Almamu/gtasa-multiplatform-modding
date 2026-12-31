@@ -33,9 +33,16 @@ struct CUiInfo {
 
 // research R8: the version, or the commit when no version is set.
 std::string NoticeLabel(const CUiInfo &info);
-// "<game> - gtasamf v0.7 - Press F10 to open menu": a version's ".0" patch is
-// left out; a label that isn't a version (a commit) is shown as it is.
+// "<game> - gtasamf v0.7" and, below it, "Press F10 to open menu" (two lines,
+// "\n": one doesn't fit the keep-out box): a version's ".0" patch is left out;
+// a label that isn't a version (a commit) is shown as it is.
+inline constexpr const char *NOTICE_HINT = "Press F10 to open menu";
 std::string NoticeText(const std::string &game, const std::string &label);
+// The notice's game from a host's product and version: "sa_modern v0.5.0" for
+// "0.5.0", "sa_modern v0.5.0-12-gabc" for a git describe ("v0.5.0-12-gabc"),
+// and the product alone when the version is empty or "unknown" (a build without
+// git).
+std::string NoticeGame(const std::string &product, const std::string &version);
 
 struct CUiRect {
   float m_fX, m_fY, m_fW, m_fH;

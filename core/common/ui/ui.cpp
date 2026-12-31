@@ -52,6 +52,14 @@ std::string NoticeLabel(const CUiInfo &info) {
   return info.m_Version.empty() ? info.m_Revision : info.m_Version;
 }
 
+std::string NoticeGame(const std::string &product, const std::string &version) {
+  if (version.empty() || version == "unknown")
+    return product;
+  const bool digit = version[0] >= '0' && version[0] <= '9';
+  return (product.empty() ? std::string() : product + " ") +
+         (digit ? "v" : "") + version;
+}
+
 std::string NoticeText(const std::string &game, const std::string &label) {
   // ASCII hyphens: ImGui's built-in font has no dash
   std::string version = label;
@@ -65,8 +73,10 @@ std::string NoticeText(const std::string &game, const std::string &label) {
       version.erase(version.size() - 2); // 0.7.0 -> 0.7
     version = "v" + version;
   }
+  // two lines: the notice's box is spec 005's keep-out, 30% of the menu's
+  // width, which one line with a host's version doesn't fit
   return (game.empty() ? std::string() : game + " - ") + "gtasamf " + version +
-         " - Press F10 to open menu";
+         "\n" + NOTICE_HINT;
 }
 
 CUiRect NoticeKeepOut(const CUiRect &area) {
@@ -364,10 +374,23 @@ void CUi::AfterDrawMenu(bool menuActive, uint32_t gameState) {
   const CUiRect area = MenuArea();
   CUiRect box = NoticeRect(size.x, size.y, area);
   const float pad = NoticePad(size.y);
+  if (size.x > box.m_fW - 2 * pad && !m_Game.empty()) {
+    // on a small screen: the game on a line of its own
+    text = m_Game + "\n" + NoticeText("", m_Label);
+    size = ImGui::CalcTextSize(text.c_str());
+    box = NoticeRect(size.x, size.y, area);
+  }
+  if (size.x > box.m_fW - 2 * pad || size.y > box.m_fH - 2 * pad) {
+    // then the game goes
+    text = NoticeText("", m_Label);
+    size = ImGui::CalcTextSize(text.c_str());
+    box = NoticeRect(size.x, size.y, area);
+  }
   if (size.x >
-      box.m_fW - 2 * pad) { // the hint goes first, then the label is shortened
+      box.m_fW - 2 * pad) { // then the hint, then the label is shortened
     text = "gtasamf " + m_Label;
     size = ImGui::CalcTextSize(text.c_str());
+    box = NoticeRect(size.x, size.y, area);
   }
   if (size.x > box.m_fW - 2 * pad) {
     std::string l = m_Label;
