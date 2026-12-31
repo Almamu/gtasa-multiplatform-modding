@@ -56,6 +56,11 @@ const char *const GET_MODEL_INFO =
                    "?GetModelInfo@CModelInfo@@SAPAVCBaseModelInfo@@PBDPAH@Z");
 const char *const FIND_TXD_SLOT = GTASAMF_SYMBOL(
     "CTxdStore::FindTxdSlot(char const*)", "?FindTxdSlot@CTxdStore@@SAHPBD@Z");
+// spec 009: a streamed IPL no archive has (the PS2 map's) gets an IPL slot, as
+// CStreaming::LoadCdDirectory gives one (Core/FileLoader_overlay.cpp:2352).
+// Optional: without it, such IPLs aren't served.
+const char *const ADD_IPL_SLOT = GTASAMF_SYMBOL(
+    "CIplStore::AddIplSlot(char const*)", "?AddIplSlot@CIplStore@@SAHPBD@Z");
 // sounds (Audio/AEPCBankLoader.cpp) and tracks (Audio/AEPCTrackLoader.cpp,
 // AEDataStream.cpp)
 const char *const GET_SOUND_BUFFER =
@@ -80,6 +85,7 @@ const char *const NEW_ARRAY =
 
 constexpr int SLOTS = 26316;    // RESOURCE_ID_LISTS 26312 + 4 (Streaming.h:35)
 constexpr int TXD_BASE = 20000; // RESOURCE_ID_TXD (Streaming.h:28)
+constexpr int IPL_BASE = 25255; // RESOURCE_ID_IPL (Streaming.h:30)
 constexpr int FILE_SLOTS = 8;   // NUM_STREAMING_FILES (Streaming.h:45)
 constexpr int RW_STREAM_FILE_NAME = 2,
               RW_STREAM_READ = 1; // RwStreamType, RwStreamAccessType
@@ -109,6 +115,8 @@ using GetModelInfoFn = void *(__cdecl *)(const char *pName, int *pIndex);
 using FindTxdSlotFn = int(__cdecl *)(const char *pName);
 GetModelInfoFn g_get_model_info = nullptr;
 FindTxdSlotFn g_find_txd_slot = nullptr;
+using AddIplSlotFn = int(__cdecl *)(const char *pName);
+AddIplSlotFn g_add_ipl_slot = nullptr;
 std::filesystem::path g_root;
 
 class CPcStreaming : public resources::CStreamingAccess {
@@ -168,6 +176,12 @@ public:
     if (ext == ".txd" && g_find_txd_slot) {
       const int slot = g_find_txd_slot(stem.c_str());
       return slot >= 0 ? TXD_BASE + slot : -1;
+    }
+    // spec 009: asked only for a name no archive has (DirectoriesDone), so the
+    // IPL store hasn't got it: a new slot, as the game makes for an archive's
+    if (ext == ".ipl" && g_add_ipl_slot) {
+      const int slot = g_add_ipl_slot(stem.c_str());
+      return slot >= 0 ? IPL_BASE + slot : -1;
     }
     return -1; // collisions, animations...: the game registers those slots only
                // from archives
@@ -378,6 +392,8 @@ void CPcResources::Install(CCodePatcher &patcher, const CSymbolTable &table,
       reinterpret_cast<GetModelInfoFn>(DataAt<void>(table, GET_MODEL_INFO));
   g_find_txd_slot =
       reinterpret_cast<FindTxdSlotFn>(DataAt<void>(table, FIND_TXD_SLOT));
+  g_add_ipl_slot =
+      reinterpret_cast<AddIplSlotFn>(DataAt<void>(table, ADD_IPL_SLOT));
   const bool archiveData = g_info && g_files && g_buffer_size && g_buffer;
 
   m_Archives = std::make_unique<CHookRegistry>(patcher);

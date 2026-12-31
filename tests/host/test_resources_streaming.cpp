@@ -325,3 +325,24 @@ TEST_CASE("streaming: a pack's streamed IPL replaces the archive's entry by "
   CHECK(o.Sync(0) == 0);
   CHECK(buf[0] == 'b');
 }
+
+TEST_CASE("streaming: a pack's streamed IPL no archive has is added, past the "
+          "archive's end (spec 009: the PS2 map's own)") {
+  CScratch s;
+  auto gta3 = s.Write("game/models/gta3.img",
+                      resources_test::MakeImg({{"a.txd", 1, 2}}));
+  CFakeStreaming game;
+  game.m_Archives = {{"MODELS\\GTA3.IMG", gta3, 3}};
+  game.m_Slots.resize(2);
+  game.m_Slots[0] = {0, 1, 2, 0, -1};
+  game.m_Slots[1] = {0, 0, 0, 0, -1};       // the IPL slot the host made
+  game.m_ByName = {{"lan_stream3.ipl", 1}}; // its slot_for_name answer
+  s.Write("packs/p/lan_stream3.ipl", "bnry" + std::string(4996, 'I'));
+  auto idx = BuildIndex(Discover(s.m_Root / "packs", {}), {{"p", true}});
+  CStreamingOverrides o(game);
+  o.DirectoryLoaded(idx.get(), 0);
+  o.DirectoriesDone(idx.get());
+  CHECK(o.AddedCount() == 1);
+  CHECK(game.m_Slots[1].m_nSize == 3);
+  CHECK(game.m_Slots[1].m_nPosn >= 3); // past gta3.img's last sector
+}

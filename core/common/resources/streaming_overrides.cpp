@@ -160,7 +160,10 @@ void CStreamingOverrides::DirectoriesDone(const CIndex *pIndex) {
         m_Problems.push_back({key, "unknown-archive"});
       continue;
     }
-    if (f.m_pFile->m_Kind != ASSET_NAMED || m_Matched.count(key))
+    // models and dictionaries, and (spec 009) streamed IPLs no archive has:
+    // the PS2 map's own <name>_stream<n>.ipl, which its LODs need
+    if ((f.m_pFile->m_Kind != ASSET_NAMED && !IsStartOnly(key)) ||
+        m_Matched.count(key))
       continue;
     // added: a model or texture dictionary the game knows by name (its data
     // names it) that no archive has. A name nothing streams is a loose file's

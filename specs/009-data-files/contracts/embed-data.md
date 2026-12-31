@@ -63,9 +63,9 @@ matches data files by its file name (contracts/data-files.md). sa_modern's PS2 c
 - `check_entry`: its SHA-1 identity checks of the PS2 disc's files; a mixed PC and PS2 set is refused with its
   message.
 - `gtasamf_embed_data_source("gta.dat", ...)` and the map's IDEs: its save translation knows the map in effect.
-- No `slot_for_name` change: a pack's streamed IPL replaces the archive entry of its name, which the core matches
-  when the game reads the archive's directory, as for models (implementation finding, 2026-12-31). `slot_for_name`
-  is only asked about names no archive has, and new streamed IPLs aren't added.
+- `slot_for_name` answers `.ipl` names: for a streamed IPL no archive has (the PS2 map's own), a new IPL slot, as
+  `LoadCdDirectory` makes one (`CIplStore::AddIplSlot` + `RESOURCE_ID_IPL`). It's asked only for names no archive
+  has; a pack's IPL named like an archive's entry replaces that entry without it (research R2).
 - `load_ide` is no longer called from 0.6; sa_modern drops its implementation when it moves to 0.6.
 
 ## Versioning

@@ -40,9 +40,13 @@ itself, so nothing about its formats is reimplemented except what a merge must r
 **Decision.** Add `.ipl` to the kinds spec 008's streaming override serves by name (`packs.cpp`'s classification).
 A pack's `foo_stream3.ipl` replaces the entry of that name, read by the core's reader as any entry. Unlike models,
 it is **not remapped live** (FR-010): an index change while running leaves IPL slots as they were at start.
-No `slot_for_name` change is needed (found when implementing, 2026-12-31): an overridden entry is matched by its
-name in the archive's directory when the game reads it, for any type; `slot_for_name` is only asked about names no
-archive has, and a new streamed IPL isn't added (nothing would load it).
+An overridden entry is matched by its name in the archive's directory when the game reads it, for any type. **A new
+streamed IPL** (a name no archive has) **is added** past the first archive's end, as new models are: the PS2 map has
+65 `<name>_stream<n>.ipl` PC's archives don't, and its LODs take their collision from children in them (a missing
+one crashed `LoadScene`, found running D6 with sa_modern, 2026-12-31). So `slot_for_name` answers `.ipl` names
+with an IPL slot it makes, as `LoadCdDirectory` does (`CIplStore::AddIplSlot` + `RESOURCE_ID_IPL`): sa_modern's
+table does it, and retail through the optional symbol `CIplStore::AddIplSlot(char const*)` (without it, new
+streamed IPLs aren't served there).
 
 **Rationale.** It's spec 008's mechanism; only the classification and the live rule change.
 
