@@ -73,8 +73,10 @@ std::string NoticeText(const std::string &game, const std::string &label) {
       version.erase(version.size() - 2); // 0.7.0 -> 0.7
     version = "v" + version;
   }
+  // two lines: the notice's box is spec 005's keep-out, 30% of the menu's
+  // width, which one line with a host's version doesn't fit
   return (game.empty() ? std::string() : game + " - ") + "gtasamf " + version +
-         " - Press F10 to open menu";
+         "\n" + NOTICE_HINT;
 }
 
 CUiRect NoticeKeepOut(const CUiRect &area) {
@@ -372,10 +374,16 @@ void CUi::AfterDrawMenu(bool menuActive, uint32_t gameState) {
   const CUiRect area = MenuArea();
   CUiRect box = NoticeRect(size.x, size.y, area);
   const float pad = NoticePad(size.y);
+  if (size.x > box.m_fW - 2 * pad) { // the game goes first
+    text = NoticeText("", m_Label);
+    size = ImGui::CalcTextSize(text.c_str());
+    box = NoticeRect(size.x, size.y, area);
+  }
   if (size.x >
-      box.m_fW - 2 * pad) { // the hint goes first, then the label is shortened
+      box.m_fW - 2 * pad) { // then the hint, then the label is shortened
     text = "gtasamf " + m_Label;
     size = ImGui::CalcTextSize(text.c_str());
+    box = NoticeRect(size.x, size.y, area);
   }
   if (size.x > box.m_fW - 2 * pad) {
     std::string l = m_Label;

@@ -134,11 +134,11 @@ TEST_CASE("notice: version, or the commit when no version is set") {
   CHECK(NoticeLabel({"", "abc123def-dirty", ""}) == "abc123def-dirty");
   // the game first, then gtasamf's version without a ".0" patch
   CHECK(NoticeText("sa_modern v0.5.0", "0.7.0") ==
-        "sa_modern v0.5.0 - gtasamf v0.7 - Press F10 to open menu");
+        "sa_modern v0.5.0 - gtasamf v0.7\nPress F10 to open menu");
   CHECK(NoticeText("GTA:SA PC 1.0 US (compact)", "0.7.1") ==
-        "GTA:SA PC 1.0 US (compact) - gtasamf v0.7.1 - Press F10 to open menu");
+        "GTA:SA PC 1.0 US (compact) - gtasamf v0.7.1\nPress F10 to open menu");
   CHECK(NoticeText("", "abc123def") ==
-        "gtasamf abc123def - Press F10 to open menu"); // no game, a commit
+        "gtasamf abc123def\nPress F10 to open menu"); // no game, a commit
   // the host's game: a release's version, a git describe, no git at all
   CHECK(NoticeGame("sa_modern", "0.5.0") == "sa_modern v0.5.0");
   CHECK(NoticeGame("sa_modern", "v0.5.0-12-gabc1234") ==
