@@ -90,7 +90,7 @@ unavailable. With symbols, the core hooks the game's lifecycle functions (game-i
 game-shutdown; [spec 004](specs/004-asi-symbol-hooks/spec.md)) and removes the hooks when the game exits.
 
 **The menu notice and UI** ([spec 005](specs/005-pause-menu-ui/spec.md)): with symbols, the pause
-menu and the start-up menu show `gtasamf <version> - F10 or click to open` bottom-left. F10 or a
+menu and the start-up menu show `<game> - gtasamf v<version> - Press F10 to open menu` bottom-left (the game: the detected build on retail, the host's name and version embedded). F10 or a
 click on it opens the framework's window; F10 again, the close button, or leaving the menu closes
 it. While it's open the menu gets no input.
 

@@ -12,6 +12,11 @@ gtasamf is a modding framework for GTA: San Andreas: one core that serves retail
 - **Keep the documents true.** A change that alters what a spec, plan, contract or `docs/` page says updates it in
   the same branch: the spec's Clarifications, the task list's marks, the support matrix
   ([docs/support-matrix.md](docs/support-matrix.md)).
+- **Bump the version with every change**, in the same pull request, so a build always says what it has:
+  `GTASAMF_CORE_VERSION` in `CMakeLists.txt` for the core (MINOR for a feature or an embed ABI addition, whose
+  `embed.h` "Since gtasamf X.Y" labels name it; PATCH for a fix or anything else), `GTASAMF_LOADER_VERSION` when
+  the entrypoints change. A change to documentation only needs no bump. The notice in the game's menus shows it (`sa_modern v0.5.0 - gtasamf v0.7 - Press F10 to
+  open menu`).
 - **Every platform builds**, and the host tests and the embed harness pass (below). A change to a platform backend
   records its verification run in `docs/verification/` (constitution Principle VI), with what was run, on which
   build, and what's left.

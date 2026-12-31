@@ -52,9 +52,21 @@ std::string NoticeLabel(const CUiInfo &info) {
   return info.m_Version.empty() ? info.m_Revision : info.m_Version;
 }
 
-std::string NoticeText(const std::string &label) {
-  return "gtasamf " + label +
-         " - F10 or click to open"; // ASCII: ImGui's built-in font has no dash
+std::string NoticeText(const std::string &game, const std::string &label) {
+  // ASCII hyphens: ImGui's built-in font has no dash
+  std::string version = label;
+  const bool isVersion =
+      !version.empty() &&
+      version.find_first_not_of("0123456789.") == std::string::npos;
+  if (isVersion) {
+    if (version.size() > 2 &&
+        version.compare(version.size() - 2, 2, ".0") == 0 &&
+        std::count(version.begin(), version.end(), '.') == 2)
+      version.erase(version.size() - 2); // 0.7.0 -> 0.7
+    version = "v" + version;
+  }
+  return (game.empty() ? std::string() : game + " - ") + "gtasamf " + version +
+         " - Press F10 to open menu";
 }
 
 CUiRect NoticeKeepOut(const CUiRect &area) {
@@ -117,6 +129,7 @@ bool CUi::Init(const CUiRwApi &rw, const CPadLayout &pads, const CUiInfo &info,
   m_Pads = pads;
   m_Info = info;
   m_Label = NoticeLabel(info);
+  m_Game = info.m_Game;
   if (!m_Renderer.Init(rw)) {
     this->WriteLog(LOG_LEVEL_WARN, "UI",
                    "state=unavailable reason=" + m_Renderer.Reason());
@@ -346,7 +359,7 @@ void CUi::AfterDrawMenu(bool menuActive, uint32_t gameState) {
       m_bOpen; // on top of the windows, where the game's cursor is
 
   // the notice, bottom-left, shortened to fit its box
-  std::string text = NoticeText(m_Label);
+  std::string text = NoticeText(m_Game, m_Label);
   ImVec2 size = ImGui::CalcTextSize(text.c_str());
   const CUiRect area = MenuArea();
   CUiRect box = NoticeRect(size.x, size.y, area);

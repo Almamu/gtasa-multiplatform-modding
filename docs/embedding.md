@@ -131,7 +131,7 @@ that logs never waits on the disk (gtasamf#4):
 ## The UI
 
 The framework shows a notice in the game's menus (the pause menu and the start-up menu),
-bottom-left: `gtasamf <version> - F10 or click to open`. F10, or a click on the notice, opens its
+bottom-left: `<host> v<host version> - gtasamf v<version> - Press F10 to open menu`, the host's `product` and `version` first (`sa_modern v0.5.0 - gtasamf v0.7 - Press F10 to open menu`). F10, or a click on the notice, opens its
 window (Dear ImGui, drawn through the game's own RenderWare Im2D). For that the host gives three
 things:
 

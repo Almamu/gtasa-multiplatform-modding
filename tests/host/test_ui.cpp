@@ -132,7 +132,13 @@ struct CSession {
 TEST_CASE("notice: version, or the commit when no version is set") {
   CHECK(NoticeLabel({"0.3.0", "abc123def", ""}) == "0.3.0");
   CHECK(NoticeLabel({"", "abc123def-dirty", ""}) == "abc123def-dirty");
-  CHECK(NoticeText("0.3.0") == "gtasamf 0.3.0 - F10 or click to open");
+  // the game first, then gtasamf's version without a ".0" patch
+  CHECK(NoticeText("sa_modern v0.5.0", "0.7.0") ==
+        "sa_modern v0.5.0 - gtasamf v0.7 - Press F10 to open menu");
+  CHECK(NoticeText("GTA:SA PC 1.0 US (compact)", "0.7.1") ==
+        "GTA:SA PC 1.0 US (compact) - gtasamf v0.7.1 - Press F10 to open menu");
+  CHECK(NoticeText("", "abc123def") ==
+        "gtasamf abc123def - Press F10 to open menu"); // no game, a commit
 }
 
 TEST_CASE("notice: bottom-left, 1.5% margins, inside the keep-out box at every "

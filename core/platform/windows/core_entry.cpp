@@ -205,7 +205,10 @@ public:
         refused = ToString(p);
     m_Ui.Init(
         table, refused.empty(), refused,
-        {GTASAMF_CORE_VERSION, GTASAMF_CORE_REVISION, m_BuildName},
+        {GTASAMF_CORE_VERSION, GTASAMF_CORE_REVISION, m_BuildName,
+         // the notice's game: the detected build ("GTA:SA PC 1.0 US
+         // (compact)")
+         m_BuildName.empty() ? std::string() : "GTA:SA " + m_BuildName},
         [this](eLogLevel l, const char *pE, const std::string &m) {
           Write(l, pE, m);
         },
