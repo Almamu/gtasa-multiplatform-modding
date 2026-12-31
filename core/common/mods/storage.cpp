@@ -75,6 +75,39 @@ uint32_t GetU32(std::string_view s, size_t at) {
 
 } // namespace
 
+size_t CStoragePaths::AdoptState(const fs::path &from) const {
+  std::error_code ec;
+  if (from.empty() || fs::equivalent(from, m_StateDir, ec) ||
+      !fs::is_directory(from, ec))
+    return 0;
+  size_t copied = 0;
+  // the state, not the logs (the host decides where those go)
+  for (const char *pName : {"mods.ini", "resourcepacks.ini", "mod-data",
+                            "provenance.tsv", "cache"}) {
+    const fs::path src = from / pName, dst = m_StateDir / pName;
+    if (!fs::exists(src, ec) || fs::exists(dst, ec))
+      continue;
+    fs::create_directories(m_StateDir, ec);
+    fs::copy(src, dst, fs::copy_options::recursive, ec);
+    if (!ec)
+      ++copied;
+  }
+  return copied;
+}
+
+bool CStoragePaths::StateWritable() const {
+  std::error_code ec;
+  fs::create_directories(m_StateDir, ec);
+  const fs::path probe = m_StateDir / ".write-test";
+  {
+    std::ofstream f(probe, std::ios::binary | std::ios::trunc);
+    if (!f)
+      return false;
+  }
+  fs::remove(probe, ec);
+  return true;
+}
+
 bool AtomicWrite(const fs::path &path, std::string_view bytes) {
   std::error_code ec;
   if (path.has_parent_path())

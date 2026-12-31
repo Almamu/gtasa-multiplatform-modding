@@ -491,7 +491,10 @@ int RunMods() {
 #if defined(_WIN32)
   const fs::path mods = fs::path(exe_dir()) / "mods";
 #else
+  // since 0.7.3 the mods are in the game folder: with no game_dir, the folder
+  // the game runs from
   const fs::path mods = fs::path(g_user_dir) / "mods";
+  std::filesystem::current_path(g_user_dir);
 #endif
   const char *ids[] = {"conformance-c",   "conformance-cpp",  "conformance-js",
                        "conformance-lua", "conformance-rust", "test-lifecycle"};
@@ -707,6 +710,7 @@ int RunEmbedGame() {
   const fs::path base = fs::path(exe_dir());
 #else
   const fs::path base = fs::path(g_user_dir);
+  fs::current_path(base); // the game folder (no game_dir): where it runs from
 #endif
   std::error_code ec;
   fs::remove_all(base / "mods", ec);
@@ -878,25 +882,28 @@ int RunResources() {
   fs::create_directories(base / "game" / "models", ec);
   std::ofstream(base / "game" / "models" / "gta3.img", std::ios::binary)
       << fake_streaming::Img(); // lower case on disk
-  fs::create_directories(base / "resourcepacks" / "p" / "models" / "gta3.img",
-                         ec);
-  std::ofstream(base / "resourcepacks" / "p" / "models" / "gta3.img" /
+  fs::create_directories(
+      base / "game" / "resourcepacks" / "p" / "models" / "gta3.img", ec);
+  std::ofstream(base / "game" / "resourcepacks" / "p" / "models" / "gta3.img" /
                     "infernus.txd",
                 std::ios::binary)
       << std::string(5000, 'X'); // three sectors
-  std::ofstream(base / "resourcepacks" / "p" / "models" / "hud.txd",
+  std::ofstream(base / "game" / "resourcepacks" / "p" / "models" / "hud.txd",
                 std::ios::binary)
       << "hud";
-  std::ofstream(base / "resourcepacks" / "p" / "loader.txt")
+  std::ofstream(base / "game" / "resourcepacks" / "p" / "loader.txt")
       << "IDE DATA/MAPS/extra.ide\n";
-  std::ofstream(base / "resourcepacks" / "p" / "extra.ide") << "txdp\nend\n";
+  std::ofstream(base / "game" / "resourcepacks" / "p" / "extra.ide")
+      << "txdp\nend\n";
   // spec 009: the game's gta.dat, and a pack the host refuses (sorted first:
   // it would win if it were used)
   fs::create_directories(base / "game" / "data", ec);
   std::ofstream(base / "game" / "data" / "gta.dat", std::ios::binary)
       << "IDE DATA\\VEHICLES.IDE\nIPL DATA\\MAPS\\A.IPL\n";
-  fs::create_directories(base / "resourcepacks" / "a-refused" / "models", ec);
-  std::ofstream(base / "resourcepacks" / "a-refused" / "models" / "hud.txd",
+  fs::create_directories(
+      base / "game" / "resourcepacks" / "a-refused" / "models", ec);
+  std::ofstream(base / "game" / "resourcepacks" / "a-refused" / "models" /
+                    "hud.txd",
                 std::ios::binary)
       << "refused";
   const std::string gameDir = (base / "game").string();

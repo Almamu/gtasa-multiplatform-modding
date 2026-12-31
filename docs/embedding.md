@@ -52,12 +52,35 @@ gtasamf_embed_stop();         /* at exit; also registered with atexit() */
   - `version` and `revision` must not be empty. sa_modern passes `git describe` and the commit.
   - The target (OS and architecture) is added by the glue, which is compiled as part of the host.
 - **`user_dir`**: the per-user data folder, where the session log goes on Linux and macOS. It is
-  ignored on Windows.
+  ignored on Windows. gtasamf's other files aren't there: see [The game folder](#the-game-folder).
 - **`log`, `log_user`** (since 0.3, optional): the host's own logger. See [Logs](#logs).
 - **`rw`** (since 0.3, optional): the host's RenderWare, for the UI. See [The UI](#the-ui).
 - **Older headers**: the struct only grows at its end. A host built with an older `embed.h`
   passes a smaller `struct_size`, and gtasamf never reads the fields past it (`log` was added in
   0.3, `GTASAMF_EMBED_HOST_V2_SIZE`; `rw` in 0.3 too, `GTASAMF_EMBED_HOST_V3_SIZE`).
+
+## The game folder
+
+Since gtasamf 0.7.3, on every platform as on retail Windows, gtasamf keeps its files next to the game's:
+
+| | |
+|---|---|
+| `<game folder>/mods/` | the mods |
+| `<game folder>/resourcepacks/` | the resource packs (a release can ship packs there: unpacking it into the game folder installs them) |
+| `<game folder>/modloader/` | modloader's mods |
+| `<game folder>/gtasamf/` | gtasamf's state: `mods.ini`, `resourcepacks.ini`, `mod-data/`, `provenance.tsv`, `cache/` |
+
+- **Where the game folder is:**
+  - the resources table's `game_dir` when the host gives one;
+  - else, on Windows, the folder of the game's exe;
+  - on Linux and macOS, the folder the game runs from (sa_modern's ports change to the data folder before they start
+    gtasamf).
+- **Logs** stay where the host puts them (`user_dir` on Linux and macOS).
+- **State from before 0.7.3,** kept in `<user_dir>/gtasamf/`, is copied into the game folder once, file by file, only
+  where the game folder hasn't got it. So the state lives in one place, even where the user folder is the game's
+  `data` folder.
+- **A read-only game folder** (a system-wide install) still has its mods and packs read. The order and on/off changes
+  aren't saved, and the log says so (`STATE_READ_ONLY`).
 
 ## Logs
 
@@ -160,7 +183,7 @@ DLL fills the same table from the symbols file and `RwEngineInstance`, and puts 
 
 ## Mods
 
-gtasamf runs WebAssembly mods from `<user dir>/mods/` (Windows: next to the game exe), see
+gtasamf runs WebAssembly mods from `<game folder>/mods/` ([The game folder](#the-game-folder)), see
 [specs/006-wasm-mod-runtime](../specs/006-wasm-mod-runtime/). The host gives the mods their view of
 the game and calls gtasamf at the same points retail hooks:
 
@@ -186,7 +209,7 @@ Details: [contracts/embed-game.md](../specs/006-wasm-mod-runtime/contracts/embed
 
 ## Resource packs
 
-gtasamf serves resource packs from `<user dir>/resourcepacks/` and mods' `resources/` folders
+gtasamf serves resource packs from `<game folder>/resourcepacks/` and mods' `resources/` folders
 ([guide](modding/resource-packs.md), [spec 008](../specs/008-resource-packs/)). The host describes
 its streaming table in `gtasamf_embed_game.resources` (a `gtasamf_embed_resources`) and calls gtasamf
 at the functions retail hooks:

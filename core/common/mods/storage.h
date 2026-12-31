@@ -15,8 +15,8 @@
 namespace gtasamf::mods {
 
 // Where things live. The manager fills it from the platform: mods_dir = <game
-// dir>/mods (retail) or <user dir>/mods (sa_modern); state_dir = gtasamf's own
-// folder (gtasamf/, with 001's fallback).
+// dir>/mods and state_dir = <game dir>/gtasamf, on retail and (since 0.7.3) on
+// embedded builds, whose game dir is the host's game_dir.
 struct CStoragePaths {
   std::filesystem::path m_ModsDir;
   std::filesystem::path m_StateDir;
@@ -31,6 +31,15 @@ struct CStoragePaths {
   std::filesystem::path DataFile(std::string_view id) const {
     return ModDataDir(id) / "data.bin";
   }
+
+  // Copies gtasamf's state from `from` (the folder a version before 0.7.3 kept
+  // it in, the user folder on embedded builds) into m_StateDir, once: each file
+  // or folder only if m_StateDir hasn't got it, so the state never lives in two
+  // places. Returns how many were copied.
+  size_t AdoptState(const std::filesystem::path &from) const;
+  // Whether m_StateDir can be written (a read-only game folder can't: packs and
+  // mods are read, the order and on/off aren't saved).
+  bool StateWritable() const;
 };
 
 // Writes `bytes` to `path` through `path.tmp` and a rename. Creates the

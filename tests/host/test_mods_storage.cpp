@@ -135,3 +135,37 @@ TEST_CASE("crc32: the standard polynomial") {
   CHECK(Crc32("123456789") == 0xCBF43926u);
   CHECK(Crc32("") == 0u);
 }
+
+TEST_CASE("storage: the state a version before kept in the user folder is "
+          "copied into the game folder once (0.7.3)") {
+  CTempDir t;
+  const fs::path user = t.m_Path / "user/gtasamf", game = t.m_Path / "game";
+  fs::create_directories(user / "mod-data/m1");
+  std::ofstream(user / "mods.ini") << "[mods]\nm1 = disabled\n";
+  std::ofstream(user / "resourcepacks.ini") << "old order\n";
+  std::ofstream(user / "mod-data/m1/settings.ini") << "x = 1\n";
+  fs::create_directories(game / "gtasamf");
+  std::ofstream(game / "gtasamf/resourcepacks.ini") << "game's order\n";
+  const CStoragePaths paths{game / "mods", game / "gtasamf"};
+  CHECK(paths.AdoptState(user) == 2); // mods.ini and mod-data
+  CHECK(LoadEnabled(paths.EnabledFile()).at("m1") == false);
+  CHECK(fs::exists(paths.SettingsFile("m1")));
+  std::ifstream order(game / "gtasamf/resourcepacks.ini");
+  std::string line;
+  std::getline(order, line);
+  CHECK(line == "game's order");      // the game folder's own copy is kept
+  CHECK(paths.AdoptState(user) == 0); // once
+  CHECK(paths.AdoptState(game / "gtasamf") == 0); // the same folder: nothing
+}
+
+TEST_CASE("storage: a read-only state folder isn't writable") {
+  CTempDir t;
+  const CStoragePaths paths{t.m_Path / "mods", t.m_Path / "gtasamf"};
+  CHECK(paths.StateWritable());
+  fs::permissions(t.m_Path / "gtasamf",
+                  fs::perms::owner_read | fs::perms::owner_exec);
+  const bool root = std::ofstream(t.m_Path / "gtasamf" / "x").good();
+  if (!root) // root writes anyway: nothing to check then
+    CHECK_FALSE(paths.StateWritable());
+  fs::permissions(t.m_Path / "gtasamf", fs::perms::owner_all);
+}
