@@ -149,7 +149,7 @@ leaves no game record in its `.ide`s.
 
 - [X] T035 [P] Update `specs/008-resource-packs/contracts/pack-format.md` (data files now served: link to this spec's data-files.md) and `docs/support-matrix.md` (the data and ipl kinds per build)
 - [X] T036 [P] `tools/format.py --check`, `tools/tidy.py -p build/host`, `ctest --preset host`, `ctest --preset embed-linux-x86_64`, and the laptop's MSVC build and tests pass
-- [ ] T037 Mark the spec's tasks done here and open the pull request (refs #14, Almamu/sa_modern#5949)
+- [X] T037 Mark the spec's tasks done here and open the pull request (refs #14, Almamu/sa_modern#5949) (as built: #22)
 
 ---
 
