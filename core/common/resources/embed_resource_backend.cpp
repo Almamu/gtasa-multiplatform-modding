@@ -145,10 +145,9 @@ session::CKinds Kinds() {
     k.m_CheckEntry = [](const CEntry &entry, std::string &reason) {
       std::vector<std::string> rel;
       std::set<std::string> seen;
-      std::error_code ec;
       for (const CAssetFile &f : entry.m_Files) {
         const std::string r =
-            Utf8Generic(fs::relative(f.m_Path, entry.m_Folder, ec));
+            Utf8Generic(f.m_Path.lexically_relative(entry.m_Folder));
         if (seen.insert(r).second) // an archive's entries share its file
           rel.push_back(r);
       }

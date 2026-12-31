@@ -215,7 +215,9 @@ Details: [contracts/embed-resources.md](../specs/008-resource-packs/contracts/em
 Packs, mods' `resources/` and modloader's folder also carry the game's data files (`gta.dat`, `.ide`, `.ipl`,
 `handling.cfg`, `carcols.dat`, `object.dat`, `timecyc.dat`...). They need no new call: text data files come through
 `gtasamf_embed_open_path` (the host's `CFileMgr::OpenFile` call), the winning entry's file or a merged one from the
-core's cache, and streamed IPLs through the CdStream calls, as archive entries. The path the host passes is the
+core's cache, and streamed IPLs through the CdStream calls, as archive entries. For a streamed IPL no archive has,
+the table's `slot_for_name` answers `.ipl` names with a new IPL slot (`CIplStore::AddIplSlot` + `RESOURCE_ID_IPL`),
+as `LoadCdDirectory` makes one. The path the host passes is the
 game's own, relative to `game_dir`, as `gta.dat` writes it (`DATA\MAPS\LA\LAn.ide`), any case. Data files are set at
 start and don't change while the game runs.
 
