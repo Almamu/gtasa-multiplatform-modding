@@ -80,12 +80,9 @@ your ASI loader scans (the game folder or `scripts\`).
 Each session is logged to `<game dir>\gtasamf\logs\session.log` (the previous one is kept as
 `session.prev.log`; if the game folder isn't writable, `%LOCALAPPDATA%\gtasamf\logs\`).
 
-**The game's symbols file** ([spec 003](specs/003-asi-symbol-loading/spec.md)): put the symbols file
-of your exe next to it, named after it (`gta_sa.exe` → `gta_sa.symbols.txt`). gtasamf doesn't ship
-one: it comes from the game's build. For retail 1.0 (compact), download the decomp's:
-<https://github.com/Almamu/gtasa-windows-matching/releases/download/symbols/gta_sa.symbols.txt>.
-The core uses it only if its first line names your exact exe (by SHA-256); without it, or with a
-wrong or damaged one, the framework still starts and the log's `SYMBOLS` line says why symbols are
+**The game's symbols** ([spec 003](specs/003-asi-symbol-loading/spec.md), [spec 010](specs/010-modding-manifest/spec.md)): put the symbols of your exe next to it, named after it. The core prefers the SDK v1 game manifest (`gta_sa.exe` → `gta_sa.modding.txt`) and falls back to the legacy symbols file (`gta_sa.symbols.txt`) when the manifest is missing, wrong or damaged. gtasamf doesn't ship either: they come from the game's build. For retail 1.0 (compact), download the decomp's manifest (its `symbols` release has published it instead of the legacy file since gtasa-windows-matching `454958b00`):
+<https://github.com/Almamu/gtasa-windows-matching/releases/download/symbols/gta_sa.modding.txt>.
+The core uses a file only if it names your exact exe (by SHA-256); without both, or with wrong or damaged ones, the framework still starts and the log's `SYMBOLS` line says why symbols are
 unavailable. With symbols, the core hooks the game's lifecycle functions (game-init, per-frame,
 game-shutdown; [spec 004](specs/004-asi-symbol-hooks/spec.md)) and removes the hooks when the game exits.
 

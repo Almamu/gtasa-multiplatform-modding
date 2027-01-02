@@ -10,6 +10,7 @@
 #include <string_view>
 #include <vector>
 
+#include "common/modding_file.h"
 #include "common/sha256.h"
 #include "common/symbols_file.h"
 
@@ -68,6 +69,15 @@ public:
   static CSymbolTable Build(const CSymbolsFile &file, CImageRange image,
                             const Sha256Digest &exeSha);
 
+  // From a parsed SDK v1 game manifest (spec 010): the same outcomes, with the
+  // manifest's identity (build_id vs the running exe's SHA-256) and its RVA
+  // address semantics (relocatable: actual base + rva; fixed: image_base +
+  // rva). BuildLine() carries "<generator> <target_triple>" (either part
+  // omitted when absent; both absent: "modding format_version=1") and
+  // Revision() the source_revision, for the log (010's log-format-delta).
+  static CSymbolTable Build(const CModdingManifest &manifest, CImageRange image,
+                            const Sha256Digest &exeSha);
+
   // For the reasons the backend finds before parsing (Missing, Unreadable,
   // Damaged).
   static CSymbolTable Unavailable(eSymbolsReason reason,
@@ -96,6 +106,17 @@ public:
   const Sha256Digest &ExeSha256() const { return m_ExeSha; }
 
 private:
+  // One name at an address, before sorting (both Builds).
+  struct CItem {
+    std::string_view m_Name;
+    uint64_t m_nAddress;
+  };
+
+  // The shared tail of both Builds: sort by name then address, collapse
+  // identical entries, mark the names at several addresses ambiguous, and mark
+  // the table loaded. The identity fields must be set already.
+  void Assemble(std::vector<CItem> &items);
+
   struct CEntry {
     uint32_t m_nNameOffset;
     uint32_t m_nNameLength;

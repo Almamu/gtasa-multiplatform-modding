@@ -7,6 +7,7 @@
 #include "doctest.h"
 
 #include <cstdio>
+#include <cstring>
 #include <string>
 #include <windows.h>
 
@@ -201,5 +202,147 @@ TEST_CASE("failures: missing, mismatch, damaged, empty, too large, outside the "
     DeleteFileW(p.c_str());
     CHECK(l.m_Table.Reason() == SYMBOLS_UNREADABLE);
     CHECK(l.m_nOsError == ERROR_SHARING_VIOLATION);
+  }
+}
+
+// ---- 010 T009-T014: the game manifest and the soft fallback -----------------
+
+namespace {
+
+// A game manifest for this exe, as the decomp's game_manifest.py writes one:
+// its own SHA-256 as build_id, and the marker's RVA (relocatable: the address
+// is the actual base + rva). The record is line 11.
+std::string OwnModding(const Sha256Digest &sha,
+                       const std::string &extraRecords = {}) {
+  const uint64_t actual =
+      reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+  const uint64_t marker = reinterpret_cast<uintptr_t>(&g_symbols_marker);
+  return "[manifest]\n"
+         "format_version=1\n"
+         "generator=\"test\"\n"
+         "target_triple=\"i386-pc-windows-msvc\"\n"
+         "build_id=\"" +
+         ToHex(sha) +
+         "\"\n"
+         "source_revision=\"testrev\"\n"
+         "[abi]\n"
+         "relocatable=true\n"
+         "image_base=0x" +
+         Hex(PreferredBase()) +
+         "\n"
+         "[symbols]\n"
+         "symbol rva=0x" +
+         Hex(marker - actual) + " name=\"g_symbols_marker\" kind=unknown\n" +
+         extraRecords;
+}
+
+void DeleteBoth() {
+  DeleteFileW(ModdingPathForExe().c_str());
+  DeleteFileW(SymbolsPathForExe().c_str());
+}
+
+bool EndsWith(const std::string &s, const char *pSuffix) {
+  const size_t n = std::strlen(pSuffix);
+  return s.size() >= n && s.compare(s.size() - n, n, pSuffix) == 0;
+}
+
+} // namespace
+
+TEST_CASE("010 T009: the exe's own manifest next to it loads, and the marker "
+          "is found") {
+  DeleteBoth();
+  const Sha256Digest sha = OwnSha();
+  const std::wstring path = ModdingPathForExe();
+  REQUIRE(path.size() > 12);
+  CHECK(path.substr(path.size() - 12) == L".modding.txt");
+  WriteTestFile(path, OwnModding(sha));
+
+  CSymbolsLoad l = LoadSymbolsWin32(sha);
+  DeleteBoth();
+  CHECK(l.m_bApplicable);
+  REQUIRE_MESSAGE(l.m_Table.Loaded(), ToString(l.m_Table.Reason())
+                                          << " line " << l.m_Table.Line() << " "
+                                          << l.m_Table.Detail());
+  CHECK(EndsWith(l.m_Path, ".modding.txt"));
+  CHECK(l.m_Table.SymbolCount() == 1);
+  CHECK(l.m_Table.BuildLine() == "test i386-pc-windows-msvc");
+  CHECK(l.m_Table.Revision() == "testrev");
+  CLookupResult r = l.m_Table.Lookup("g_symbols_marker");
+  REQUIRE(r.m_Status == LOOKUP_FOUND);
+  CHECK(r.m_nAddress == reinterpret_cast<uintptr_t>(&g_symbols_marker));
+  CHECK(l.m_nLoadMs < 1000);
+}
+
+TEST_CASE("010 T011: both files next to the exe: the manifest wins") {
+  DeleteBoth();
+  const Sha256Digest sha = OwnSha();
+  WriteTestFile(ModdingPathForExe(), OwnModding(sha));
+  // the legacy file names a second symbol the manifest doesn't have
+  WriteTestFile(SymbolsPathForExe(),
+                OwnSymbols(sha, Hex(PreferredBase()) + " legacy_only\n"));
+
+  CSymbolsLoad l = LoadSymbolsWin32(sha);
+  DeleteBoth();
+  REQUIRE(l.m_Table.Loaded());
+  CHECK(EndsWith(l.m_Path, ".modding.txt"));
+  CHECK(l.m_Table.SymbolCount() == 1);
+  CHECK(l.m_Table.Lookup("legacy_only").m_Status == LOOKUP_MISSING);
+  CHECK(l.m_Table.Lookup("g_symbols_marker").m_nAddress ==
+        reinterpret_cast<uintptr_t>(&g_symbols_marker));
+}
+
+TEST_CASE("010 T013: a broken manifest never costs a working legacy file") {
+  DeleteBoth();
+  const Sha256Digest sha = OwnSha();
+
+  SUBCASE("a damaged manifest, a valid legacy file: the legacy file loads") {
+    std::string text = OwnModding(sha);
+    text.erase(text.find("rva=0x"), 5); // the record loses its rva
+    WriteTestFile(ModdingPathForExe(), text);
+    WriteTestFile(SymbolsPathForExe(), OwnSymbols(sha));
+    CSymbolsLoad l = LoadSymbolsWin32(sha);
+    DeleteBoth();
+    REQUIRE(l.m_Table.Loaded());
+    CHECK(EndsWith(l.m_Path, ".symbols.txt"));
+    CHECK(l.m_Table.Lookup("g_symbols_marker").m_nAddress ==
+          reinterpret_cast<uintptr_t>(&g_symbols_marker));
+  }
+  SUBCASE("a mismatched manifest, a valid legacy file: the legacy file loads") {
+    Sha256Digest other = sha;
+    other[5] ^= 1;
+    WriteTestFile(ModdingPathForExe(), OwnModding(other));
+    WriteTestFile(SymbolsPathForExe(), OwnSymbols(sha));
+    CSymbolsLoad l = LoadSymbolsWin32(sha);
+    DeleteBoth();
+    REQUIRE(l.m_Table.Loaded());
+    CHECK(EndsWith(l.m_Path, ".symbols.txt"));
+  }
+  SUBCASE("a damaged manifest and no legacy file: the manifest's damage") {
+    std::string text = OwnModding(sha);
+    text.erase(text.find("rva=0x"), 5);
+    WriteTestFile(ModdingPathForExe(), text);
+    CSymbolsLoad l = LoadSymbolsWin32(sha);
+    DeleteBoth();
+    CHECK(!l.m_Table.Loaded());
+    CHECK(l.m_Table.Reason() == SYMBOLS_DAMAGED);
+    CHECK(EndsWith(l.m_Path, ".modding.txt"));
+    CHECK(l.m_Table.Line() == 11);
+  }
+  SUBCASE("no manifest and a damaged legacy file: the legacy file's damage") {
+    std::string text = OwnSymbols(sha);
+    text.replace(text.find('\n') + 1, 0, "zz");
+    WriteTestFile(SymbolsPathForExe(), text);
+    CSymbolsLoad l = LoadSymbolsWin32(sha);
+    DeleteBoth();
+    CHECK(!l.m_Table.Loaded());
+    CHECK(l.m_Table.Reason() == SYMBOLS_DAMAGED);
+    CHECK(EndsWith(l.m_Path, ".symbols.txt"));
+    CHECK(l.m_Table.Line() == 2);
+  }
+  SUBCASE("neither file: missing, with the manifest's path") {
+    CSymbolsLoad l = LoadSymbolsWin32(sha);
+    CHECK(!l.m_Table.Loaded());
+    CHECK(l.m_Table.Reason() == SYMBOLS_MISSING);
+    CHECK(EndsWith(l.m_Path, ".modding.txt"));
   }
 }

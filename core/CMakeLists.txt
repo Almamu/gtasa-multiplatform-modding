@@ -23,9 +23,11 @@ set(GTASAMF_CORE_CATALOG
   common/sha256.cpp
   common/startup_decision_catalog.cpp
   "${_gen}/build_catalog_data.inc")
-# Symbols file loading (specs/003-asi-symbol-loading research R8): the PC DLL only, never embedded.
+# Symbols file loading (specs/003-asi-symbol-loading research R8, 010-modding-manifest): the PC
+# DLL only, never embedded.
 set(GTASAMF_CORE_SYMBOLS
   common/symbols_file.cpp
+  common/modding_file.cpp
   common/symbol_table.cpp)
 set(GTASAMF_CORE_SYMBOLS_WIN32
   platform/windows/symbols_win32.cpp)

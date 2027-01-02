@@ -102,8 +102,8 @@ Mods window reloads them. Without developer mode, loose scripts are never read.
 - **Phases**: each function says when it can be called (loading, menus, game, unloading); a call
   outside them returns `GTASAMF_E_PHASE`. Game state (the player, script globals, stats, zones,
   collectibles, blips) needs a game running.
-- **Capabilities**: a build that can't provide something (for example retail without its symbols
-  file) reports it unavailable: `gtasamf_capability(GTASAMF_CAP_*)` returns 0, and the call
+- **Capabilities**: a build that can't provide something (for example retail without its symbols)
+  reports it unavailable: `gtasamf_capability(GTASAMF_CAP_*)` returns 0, and the call
   returns `GTASAMF_E_UNAVAILABLE`, never made-up data.
 - **Per mod**: 64 radar blips, 32 textures (PNG, up to 1024 pixels a side), one page in gtasamf's
   window (64 lines), 8 queued notifications, 128 debug entries, 256 settings (values up to 1 KiB),

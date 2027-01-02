@@ -16,10 +16,15 @@ procedure.
 |----------|-------|--------|-----------|---------|-------------|----|------|
 | PC (Win32 x86) | 1.0 US compact | `23343eaa…62419` | supported (verified 2026-12-01, V1–V10 under wine) | supported (verified 2026-12-23, S1–S7 on Windows 11 natively; S8 partial) | supported (verified 2026-12-24, H1–H7 on Windows 11 natively) | supported (verified 2026-12-24, P1, P3 (F10), P5–P8 on Windows 11 natively; P2 at 1280×1024 only; clicks manual) | partial (W1–W3 verified 2026-12-24/25 on Windows 11 natively, the conformance mods of all five languages; W5 and W6 in part; W7–W10 pending) |
 
-The **symbols** column is spec 003: the core loads the game build's symbols file next to the exe
-(for 1.0 compact, [gtasa-windows-matching's](https://github.com/Almamu/gtasa-windows-matching/releases/download/symbols/gta_sa.symbols.txt)).
-It counts as supported only for symbols files whose build line records their source `revision`
-(constitution Principle III), as that download's does since gtasa-windows-matching#46.
+The **symbols** column is spec 003 with spec 010's preference: the core loads the game build's
+symbols next to the exe — the SDK v1 game manifest (`gta_sa.modding.txt`) first, the legacy
+symbols file (`gta_sa.symbols.txt`) as the fallback when the manifest doesn't load cleanly (for
+1.0 compact, [gtasa-windows-matching's](https://github.com/Almamu/gtasa-windows-matching/releases/download/symbols/gta_sa.modding.txt),
+whose `symbols` release has published the manifest instead of the legacy file since `454958b00`).
+It counts as supported only for files that record their source revision (constitution Principle
+III): the manifest's `source_revision`, the legacy file's build-line `revision`, as that
+download's does. Spec 010's preference and fallback were verified in-game on 2027-01-02 (M1–M5,
+[verification/pc-symbols.md](verification/pc-symbols.md)).
 
 The **entry hooks** column is spec 004: with symbols, the core hooks the game's lifecycle functions
 (game-init, per-frame, game-shutdown) through MinHook, and removes them when it stops.
