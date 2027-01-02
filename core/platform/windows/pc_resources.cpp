@@ -34,11 +34,15 @@ const char *const CD_STREAM_SYNC =
 const char *const REQUEST_FILE =
     GTASAMF_SYMBOL("CStreaming::RequestFile(int,int,int,int,int)",
                    "?RequestFile@CStreaming@@SAXHHHHH@Z");
-const char *const RW_STREAM_OPEN = "RwStreamOpen";
+// C names spell differently in the two symbols sources (spec 010): the legacy
+// file strips the COFF leading underscore, the game manifest keeps the raw
+// linker name. The key is the legacy spelling, the fallback the manifest's.
+const char *const RW_STREAM_OPEN =
+    GTASAMF_SYMBOL("RwStreamOpen", "_RwStreamOpen");
 // the game's statically linked fopen: CFileMgr::OpenFile is `return
 // fopen(...)`, compiled to a tail jump (its first byte E9, nothing to hook
 // there), so the opens it makes are caught where they land
-const char *const OPEN_FILE = "fopen";
+const char *const OPEN_FILE = GTASAMF_SYMBOL("fopen", "_fopen");
 // data
 const char *const INFO_FOR_MODEL =
     GTASAMF_SYMBOL("CStreaming::ms_aInfoForModel",

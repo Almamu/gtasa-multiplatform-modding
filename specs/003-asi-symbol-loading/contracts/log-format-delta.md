@@ -3,6 +3,9 @@
 Extends [001's log format](../../001-pc-bootstrap/contracts/log-format.md) and
 [002's delta](../../002-sa-modern-embed/contracts/log-format-delta.md). Line format, levels,
 rotation and every existing event are unchanged; one event is added (and one test-only event).
+Since spec 010 the `SYMBOLS` event can also report a game manifest load — see
+[010's delta](../../010-modding-manifest/contracts/log-format-delta.md) for the per-source field
+meanings and which file a result came from.
 
 ## New events
 

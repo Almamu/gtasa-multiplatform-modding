@@ -51,6 +51,8 @@ add_executable(gtasamf_host_tests
   test_startup_decision.cpp
   test_symbol_table.cpp
   test_symbols_file.cpp
+  test_modding_file.cpp
+  test_symbols_sources.cpp
   test_target.cpp)
 target_link_libraries(gtasamf_host_tests PRIVATE gtasamf_core_common gtasamf_loader_common)
 target_include_directories(gtasamf_host_tests PRIVATE "${gtasamf_SOURCE_DIR}/third_party/doctest"
@@ -62,6 +64,7 @@ endif()
 target_compile_definitions(gtasamf_host_tests PRIVATE
   "GTASAMF_TEST_DATA_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/data\""
   "GTASAMF_SYMBOLS_FIXTURE=\"${CMAKE_CURRENT_SOURCE_DIR}/data/symbols/gta_sa.sample.symbols.txt\""
+  "GTASAMF_MODDING_FIXTURE=\"${CMAKE_CURRENT_SOURCE_DIR}/data/symbols/gta_sa.sample.modding.txt\""
   "GTASAMF_TEST_MODS_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/mods\"")
 
 add_test(NAME host COMMAND gtasamf_host_tests)

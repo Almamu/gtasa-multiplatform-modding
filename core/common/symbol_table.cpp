@@ -65,12 +65,8 @@ CSymbolTable CSymbolTable::Build(const CSymbolsFile &file, CImageRange image,
                              ? image.m_nBase - file.m_Build.m_nBase
                              : 0;
 
-  struct CItem {
-    std::string_view m_Name;
-    uint64_t m_nAddress;
-  };
   std::vector<CItem> items;
-  items.reserve(file.m_Symbols.size());
+  items.reserve(file.m_Symbols.size() * 2);
   for (const CParsedSymbol &s : file.m_Symbols) {
     const uint64_t a = s.m_nAddress + delta;
     if (a < image.m_nBase || a - image.m_nBase >= image.m_nSize) {
@@ -88,7 +84,74 @@ CSymbolTable CSymbolTable::Build(const CSymbolsFile &file, CImageRange image,
     if (!s.m_Key.empty() && s.m_Key != s.m_Name)
       items.push_back({s.m_Key, a});
   }
+  t.Assemble(items);
+  return t;
+}
 
+namespace {
+
+// The log's build= field for a manifest load (010's log-format-delta.md):
+// "<generator> <target_triple>", either part omitted when its key is absent;
+// both absent: "modding format_version=1".
+std::string ManifestIdentity(const CModdingManifest &m) {
+  if (m.m_Generator.empty() && m.m_TargetTriple.empty())
+    return "modding format_version=1";
+  std::string s = m.m_Generator;
+  if (!m.m_TargetTriple.empty()) {
+    if (!s.empty())
+      s += ' ';
+    s += m.m_TargetTriple;
+  }
+  return s;
+}
+
+} // namespace
+
+CSymbolTable CSymbolTable::Build(const CModdingManifest &manifest,
+                                 CImageRange image,
+                                 const Sha256Digest &exeSha) {
+  CSymbolTable t;
+  t.m_BuildRaw = ManifestIdentity(manifest);
+  t.m_Revision = manifest.m_SourceRevision;
+  t.m_FileSha = manifest.m_BuildId;
+  t.m_ExeSha = exeSha;
+
+  // spec 010 FR-006: only the running executable's own manifest is used
+  if (manifest.m_BuildId != exeSha) {
+    t.m_Reason = SYMBOLS_MISMATCH;
+    return t;
+  }
+
+  // The manifest spec's address semantics: every address is an RVA relative to
+  // image_base; relocatable moves by (actual base - image_base), fixed never
+  // moves.
+  const uint64_t delta =
+      manifest.m_bRelocatable ? image.m_nBase - manifest.m_nImageBase : 0;
+
+  std::vector<CItem> items;
+  items.reserve(manifest.m_Symbols.size() * 2);
+  for (const CModdingSymbol &s : manifest.m_Symbols) {
+    const uint64_t a = manifest.m_nImageBase + s.m_nRva + delta;
+    if (a < image.m_nBase || a - image.m_nBase >= image.m_nSize) {
+      CSymbolTable bad =
+          Unavailable(SYMBOLS_DAMAGED, "address outside the image", s.m_nLine);
+      bad.m_BuildRaw = std::move(t.m_BuildRaw);
+      bad.m_Revision = std::move(t.m_Revision);
+      bad.m_FileSha = t.m_FileSha;
+      bad.m_ExeSha = t.m_ExeSha;
+      return bad;
+    }
+    items.push_back({s.m_Name, a});
+    // the record's key indexes the same address, like the legacy file's key:
+    // field (spec 010 FR-010)
+    if (!s.m_Key.empty() && s.m_Key != s.m_Name)
+      items.push_back({s.m_Key, a});
+  }
+  t.Assemble(items);
+  return t;
+}
+
+void CSymbolTable::Assemble(std::vector<CItem> &items) {
   std::sort(items.begin(), items.end(), [](const CItem &x, const CItem &y) {
     return x.m_Name != y.m_Name ? x.m_Name < y.m_Name
                                 : x.m_nAddress < y.m_nAddress;
@@ -104,32 +167,30 @@ CSymbolTable CSymbolTable::Build(const CSymbolsFile &file, CImageRange image,
   size_t total = 0;
   for (const CItem &i : items)
     total += i.m_Name.size();
-  t.m_Names.reserve(total);
-  t.m_Entries.reserve(items.size());
+  m_Names.reserve(total);
+  m_Entries.reserve(items.size());
   for (const CItem &i : items) {
-    t.m_Entries.push_back({static_cast<uint32_t>(t.m_Names.size()),
-                           static_cast<uint32_t>(i.m_Name.size()), i.m_nAddress,
-                           false});
-    t.m_Names.append(i.m_Name);
+    m_Entries.push_back({static_cast<uint32_t>(m_Names.size()),
+                         static_cast<uint32_t>(i.m_Name.size()), i.m_nAddress,
+                         false});
+    m_Names.append(i.m_Name);
   }
 
   // a name at two or more addresses is ambiguous
-  for (size_t i = 0; i < t.m_Entries.size();) {
+  for (size_t i = 0; i < m_Entries.size();) {
     size_t j = i + 1;
-    while (j < t.m_Entries.size() &&
-           t.NameOf(t.m_Entries[j]) == t.NameOf(t.m_Entries[i]))
+    while (j < m_Entries.size() && NameOf(m_Entries[j]) == NameOf(m_Entries[i]))
       ++j;
     if (j - i > 1) {
       for (size_t k = i; k < j; ++k)
-        t.m_Entries[k].m_bAmbiguous = true;
-      ++t.m_nAmbiguousNames;
+        m_Entries[k].m_bAmbiguous = true;
+      ++m_nAmbiguousNames;
     }
     i = j;
   }
 
-  t.m_bLoaded = true;
-  t.m_Reason = SYMBOLS_NOT_LOADED;
-  return t;
+  m_bLoaded = true;
+  m_Reason = SYMBOLS_NOT_LOADED;
 }
 
 CLookupResult CSymbolTable::Lookup(std::string_view name) const {

@@ -225,3 +225,183 @@ TEST_CASE("keys: found by key or decorated name; GTASAMF_SYMBOL tries the key "
         "CStreaming::ms_files");
   CHECK(SymbolDisplay("plain") == "plain");
 }
+
+// ---- 010 T005: the table built from a game manifest ------------------------
+
+namespace {
+
+std::string ReadModdingFixture() {
+  std::ifstream f(GTASAMF_MODDING_FIXTURE, std::ios::binary);
+  REQUIRE(f.good());
+  std::ostringstream s;
+  s << f.rdbuf();
+  return s.str();
+}
+
+CModdingManifest ParseModding(const std::string &text) {
+  auto r = ParseModdingFile(text);
+  REQUIRE(std::holds_alternative<CModdingManifest>(r));
+  return std::get<CModdingManifest>(r);
+}
+
+// [manifest] keys 2-6, [abi] 7, its keys 8-9, [symbols] 10, first record 11.
+std::string ModdingFile(const std::string &manifestKeys,
+                        const std::string &abiKeys,
+                        const std::string &records) {
+  return "[manifest]\n" + manifestKeys + "[abi]\n" + abiKeys + "[symbols]\n" +
+         records;
+}
+
+std::string StdManifestKeys() {
+  return std::string("format_version=1\n") +
+         "generator=\"test\"\n"
+         "target_triple=\"i386-pc-windows-msvc\"\n"
+         "build_id=\"" +
+         kShaHex +
+         "\"\n"
+         "source_revision=\"rev1\"\n";
+}
+
+std::string StdAbiKeys() { return "relocatable=false\nimage_base=0x400000\n"; }
+
+} // namespace
+
+TEST_CASE("the manifest fixture loads, with its counts") {
+  CSymbolTable t =
+      CSymbolTable::Build(ParseModding(ReadModdingFixture()), IMAGE, SHA);
+  REQUIRE(t.Loaded());
+  CHECK(t.SymbolCount() == 480);
+  CHECK(t.AmbiguousCount() == 7);
+  CHECK(t.Revision() == "7e0046c968d25a32f5c5fb56305fc1db06096066-dirty");
+  CHECK(t.BuildLine() == "gtasa-pc-matching i386-pc-windows-msvc");
+  // fixed: the address is image_base + rva
+  CHECK(t.Lookup("?FindPlayerPed@@YAPAVCPlayerPed@@H@Z").m_nAddress ==
+        0x400000 + 0x16e210);
+  CHECK(t.Lookup("?Players@CWorld@@2PAVCPlayerInfo@@A").m_nAddress ==
+        0x400000 + 0x77cd98);
+  CHECK(t.Lookup("$$$00001").m_Status == LOOKUP_AMBIGUOUS);
+  CHECK(t.Lookup("?GetFXMatEnvTexture@@YAPAURwTexture@@PAURpMaterial@@@Z")
+            .m_Status == LOOKUP_AMBIGUOUS);
+  CHECK(t.Lookup("NoSuchSymbol").m_Status == LOOKUP_MISSING);
+}
+
+TEST_CASE("manifest: the build_id check, and RVA addressing") {
+  const std::string records = "symbol rva=0x1000 name=\"Alpha\"\n";
+  const CModdingManifest m =
+      ParseModding(ModdingFile(StdManifestKeys(), StdAbiKeys(), records));
+
+  SUBCASE("a build_id that isn't the running exe's is a mismatch") {
+    const Sha256Digest other = Digest(
+        "0000000000000000000000000000000000000000000000000000000000000000");
+    CSymbolTable t = CSymbolTable::Build(m, IMAGE, other);
+    CHECK(!t.Loaded());
+    CHECK(t.Reason() == SYMBOLS_MISMATCH);
+    CHECK(ToHex(t.FileSha256()) == kShaHex);
+    CHECK(ToHex(t.ExeSha256()) == ToHex(other));
+    // the identity is still logged
+    CHECK(t.BuildLine() == "test i386-pc-windows-msvc");
+    CHECK(t.Revision() == "rev1");
+    CHECK(t.Lookup("Alpha").m_Status == LOOKUP_UNAVAILABLE);
+  }
+  SUBCASE("relocatable: the address is the actual base + rva") {
+    const CModdingManifest rel = ParseModding(ModdingFile(
+        StdManifestKeys(), "relocatable=true\nimage_base=0x400000\n", records));
+    const CImageRange moved{0x500000, 0x8b0000};
+    CSymbolTable t = CSymbolTable::Build(rel, moved, SHA);
+    REQUIRE(t.Loaded());
+    CHECK(t.Lookup("Alpha").m_nAddress == 0x501000);
+  }
+  SUBCASE("fixed: image_base + rva, checked against the running image") {
+    // a fixed manifest whose image_base isn't the actual base lands outside
+    // the image: damaged, with the record's line
+    const CImageRange moved{0x500000, 0x8b0000};
+    CSymbolTable t = CSymbolTable::Build(m, moved, SHA);
+    CHECK(!t.Loaded());
+    CHECK(t.Reason() == SYMBOLS_DAMAGED);
+    CHECK(t.Line() == 11);
+    CHECK(t.Detail() == "address outside the image");
+  }
+  SUBCASE("an rva outside the image is damaged, with the record's line") {
+    const CModdingManifest far = ParseModding(ModdingFile(
+        StdManifestKeys(), StdAbiKeys(), "symbol rva=0xffffff name=\"Far\"\n"));
+    CSymbolTable t = CSymbolTable::Build(far, IMAGE, SHA);
+    CHECK(!t.Loaded());
+    CHECK(t.Reason() == SYMBOLS_DAMAGED);
+    CHECK(t.Line() == 11);
+  }
+}
+
+TEST_CASE("manifest: keys index the address, and GTASAMF_SYMBOL tries the key "
+          "first") {
+  const CModdingManifest m = ParseModding(ModdingFile(
+      StdManifestKeys(), StdAbiKeys(),
+      "symbol rva=0x1000 name=\"?Dec@@YAXXZ\" key=\"Stable::Name\"\n"
+      "symbol rva=0x2000 name=\"?Other@@YAXXZ\" key=\"Stable::Name\"\n"
+      "symbol rva=0x3000 name=\"?Plain@@YAXXZ\"\n"
+      "symbol rva=0x4000 name=\"?Same@@YAXXZ\" key=\"?Same@@YAXXZ\"\n"));
+  CSymbolTable t = CSymbolTable::Build(m, IMAGE, SHA);
+  REQUIRE(t.Loaded());
+  // the key at two RVAs is ambiguous, like a name
+  CHECK(t.Lookup("Stable::Name").m_Status == LOOKUP_AMBIGUOUS);
+  CHECK(t.Lookup("?Dec@@YAXXZ").m_nAddress == 0x401000);
+  CHECK(t.Lookup("?Plain@@YAXXZ").m_nAddress == 0x403000);
+  // a key equal to the name indexes once
+  CHECK(t.SymbolCount() == 6);
+  // GTASAMF_SYMBOL: the key first, the decorated name as the fallback
+  CHECK(t.Lookup(GTASAMF_SYMBOL("Stable::Name", "?Dec@@YAXXZ")).m_Status ==
+        LOOKUP_AMBIGUOUS);
+  CHECK(t.Lookup(GTASAMF_SYMBOL("Nope()", "?Plain@@YAXXZ")).m_nAddress ==
+        0x403000);
+}
+
+TEST_CASE("manifest: the logged identity comes from [manifest]") {
+  const std::string records = "symbol rva=0x1000 name=\"Alpha\"\n";
+  const std::string keys = StdManifestKeys();
+
+  SUBCASE("generator and target_triple") {
+    CSymbolTable t = CSymbolTable::Build(
+        ParseModding(ModdingFile(keys, StdAbiKeys(), records)), IMAGE, SHA);
+    CHECK(t.BuildLine() == "test i386-pc-windows-msvc");
+    CHECK(t.Revision() == "rev1");
+  }
+  SUBCASE("only the generator") {
+    std::string k = keys;
+    k.erase(k.find("target_triple="),
+            std::string("target_triple=\"i386-pc-windows-msvc\"\n").size());
+    CSymbolTable t = CSymbolTable::Build(
+        ParseModding(ModdingFile(k, StdAbiKeys(), records)), IMAGE, SHA);
+    CHECK(t.BuildLine() == "test");
+  }
+  SUBCASE("neither: the format names itself") {
+    std::string k = keys;
+    k.erase(k.find("generator="), std::string("generator=\"test\"\n").size());
+    k.erase(k.find("target_triple="),
+            std::string("target_triple=\"i386-pc-windows-msvc\"\n").size());
+    k.erase(k.find("source_revision="),
+            std::string("source_revision=\"rev1\"\n").size());
+    CSymbolTable t = CSymbolTable::Build(
+        ParseModding(ModdingFile(k, StdAbiKeys(), records)), IMAGE, SHA);
+    CHECK(t.BuildLine() == "modding format_version=1");
+    CHECK(t.Revision().empty());
+  }
+}
+
+TEST_CASE(
+    "manifest: a C name keeps its COFF underscore, and GTASAMF_SYMBOL "
+    "falls back to the raw linker spelling (pc_resources' RwStreamOpen)") {
+  // spec 010: the legacy file strips the COFF leading underscore of C names,
+  // the game manifest keeps the raw linker name. A lookup named for the legacy
+  // spelling must still resolve from a manifest through the macro's fallback.
+  const CModdingManifest m =
+      ParseModding(ModdingFile(StdManifestKeys(), StdAbiKeys(),
+                               "symbol rva=0x5000 name=\"_RwStreamOpen\"\n"
+                               "symbol rva=0x6000 name=\"_fopen\"\n"));
+  CSymbolTable t = CSymbolTable::Build(m, IMAGE, SHA);
+  REQUIRE(t.Loaded());
+  CHECK(t.Lookup("RwStreamOpen").m_Status == LOOKUP_MISSING);
+  CHECK(t.Lookup(GTASAMF_SYMBOL("RwStreamOpen", "_RwStreamOpen")).m_nAddress ==
+        0x405000);
+  CHECK(t.Lookup(GTASAMF_SYMBOL("fopen", "_fopen")).m_nAddress == 0x406000);
+  CHECK(SymbolDisplay(GTASAMF_SYMBOL("RwStreamOpen", "_RwStreamOpen")) ==
+        "RwStreamOpen");
+}

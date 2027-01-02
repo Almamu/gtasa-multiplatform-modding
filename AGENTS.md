@@ -10,7 +10,7 @@ anything, and follow their rules in every task. The ones agents most often miss:
 - **Every platform builds**, `tools/format.py --check` and `tools/tidy.py` pass, and the code follows
   [docs/code-style.md](docs/code-style.md) (sa_modern's names: `CClass`, `eEnum`, `m_nCount`, `pPointer`, PascalCase
   methods, no loose globals or free functions).
-- **Bump the version with every change** (`GTASAMF_CORE_VERSION` in `CMakeLists.txt`: MINOR for a feature or an
-  embed ABI addition, PATCH otherwise; `GTASAMF_LOADER_VERSION` when the entrypoints change; documentation-only
-  changes don't bump).
+- **Bump the version with every change** (`GTASAMF_CORE_VERSION` in `CMakeLists.txt`: PATCH with every change,
+  features included — the maintainer's rule is patch-only versioning; `GTASAMF_LOADER_VERSION` when the
+  entrypoints change; documentation-only changes don't bump).
 - **Keep the documents true:** the spec, plan, tasks, support matrix and `docs/verification/` change with the code.

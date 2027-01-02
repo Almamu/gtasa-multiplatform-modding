@@ -5,6 +5,11 @@ The symbols file is the game build's own output (gtasa-windows-matching's and sa
 revision `2e96fa9bc6f8`). gtasamf never writes or ships one. This contract is what the core
 **reads**: the decomp's format, plus the tolerances of [research R2](../research.md).
 
+Since spec 010 the core prefers the SDK v1 game manifest (`<exe>.modding.txt`,
+[010's contract](../../010-modding-manifest/contracts/modding-file-format.md)) and reads this
+legacy file only as the fallback under [010's soft fallback](../../010-modding-manifest/spec.md)
+(FR-005); everything below is unchanged for that fallback.
+
 ## Location
 
 `<directory of the running exe>\<exe file name without its extension>.symbols.txt`

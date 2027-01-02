@@ -6,6 +6,7 @@ add_executable(symbols_win32_test
   symbols_win32_test.cpp
   "${gtasamf_SOURCE_DIR}/core/platform/windows/symbols_win32.cpp"
   "${gtasamf_SOURCE_DIR}/core/common/symbols_file.cpp"
+  "${gtasamf_SOURCE_DIR}/core/common/modding_file.cpp"
   "${gtasamf_SOURCE_DIR}/core/common/symbol_table.cpp"
   "${gtasamf_SOURCE_DIR}/core/common/sha256.cpp")
 target_include_directories(symbols_win32_test PRIVATE
